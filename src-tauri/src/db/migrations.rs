@@ -2,7 +2,10 @@ use crate::error::{AppError, AppResult};
 use rusqlite::Connection;
 
 /// Geordnete Liste aller Migrationen. Neue Migrationen nur anhängen, nie bestehende ändern.
-pub const MIGRATIONS: &[(i64, &str, &str)] = &[(1, "init", include_str!("../../migrations/0001_init.sql"))];
+pub const MIGRATIONS: &[(i64, &str, &str)] = &[
+    (1, "init", include_str!("../../migrations/0001_init.sql")),
+    (2, "documents", include_str!("../../migrations/0002_documents.sql")),
+];
 
 pub fn migrate(conn: &mut Connection) -> AppResult<()> {
     conn.execute_batch(

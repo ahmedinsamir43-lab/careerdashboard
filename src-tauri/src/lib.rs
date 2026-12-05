@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod db;
 pub mod error;
+pub mod latex;
 pub mod system;
 
 use commands::AppState;
@@ -11,11 +12,14 @@ pub const DB_FILE: &str = "careeros.db";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db = db::Db::open(&data_dir.join(DB_FILE))?;
-            app.manage(AppState { db, monitor: system::Monitor::default(), data_dir });
+            // Reste abgebrochener Kompilierungen aufräumen
+            let _ = std::fs::remove_dir_all(data_dir.join("compile"));
+            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), data_dir });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -37,6 +41,18 @@ pub fn run() {
             commands::ollama_status,
             commands::environment_check,
             commands::backup_create,
+            commands::document_assets,
+            commands::document_asset_put,
+            commands::document_asset_get,
+            commands::document_asset_delete,
+            commands::latex_compile,
+            commands::latex_cancel,
+            commands::latex_pdf,
+            commands::latex_engines,
+            commands::document_export_pdf,
+            commands::document_export_latex,
+            commands::document_open_tex,
+            commands::document_import_zip,
         ])
         .run(tauri::generate_context!())
         .expect("CAREER OS konnte nicht gestartet werden");

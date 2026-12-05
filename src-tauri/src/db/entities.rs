@@ -218,6 +218,41 @@ pub static ENTITIES: &[EntityDef] = &[
         insertable: true,
         deletable: true,
     },
+    EntityDef {
+        name: "template",
+        table: "templates",
+        columns: &[
+            ("name", Text), ("kind", Text), ("engine", Text), ("preamble", Text), ("mapping", Text), ("notes", Text),
+        ],
+        readonly_bool: &[],
+        order_by: "name COLLATE NOCASE",
+        filters: &["kind"],
+        insertable: true,
+        deletable: true,
+    },
+    EntityDef {
+        name: "document",
+        table: "documents",
+        columns: &[
+            ("title", Text), ("kind", Text), ("application_id", Int), ("is_master", Bool), ("parent_id", Int),
+            ("mode", Text), ("model", Text), ("latex_source", Text), ("trusted", Bool),
+        ],
+        readonly_bool: &["last_compile_ok"],
+        order_by: "is_master DESC, updated_at DESC, id DESC",
+        filters: &["application_id", "kind", "is_master"],
+        insertable: true,
+        deletable: true,
+    },
+    EntityDef {
+        name: "document_version",
+        table: "document_versions",
+        columns: &[("document_id", Int), ("label", Text), ("model", Text), ("latex", Text)],
+        readonly_bool: &[],
+        order_by: "created_at DESC, id DESC",
+        filters: &["document_id"],
+        insertable: true,
+        deletable: true,
+    },
 ];
 
 pub fn def(name: &str) -> AppResult<&'static EntityDef> {

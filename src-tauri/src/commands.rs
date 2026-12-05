@@ -11,6 +11,7 @@ use tauri::State;
 pub struct AppState {
     pub db: Db,
     pub monitor: Monitor,
+    pub compiler: crate::latex::Compiler,
     pub data_dir: PathBuf,
 }
 
@@ -167,4 +168,214 @@ pub async fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
     let target = dir.join(format!("careeros-{stamp}.db"));
     state.db.backup_to(&target)?;
     Ok(target.display().to_string())
+}
+
+// ----------------------------------------------------------------------------- Dokumente
+
+use crate::db::documents::{self as docs, AssetInfo};
+use crate::latex::{self, CompileResult};
+use base64::Engine as _;
+use tauri::ipc::Response;
+use tauri_plugin_dialog::DialogExt;
+
+fn pdf_path(state: &AppState, id: i64) -> PathBuf {
+    state.data_dir.join("pdf").join(format!("doc-{id}.pdf"))
+}
+
+#[tauri::command]
+pub async fn document_assets(state: State<'_, AppState>, document_id: i64) -> AppResult<Vec<AssetInfo>> {
+    docs::list_assets(&state.db.conn(), document_id)
+}
+
+#[tauri::command]
+pub async fn document_asset_put(state: State<'_, AppState>, document_id: i64, name: String, data_base64: String) -> AppResult<AssetInfo> {
+    if data_base64.len() > docs::MAX_ASSET * 4 / 3 + 8 {
+        return validation("Datei ist zu groß (max. 15 MB)");
+    }
+    let data = base64::engine::general_purpose::STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|_| AppError::Validation("Ungültige Dateidaten".into()))?;
+    docs::put_asset(&state.db.conn(), document_id, &name, &data)
+}
+
+#[tauri::command]
+pub async fn document_asset_get(state: State<'_, AppState>, id: i64) -> AppResult<Response> {
+    let (_, data) = docs::get_asset(&state.db.conn(), id)?;
+    Ok(Response::new(data))
+}
+
+#[tauri::command]
+pub async fn document_asset_delete(state: State<'_, AppState>, id: i64) -> AppResult<()> {
+    let n = state.db.conn().execute("DELETE FROM document_assets WHERE id = ?1", [id])?;
+    if n == 0 {
+        return Err(AppError::NotFound(format!("Datei #{id}")));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn latex_compile(
+    app: tauri::AppHandle,
+    document_id: i64,
+    source: String,
+    engine: String,
+    timeout_secs: Option<u64>,
+) -> AppResult<CompileResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let state = app.state::<AppState>();
+        let (trusted, files) = {
+            let conn = state.db.conn();
+            let trusted: bool = conn
+                .query_row("SELECT trusted FROM documents WHERE id = ?1", [document_id], |r| r.get(0))
+                .map_err(|_| AppError::NotFound(format!("Dokument #{document_id}")))?;
+            (trusted, docs::work_files(&conn, document_id)?)
+        };
+        if !trusted {
+            return validation("Importiertes Projekt wurde noch nicht zur Kompilierung freigegeben");
+        }
+        let timeout = std::time::Duration::from_secs(timeout_secs.unwrap_or(120).clamp(5, 600));
+        let result = state.compiler.compile(
+            &engine,
+            &source,
+            files,
+            &state.data_dir.join("compile"),
+            &pdf_path(&state, document_id),
+            timeout,
+        )?;
+        if !result.cancelled {
+            state.db.conn().execute(
+                "UPDATE documents SET last_compiled_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_compile_ok = ?1 WHERE id = ?2",
+                (result.ok, document_id),
+            )?;
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+#[tauri::command]
+pub async fn latex_cancel(state: State<'_, AppState>) -> AppResult<bool> {
+    Ok(state.compiler.cancel())
+}
+
+/// Letztes erfolgreich kompiliertes PDF als Rohdaten.
+#[tauri::command]
+pub async fn latex_pdf(state: State<'_, AppState>, document_id: i64) -> AppResult<Response> {
+    let path = pdf_path(&state, document_id);
+    let data = std::fs::read(&path).map_err(|_| AppError::NotFound("Noch kein erfolgreich kompiliertes PDF".into()))?;
+    Ok(Response::new(data))
+}
+
+#[tauri::command]
+pub async fn latex_engines() -> AppResult<Vec<String>> {
+    Ok(latex::ENGINES.iter().filter(|e| system::find_program(e).is_some()).map(|s| s.to_string()).collect())
+}
+
+fn save_dialog(app: &tauri::AppHandle, file_name: &str, filter: (&str, &[&str])) -> Option<PathBuf> {
+    app.dialog()
+        .file()
+        .set_file_name(docs::sanitize_file_name(file_name))
+        .add_filter(filter.0, filter.1)
+        .blocking_save_file()
+        .and_then(|p| p.into_path().ok())
+}
+
+/// Exportiert das letzte kompilierte PDF. Der Speicherort wird im nativen Dialog gewählt (nicht vom Frontend).
+#[tauri::command]
+pub async fn document_export_pdf(app: tauri::AppHandle, document_id: i64, file_name: String) -> AppResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let src = pdf_path(&app.state::<AppState>(), document_id);
+        if !src.is_file() {
+            return validation("Bitte zuerst erfolgreich kompilieren");
+        }
+        let Some(target) = save_dialog(&app, &file_name, ("PDF", &["pdf"])) else { return Ok(None) };
+        std::fs::copy(&src, &target)?;
+        Ok(Some(target.display().to_string()))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// Exportiert den LaTeX-Quelltext; mit Dateien (Foto, Projektdateien) als ZIP.
+#[tauri::command]
+pub async fn document_export_latex(app: tauri::AppHandle, document_id: i64, file_name: String, source: String) -> AppResult<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::Write;
+        use tauri::Manager;
+        let files = docs::work_files(&app.state::<AppState>().db.conn(), document_id)?;
+        if files.is_empty() {
+            let Some(target) = save_dialog(&app, &format!("{file_name}.tex"), ("LaTeX", &["tex"])) else { return Ok(None) };
+            std::fs::write(&target, source)?;
+            return Ok(Some(target.display().to_string()));
+        }
+        let Some(target) = save_dialog(&app, &format!("{file_name}.zip"), ("ZIP", &["zip"])) else { return Ok(None) };
+        let mut w = zip::ZipWriter::new(std::fs::File::create(&target)?);
+        let opt = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+        let zerr = |e: zip::result::ZipError| AppError::Internal(e.to_string());
+        w.start_file("main.tex", opt).map_err(zerr)?;
+        w.write_all(source.as_bytes())?;
+        for f in files {
+            w.start_file(f.name, opt).map_err(zerr)?;
+            w.write_all(&f.data)?;
+        }
+        w.finish().map_err(zerr)?;
+        Ok(Some(target.display().to_string()))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+#[derive(serde::Serialize)]
+pub struct TexFile {
+    pub name: String,
+    pub content: String,
+}
+
+/// Öffnet eine .tex-Datei über den nativen Dialog und gibt den Inhalt zurück (Vorlagen-/Dokumentimport).
+#[tauri::command]
+pub async fn document_open_tex(app: tauri::AppHandle) -> AppResult<Option<TexFile>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app.dialog().file().add_filter("LaTeX", &["tex"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else {
+            return Ok(None);
+        };
+        if std::fs::metadata(&path)?.len() > 2_000_000 {
+            return validation("Datei ist zu groß (max. 2 MB)");
+        }
+        let content = String::from_utf8(std::fs::read(&path)?).map_err(|_| AppError::Validation("Datei ist nicht UTF-8-kodiert".into()))?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Ok(Some(TexFile { name, content }))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+/// Importiert ein LaTeX-Projekt (ZIP, z. B. Overleaf-Export) als neues, noch nicht freigegebenes Dokument.
+#[tauri::command]
+pub async fn document_import_zip(app: tauri::AppHandle, kind: String) -> AppResult<Option<Value>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let Some(path) = app.dialog().file().add_filter("ZIP", &["zip"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else {
+            return Ok(None);
+        };
+        let project = docs::read_zip_project(std::fs::File::open(&path)?)?;
+        let title = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Importiertes Projekt".into());
+        let state = app.state::<AppState>();
+        let mut conn = state.db.conn();
+        let tx = conn.transaction()?;
+        tx.execute(
+            "INSERT INTO documents (title, kind, mode, latex_source, trusted) VALUES (?1, ?2, 'latex', ?3, 0)",
+            (&title, &kind, &project.main_source),
+        )?;
+        let id = tx.last_insert_rowid();
+        for (name, data) in &project.files {
+            docs::put_asset(&tx, id, name, data)?;
+        }
+        tx.commit()?;
+        Ok(Some(entities::get(&conn, entities::def("document")?, id)?))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
 }

@@ -1,4 +1,5 @@
 pub mod applications;
+pub mod documents;
 pub mod entities;
 pub mod migrations;
 
