@@ -457,6 +457,57 @@ export function createPreviewBackend(): Backend {
       throw desktopOnly("Kontoverbindungen");
     },
     async imapDisconnect() {},
+    // Workflow Center: Ausführung nur in der Desktop-App (Rust-Engine); die Vorschau zeigt den Bereich leer
+    async workflowCatalog() {
+      return { nodes: [], condition_fields: [], variables_help: "", max_nodes: 40, max_depth: 3, max_runs_per_hour: 30 };
+    },
+    async workflowList() {
+      return [];
+    },
+    async workflowGet() {
+      throw { code: "not_found", message: "Workflow nicht gefunden" };
+    },
+    async workflowValidate() {
+      return { ok: false, errors: ["Prüfung nur in der Desktop-App"], warnings: [] };
+    },
+    async workflowSave() {
+      throw desktopOnly("Workflows");
+    },
+    async workflowSetEnabled() {
+      throw desktopOnly("Workflows");
+    },
+    async workflowDelete() {},
+    async workflowDuplicate() {
+      throw desktopOnly("Workflows");
+    },
+    async workflowReset() {
+      throw desktopOnly("Workflows");
+    },
+    async workflowRun() {
+      throw desktopOnly("Workflow-Läufe");
+    },
+    async workflowRuns() {
+      return [];
+    },
+    async workflowRunDetail() {
+      throw { code: "not_found", message: "Lauf nicht gefunden" };
+    },
+    async workflowCancel() {},
+    async workflowDecide() {
+      throw desktopOnly("Freigaben");
+    },
+    async workflowApprovals() {
+      return [];
+    },
+    async workflowStats() {
+      return { enabled: 0, running: 0, waiting: 0, approvals: 0, errors_24h: 0 };
+    },
+    async workflowReportLatest() {
+      return null;
+    },
+    async onWorkflow() {
+      return () => {};
+    },
     async mailSync() {
       throw desktopOnly("E-Mail-Abgleiche");
     },

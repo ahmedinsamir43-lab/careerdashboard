@@ -22,13 +22,13 @@ pub fn builtins() -> Vec<(&'static str, &'static str, &'static str, Value)> {
                 {"id": "fit", "type": "condition.compare", "label": "Score ≥ 50?", "x": 0, "y": 220, "config": {"field": "score", "op": ">=", "value": "50"}},
                 {"id": "analyse", "type": "agent.job_analysis", "x": -160, "y": 330, "continue_on_error": true},
                 {"id": "research", "type": "agent.research", "x": -160, "y": 440},
-                {"id": "cv", "type": "action.generate_document", "x": -160, "y": 550, "config": {"kind": "cv"}, "continue_on_error": true},
-                {"id": "letter", "type": "action.generate_document", "x": -160, "y": 660, "config": {"kind": "cover_letter"}, "continue_on_error": true},
+                {"id": "cv", "type": "action.generate_document", "label": "Lebenslauf erzeugen", "x": -160, "y": 550, "config": {"kind": "cv"}, "continue_on_error": true},
+                {"id": "letter", "type": "action.generate_document", "label": "Anschreiben erzeugen", "x": -160, "y": 660, "config": {"kind": "cover_letter"}, "continue_on_error": true},
                 {"id": "qa", "type": "action.qa_documents", "x": -160, "y": 770},
                 {"id": "ok", "type": "approval.manual", "x": -160, "y": 880, "config": {"message": "Unterlagen für {{company}} im Document Studio anpassen, QA-Hinweise prüfen, dann freigeben"}},
                 {"id": "pdf", "type": "action.compile_pdf", "x": -160, "y": 990, "continue_on_error": true},
-                {"id": "send", "type": "action.create_task", "x": -160, "y": 1100, "config": {"title": "Bewerbung bei {{company}} absenden ({{position}})", "due_days": 2, "priority": "1"}},
-                {"id": "low", "type": "action.create_task", "x": 200, "y": 330, "config": {"title": "Passt {{position}} bei {{company}}? Score {{score}} – prüfen", "due_days": 3, "priority": "3"}}
+                {"id": "send", "type": "action.create_task", "label": "Aufgabe: absenden", "x": -160, "y": 1100, "config": {"title": "Bewerbung bei {{company}} absenden ({{position}})", "due_days": 2, "priority": "1"}},
+                {"id": "low", "type": "action.create_task", "label": "Aufgabe: Passung prüfen", "x": 200, "y": 330, "config": {"title": "Passt {{position}} bei {{company}}? Score {{score}} – prüfen", "due_days": 3, "priority": "3"}}
             ], "edges": [
                 {"source": "t", "target": "match"}, {"source": "match", "target": "fit"},
                 {"source": "fit", "target": "analyse", "branch": "true"}, {"source": "fit", "target": "low", "branch": "false"},
@@ -46,8 +46,8 @@ pub fn builtins() -> Vec<(&'static str, &'static str, &'static str, Value)> {
                 {"id": "cls", "type": "action.classify_email", "x": 0, "y": 110},
                 {"id": "has", "type": "condition.compare", "label": "Bewerbung zugeordnet?", "x": 0, "y": 220, "config": {"field": "has_application", "op": "==", "value": "true"}},
                 {"id": "draft", "type": "action.draft_reply", "x": -160, "y": 330, "config": {"intent": "auto"}},
-                {"id": "check", "type": "action.create_task", "x": -160, "y": 440, "config": {"title": "Antwort an {{company}} prüfen und freigeben", "due_days": 0, "priority": "1"}},
-                {"id": "assign", "type": "action.create_task", "x": 200, "y": 330, "config": {"title": "E-Mail „{{email.subject}}“ einer Bewerbung zuordnen", "due_days": 0, "priority": "2"}}
+                {"id": "check", "type": "action.create_task", "label": "Aufgabe: Entwurf prüfen", "x": -160, "y": 440, "config": {"title": "Antwort an {{company}} prüfen und freigeben", "due_days": 0, "priority": "1"}},
+                {"id": "assign", "type": "action.create_task", "label": "Aufgabe: zuordnen", "x": 200, "y": 330, "config": {"title": "E-Mail „{{email.subject}}“ einer Bewerbung zuordnen", "due_days": 0, "priority": "2"}}
             ], "edges": [
                 {"source": "t", "target": "cls"}, {"source": "cls", "target": "has"},
                 {"source": "has", "target": "draft", "branch": "true"}, {"source": "has", "target": "assign", "branch": "false"},
@@ -63,8 +63,8 @@ pub fn builtins() -> Vec<(&'static str, &'static str, &'static str, Value)> {
                 {"id": "research", "type": "agent.research", "x": 0, "y": 110},
                 {"id": "questions", "type": "agent.interview_questions", "x": 0, "y": 220},
                 {"id": "pitch", "type": "agent.self_presentation", "x": 0, "y": 330},
-                {"id": "block", "type": "action.create_appointment", "x": 0, "y": 440, "config": {"title": "Vorbereitung: {{company}}", "kind": "preparation", "offset_hours": -24, "duration_minutes": 90}},
-                {"id": "task", "type": "action.create_task", "x": 0, "y": 550, "config": {"title": "Interview {{company}} vorbereiten: Unternehmen, Fragen, Selbstpräsentation", "due_days": -1, "priority": "1"}}
+                {"id": "block", "type": "action.create_appointment", "label": "Vorbereitungsblock", "x": 0, "y": 440, "config": {"title": "Vorbereitung: {{company}}", "kind": "preparation", "offset_hours": -24, "duration_minutes": 90}},
+                {"id": "task", "type": "action.create_task", "label": "Aufgabe: vorbereiten", "x": 0, "y": 550, "config": {"title": "Interview {{company}} vorbereiten: Unternehmen, Fragen, Selbstpräsentation", "due_days": -1, "priority": "1"}}
             ], "edges": [
                 {"source": "t", "target": "research"}, {"source": "research", "target": "questions"}, {"source": "questions", "target": "pitch"},
                 {"source": "pitch", "target": "block"}, {"source": "block", "target": "task"}

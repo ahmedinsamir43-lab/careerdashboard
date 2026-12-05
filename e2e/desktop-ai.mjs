@@ -134,6 +134,7 @@ try {
 
   // 5) Workflow Center: Warteschlange mit Messwerten; Settings: Modus
   await click("//nav//button[normalize-space()='Workflow Center']");
+  await click("//*[@role='tablist']//button[contains(normalize-space(), 'Suchmonitor')]");
   await waitFor("return !!document.querySelector('[data-testid=ai-queue]')", 'KI-Warteschlange');
   await sleep(500);
   await shot('queue');

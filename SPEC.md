@@ -110,6 +110,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - W4 Vordefiniert: (1) Anzeige → … → Tracker, (2) E-Mail → Zuordnung → Klassifikation → Vorschlag → Entwurf → Prüfung, (3) Interviewtermin → Recherche → Fragen → Selbstpräsentation → Vorbereitung, (4) Daily Briefing.
 - W6 Suchmonitor (umgesetzt mit Job Discovery): Quellenstatus, Fortschritt, Treffer, Fehler, Laufhistorie, Abbruch, Zeitpläne.
 - W5 Monitoring (Status, Schritt, Agent, Modell, Laufzeit, Kosten, Logs, Zwischenergebnisse, Historie); persistente Ausführung, Wiederaufnahme nach Neustart, Fehlerbehandlung, Schutz vor Endlosschleifen und doppelten externen Aktionen.
+- Stand Phase 5: W1–W5 umgesetzt. Knoten für Recherche, Interviewfragen, Selbstpräsentation (Phase 6) und KI-Anschreiben (Phase 7) sind sichtbar, aber gesperrt und werden in Vorlagen übersprungen; visuelle Dokumente kompiliert weiterhin das Document Studio (PDF-Knoten nur für LaTeX-Dokumente).
 
 ## 11 Analytics & Business Impact (B)
 

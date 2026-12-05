@@ -19,6 +19,7 @@ import { useApp } from "./store";
 import { startMonitor } from "./features/discovery/monitor";
 import { startAi } from "./features/ai/store";
 import { startInbox } from "./features/inbox/sync";
+import { startWorkflows } from "./features/workflows/store";
 
 export default function App() {
   const page = useApp((s) => s.page);
@@ -30,6 +31,7 @@ export default function App() {
     startMonitor();
     startAi();
     startInbox();
+    startWorkflows();
   }, [loadSettings]);
 
   // Tastenkürzel: Strg+N = neue Bewerbung

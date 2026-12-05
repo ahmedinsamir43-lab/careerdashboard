@@ -38,6 +38,16 @@ import type {
   InboxFilter,
   MailSyncResult,
   ImapStatus,
+  WfApproval,
+  WfCatalog,
+  WfGraph,
+  WfRefType,
+  WfReport,
+  WfRun,
+  WfRunDetail,
+  WfStats,
+  WfValidation,
+  WorkflowRow,
   SyncRunRow,
 } from "../types";
 import { createPreviewBackend } from "./preview";
@@ -143,6 +153,26 @@ export interface Backend {
   imapStatus(): Promise<ImapStatus>;
   imapConnect(email: string, password: string): Promise<{ id: number; email: string; provider: string; messages: number }>;
   imapDisconnect(accountId: number): Promise<void>;
+
+  // Workflow Center (Phase 5)
+  workflowCatalog(): Promise<WfCatalog>;
+  workflowList(): Promise<WorkflowRow[]>;
+  workflowGet(id: number): Promise<WorkflowRow>;
+  workflowValidate(graph: WfGraph): Promise<WfValidation>;
+  workflowSave(id: number | null, name: string, description: string, graph: WfGraph): Promise<WorkflowRow>;
+  workflowSetEnabled(id: number, enabled: boolean): Promise<WorkflowRow>;
+  workflowDelete(id: number): Promise<void>;
+  workflowDuplicate(id: number): Promise<WorkflowRow>;
+  workflowReset(id: number): Promise<WorkflowRow>;
+  workflowRun(id: number, refType?: WfRefType, refId?: number | null): Promise<number>;
+  workflowRuns(workflowId?: number | null, limit?: number): Promise<WfRun[]>;
+  workflowRunDetail(id: number): Promise<WfRunDetail>;
+  workflowCancel(id: number): Promise<void>;
+  workflowDecide(runId: number, nodeId: string, approved: boolean, note?: string): Promise<void>;
+  workflowApprovals(): Promise<WfApproval[]>;
+  workflowStats(): Promise<WfStats>;
+  workflowReportLatest(): Promise<WfReport | null>;
+  onWorkflow(changed: () => void): Promise<() => void>;
   mailSync(trigger?: "manual" | "auto"): Promise<MailSyncResult>;
   mailImportText(raw: string): Promise<{ stored: { id: number; category: string; application_id: number | null; auto_status: string | null } | null }>;
   mailImportFiles(): Promise<{ files: number; new: number; duplicates: number; errors: string[] }>;
@@ -279,6 +309,27 @@ function createTauriBackend(): Backend {
     imapStatus: () => call("imap_status"),
     imapConnect: (email, password) => call("imap_connect", { email, password }),
     imapDisconnect: (accountId) => call("imap_disconnect", { accountId }),
+    workflowCatalog: () => call("workflow_catalog"),
+    workflowList: () => call("workflow_list"),
+    workflowGet: (id) => call("workflow_get", { id }),
+    workflowValidate: (graph) => call("workflow_validate", { graph }),
+    workflowSave: (id, name, description, graph) => call("workflow_save", { id, name, description, graph }),
+    workflowSetEnabled: (id, enabled) => call("workflow_set_enabled", { id, enabled }),
+    workflowDelete: (id) => call("workflow_delete", { id }),
+    workflowDuplicate: (id) => call("workflow_duplicate", { id }),
+    workflowReset: (id) => call("workflow_reset", { id }),
+    workflowRun: (id, refType, refId) => call("workflow_run", { id, refType: refType || null, refId: refType ? (refId ?? null) : null }),
+    workflowRuns: (workflowId, limit) => call("workflow_runs", { workflowId: workflowId ?? null, limit: limit ?? null }),
+    workflowRunDetail: (id) => call("workflow_run_detail", { id }),
+    workflowCancel: (id) => call("workflow_cancel", { id }),
+    workflowDecide: (runId, nodeId, approved, note) => call("workflow_decide", { runId, nodeId, approved, note: note ?? null }),
+    workflowApprovals: () => call("workflow_approvals"),
+    workflowStats: () => call("workflow_stats"),
+    workflowReportLatest: () => call("workflow_report_latest"),
+    onWorkflow: async (changed) => {
+      const { listen } = await import("@tauri-apps/api/event");
+      return listen("workflow-changed", () => changed());
+    },
     mailSync: (trigger) => call("mail_sync", { trigger: trigger ?? null }),
     mailImportText: (raw) => call("mail_import_text", { raw }),
     mailImportFiles: () => call("mail_import_files"),

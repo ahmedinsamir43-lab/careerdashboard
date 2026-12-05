@@ -1,6 +1,14 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert), Phase 5 ✅ (KI-Knoten nur mit Mock-Daten getestet)
+
+### Phase 5 – Workflow Center
+- Engine in Rust: Ereignis-Outbox per SQLite-Trigger, Zeitpläne (verpasste Läufe am selben Tag nachgeholt), persistente Läufe mit Graph-Momentaufnahme, Wiederaufnahme nach Neustart, Abbruch, Freigabe-Knoten, KI-Knoten über die bestehende Warteschlange, „bei Fehler fortfahren“.
+- Schutz: azyklische Graphen, Kettentiefe ≤ 3, keine Selbstauslösung, Ratenlimit, Dedup je Ereignis, transaktionale Effekte; E-Mails nur als Entwurf, Status über `move_to`.
+- 30 Knotentypen (W2/W3), davon 4 gesperrt bis Phase 6/7; 4 Vorlagen (W4), standardmäßig aus. UI: Liste, React-Flow-Editor (Palette, Drag-and-drop, Zweige, Inspektor, Live-Validierung), Monitor (Schritte, Modell, Laufzeit, Kosten, Zwischenergebnisse, Effekte), Freigaben, Daily Briefing, Navigationshinweis.
+- Behoben (durch Tests gefunden): KI-Fehlstatus hieß `error`, nicht `failed` (Lauf wäre hängen geblieben); Pflichtfelder mit Vorgabe galten als fehlend; Prüfhinweise im Editor nur ohne Auswahl sichtbar.
+- Tests: `cargo test` 107/107 (+2 zuschaltbar, davon 16 Workflow) · Clippy sauber · Vitest 46/46 · Typecheck/Build OK (Editor lazy, 84 kB gz) · `e2e/desktop-workflows.mjs` 24/24; alle übrigen Desktop-E2E (Haupttest, Dokumente, Discovery, KI, Inbox, GMX, Portale) weiterhin bestanden.
+- Nicht verifiziert: KI-Knoten mit echtem Ollama (nur Warteschlangen-Zustände nachgestellt); Zeitplan über Tage im Dauerbetrieb.
 
 ### GMX / WEB.DE (Nutzerwunsch: Hauptkonto GMX)
 - Eigener IMAP-/SMTP-Client (rustls): nur feste Anbieter-Vorgaben, IMAP schreibgeschützt (`EXAMINE`, `BODY.PEEK`), eingeschränkte Suche wie Gmail, Job-Alerts übersprungen, inkrementell per UID; Versand freigegebener Entwürfe per SMTP (STARTTLS-Pflicht) über das Konto der beantworteten E-Mail; Passwort nur im Schlüsselspeicher.

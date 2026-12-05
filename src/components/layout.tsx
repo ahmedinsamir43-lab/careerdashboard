@@ -10,6 +10,7 @@ import { useData, usePolling } from "@/lib/useData";
 import { useApp, type Page } from "@/store";
 import { useMonitor } from "@/features/discovery/monitor";
 import { useAi } from "@/features/ai/store";
+import { useWorkflows } from "@/features/workflows/store";
 import { useInbox } from "@/features/inbox/sync";
 import { Button, Menu, MenuContent, MenuTrigger, Tooltip, cn } from "./ui";
 import * as RMenu from "@radix-ui/react-dropdown-menu";
@@ -43,6 +44,7 @@ export function Sidebar() {
   const searching = useMonitor((s) => s.running);
   const unread = useInbox((s) => s.unread);
   const suggestions = useInbox((s) => s.suggestions);
+  const approvals = useWorkflows((s) => s.stats?.approvals ?? 0);
   return (
     <aside className="flex w-[232px] shrink-0 flex-col border-r border-line bg-nav">
       <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
@@ -77,6 +79,7 @@ export function Sidebar() {
                   {Math.min(99, suggestions > 0 ? suggestions : unread)}
                 </span>
               )}
+              {item.id === "workflows" && approvals > 0 && <span className="rounded-full bg-warning px-1.5 text-[0.643rem] font-semibold text-white" aria-label={`${approvals} Freigaben offen`} data-testid="workflow-badge">{Math.min(99, approvals)}</span>}
               {item.id === "workflows" && searching && <span className="size-2 animate-pulse rounded-full bg-primary" aria-label="Suchlauf aktiv" />}
               {disabled && <span className="rounded bg-hover px-1.5 py-0.5 text-[0.643rem] text-subtle">P{item.phase}</span>}
             </button>

@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1–4, Job Discovery)
+## Umgesetzt (Phase 1–5, Job Discovery)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -26,10 +26,11 @@
 | E-Mail-Inhalte | Externe Daten: nur als Text angezeigt (`<pre>`, kein HTML-Rendering, keine Remote-Bilder), Anhänge nicht geladen (nur Name/Typ/Größe), Längenlimits; KI erhält Mailinhalt nur als markierte Daten und liefert nur einen Vorschlag |
 | Versand | Nur freigegebene Entwürfe (Zustand im Backend geprüft, Änderung hebt Freigabe auf, Platzhalter sperren), Empfänger validiert, Header-Injection (CR/LF) abgewiesen, einzeln per Klick; kein automatischer Versand; Alternative `mailto:` öffnet nur das Mailprogramm |
 | Automatik | Statusänderung aus E-Mails nur bei aktivierter Regel, Erkennung ≥ 80 % und eindeutiger Zuordnung, über `move_to` mit Quelle „rule“ (Historie); Abgleich nur bei sichtbarem Fenster |
+| Workflows | Kein Versand: Antwort-Knoten legen nur Entwürfe an (Versand weiterhin nur freigegeben in der Inbox); Statuswechsel über `move_to` (Quelle „workflow“, Historie); nur gültige, azyklische Graphen werden gespeichert (Größe ≤ 40 Knoten/100 Kanten, Einstellungen gegen Katalog geprüft); Kettentiefe ≤ 3, keine Selbstauslösung, ≤ 30 automatische Läufe/Stunde je Workflow, Dedup je Ereignis, Effekte transaktional (keine Doppelanlage bei Wiederaufnahme); Platzhalter nur aus fester Variablenliste, keine Ausdrücke/Code; Google-Fremdtermine lösen nichts aus; Vorlagen standardmäßig deaktiviert |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)
-- Agenten mit Werkzeugen (Phase 5): nur whitelisted Tools, externe Aktionen nur nach Freigabe.
+- Agenten mit Werkzeugen: weiterhin keine; Workflows rufen nur fest implementierte Knoten auf.
 - Datenlöschung und verschlüsselbarer Backup-Export.
 
 ## Bekannte Grenzen

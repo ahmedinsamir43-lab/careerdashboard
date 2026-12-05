@@ -899,3 +899,153 @@ export interface CalConflict {
   read_only: boolean;
   reason: string;
 }
+
+// ----------------------------------------------------------------------------- Workflow Center (Phase 5)
+
+export type WfFieldKind = "text" | "textarea" | "number" | "select" | "multiselect" | "time" | "bool";
+export interface WfField {
+  key: string;
+  label: string;
+  kind: WfFieldKind;
+  /** [Wert, Bezeichnung] */
+  options: [string, string][];
+  required: boolean;
+  default: string;
+  help: string;
+  min: number | null;
+  max: number | null;
+}
+export type WfCategory = "trigger" | "agent" | "condition" | "data" | "approval" | "integration" | "action";
+export interface WfNodeType {
+  key: string;
+  category: WfCategory;
+  name: string;
+  description: string;
+  /** null = ausführbar; Zahl = geplant für diese Phase */
+  phase: number | null;
+  fields: WfField[];
+  /** "" = Standardausgang, sonst benannte Zweige */
+  outputs: string[];
+  needs: string;
+  uses_ai: boolean;
+}
+export interface WfCatalog {
+  nodes: WfNodeType[];
+  condition_fields: [string, string][];
+  variables_help: string;
+  max_nodes: number;
+  max_depth: number;
+  max_runs_per_hour: number;
+}
+export interface WfNode {
+  id: string;
+  type: string;
+  label?: string;
+  x?: number;
+  y?: number;
+  config?: Record<string, string | number | boolean>;
+  continue_on_error?: boolean;
+}
+export interface WfEdge {
+  source: string;
+  target: string;
+  branch?: string;
+}
+export interface WfGraph {
+  nodes: WfNode[];
+  edges: WfEdge[];
+}
+export type WfRunStatus = "queued" | "running" | "waiting" | "ok" | "error" | "cancelled";
+export type WfStepStatus = "running" | "waiting" | "ok" | "error" | "skipped" | "cancelled";
+export interface WorkflowRow {
+  id: number;
+  name: string;
+  description: string;
+  builtin_key: string | null;
+  enabled: boolean;
+  graph: WfGraph;
+  trigger_kind: string;
+  last_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+  run_count: number;
+  last_status: WfRunStatus | null;
+  active_runs: number;
+  warnings: string[];
+}
+export interface WfValidation {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  order?: string[];
+}
+export type WfRefType = "" | "application" | "job" | "email" | "appointment";
+export interface WfRun {
+  id: number;
+  workflow_id: number;
+  workflow: string;
+  status: WfRunStatus;
+  trigger: string;
+  ref_type: WfRefType;
+  ref_id: number | null;
+  depth: number;
+  current_node: string;
+  error: string;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  steps_done: number;
+  steps_total: number;
+  approval_pending: boolean;
+}
+export interface WfStep {
+  node_id: string;
+  node_type: string;
+  status: WfStepStatus;
+  output: Record<string, unknown> | null;
+  message: string;
+  ai_job_id: number | null;
+  attempts: number;
+  started_at: string;
+  finished_at: string | null;
+  model: string | null;
+  duration_ms: number | null;
+  cost_eur: number | null;
+  ai_status: string | null;
+}
+export interface WfEffect {
+  node_id: string;
+  entity: "task" | "appointment" | "email_draft" | "document" | "application";
+  entity_id: number;
+  created_at: string;
+}
+export interface WfRunDetail extends WfRun {
+  graph: WfGraph | null;
+  payload: Record<string, unknown> | null;
+  ref_label: string;
+  steps: WfStep[];
+  effects: WfEffect[];
+}
+export interface WfApproval {
+  run_id: number;
+  node_id: string;
+  message: string;
+  since: string;
+  workflow: string;
+  ref_type: WfRefType;
+  ref_id: number | null;
+  ref_label: string;
+}
+export interface WfStats {
+  enabled: number;
+  running: number;
+  waiting: number;
+  approvals: number;
+  errors_24h: number;
+}
+export interface WfReport {
+  text: string;
+  counts: Record<string, number>;
+  finished_at: string | null;
+  workflow: string;
+}

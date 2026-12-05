@@ -14,7 +14,13 @@ const s = await wd('POST', '/session', { capabilities: { alwaysMatch: { 'tauri:o
 const S = (p) => `/session/${s.sessionId}${p}`;
 const EL = 'element-6066-11e4-a52f-4d65726c656d656e';
 const find = async (xpath) => { const v = await wd('POST', S('/element'), { using: 'xpath', value: xpath }); const id = v && (v[EL] ?? Object.values(v)[0]); if (!id) throw new Error('nicht gefunden: ' + xpath); return id; };
-const click = async (xpath) => wd('POST', S(`/element/${await find(xpath)}/click`), {});
+// Klick mit Wiederholung (Ansichten werden lazy geladen; Dialoge schließen animiert)
+const click = async (xpath, ms = 8000) => {
+  const t0 = Date.now();
+  for (;;) {
+    try { return await wd('POST', S(`/element/${await find(xpath)}/click`), {}); } catch (e) { if (Date.now() - t0 > ms) throw e; await new Promise((r) => setTimeout(r, 250)); }
+  }
+};
 const js = (script, args = []) => wd('POST', S('/execute/sync'), { script, args });
 const waitFor = async (script, label, ms = 30000) => {
   const t0 = Date.now();
@@ -116,6 +122,8 @@ try {
   await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
   await sleep(500);
   await click("//nav//button[normalize-space()='Workflow Center']");
+  await waitFor("return !!document.querySelector('[role=tablist]')", 'Workflow Center geladen');
+  await click("//*[@role='tablist']//button[contains(normalize-space(), 'Suchmonitor')]");
   await waitFor("return !!document.querySelector('[data-testid=search-monitor]')", 'Monitor');
   await click("//li[.//span[normalize-space()='E2E Analyst']]//button[normalize-space()='Starten']");
   await waitFor("return document.querySelector('[data-testid=run-history]').innerText.includes('Fehler')", 'Laufhistorie', 30000);

@@ -312,3 +312,38 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 .cm-editor { height: 100%; font-size: 13px; }
 .cm-editor .cm-scroller { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; }
+
+/* Workflow-Editor (React Flow): Farben aus den App-Tokens */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--c-border-strong);
+  --xy-edge-stroke: var(--c-muted);
+  --xy-edge-stroke-selected: var(--c-primary);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-label-background-color: var(--c-card);
+  --xy-edge-label-color: var(--c-muted);
+  --xy-connectionline-stroke: var(--c-primary);
+  --xy-handle-background-color: var(--c-elevated);
+  --xy-handle-border-color: var(--c-muted);
+  --xy-controls-button-background-color: var(--c-elevated);
+  --xy-controls-button-background-color-hover: var(--c-column);
+  --xy-controls-button-color: var(--c-text);
+  --xy-controls-button-color-hover: var(--c-text);
+  --xy-controls-button-border-color: var(--c-border);
+  --xy-controls-box-shadow: none;
+  --xy-minimap-background-color: var(--c-card);
+  --xy-minimap-mask-background-color: var(--c-hover);
+  --xy-minimap-node-background-color: var(--c-elevated);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__handle {
+  width: 10px;
+  height: 10px;
+}
+.react-flow__edge-textbg {
+  fill: var(--c-card);
+}
+.react-flow__edge-text {
+  fill: var(--c-muted);
+  font-size: 11px;
+}

@@ -1,159 +1,304 @@
-import { Activity, CircleCheck, CircleX, Clock, Mail, Play, Square, TriangleAlert, Workflow } from "lucide-react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { CircleCheck, CircleX, Copy, FileText, Hourglass, MoreHorizontal, Pencil, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, TriangleAlert, Workflow } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDateTime } from "@/lib/domain/format";
-import type { SearchRun } from "@/lib/types";
+import type { WfCatalog, WfNodeType, WfRefType, WorkflowRow } from "@/lib/types";
 import { useData } from "@/lib/useData";
-import { mutate, useApp } from "@/store";
-import { Badge, Button, Card, CardHeader, EmptyState, Progress, Spinner, cn } from "@/components/ui";
-import { SOURCE_SHORT, scoreColor } from "@/features/discovery/DiscoveryPage";
-import { useMonitor } from "@/features/discovery/monitor";
-import { parseList } from "@/features/discovery/titles";
-import { AiQueueCard } from "@/features/ai/components";
+import { mutate } from "@/store";
+import { Badge, Button, Card, CardHeader, Dialog, EmptyState, Field, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Select, Spinner, Switch, Tabs, Textarea } from "@/components/ui";
+import { SearchMonitorView } from "./SearchMonitor";
+import { RunsView } from "./Runs";
+import { REF_LABEL, RUN_STATUS, triggerLabel } from "./wf";
+import { useWorkflows } from "./store";
 
-const RUN_STATUS: Record<SearchRun["status"], { label: string; color: string }> = {
-  running: { label: "läuft", color: "var(--c-primary)" },
-  ok: { label: "erfolgreich", color: "var(--c-success)" },
-  partial: { label: "teilweise", color: "var(--c-warning)" },
-  error: { label: "Fehler", color: "var(--c-danger)" },
-  cancelled: { label: "abgebrochen", color: "var(--c-subtle)" },
-};
-const SRC_STATUS: Record<string, string> = { ok: "var(--c-success)", error: "var(--c-danger)", blocked: "var(--c-danger)", skipped: "var(--c-subtle)", idle: "var(--c-subtle)" };
-const TRIGGER: Record<string, string> = { manual: "manuell", schedule: "geplant", import: "Import" };
-const SCHEDULE: Record<string, string> = { manual: "manuell", daily: "täglich", weekly: "wöchentlich" };
+// React Flow wird nur für den Editor geladen (Lazy Loading, 8-GB-Regel)
+const WorkflowEditor = lazy(() => import("./WorkflowEditor").then((m) => ({ default: m.WorkflowEditor })));
 
-/** Workflow Center: Suchmonitor (Job Discovery) und KI-Warteschlange (Phase 3). Weitere Workflows folgen mit Phase 5. */
+type Tab = "workflows" | "runs" | "approvals" | "monitor";
+
+/** Workflow Center (Phase 5): Workflows, Läufe, Freigaben sowie Suchmonitor & KI-Warteschlange. */
 export function WorkflowCenter() {
-  const { running, log, notifications, clearNotifications } = useMonitor();
-  const runs = useData(() => api.discoveryRuns(30), []);
-  const sources = useData(() => api.discoverySources(), []);
-  const profiles = useData(() => api.list("search_profile"), []);
-  const navigate = useApp((s) => s.navigate);
-  const current = log[log.length - 1];
-  const progress = current && current.total ? current.step / current.total : 0;
+  const [tab, setTab] = useState<Tab>("workflows");
+  const [editing, setEditing] = useState<WorkflowRow | "new" | null>(null);
+  const [runFilter, setRunFilter] = useState<number | null>(null);
+  const [openRun, setOpenRun] = useState<number | null>(null);
+  const catalog = useData(() => api.workflowCatalog(), []);
+  const stats = useWorkflows((s) => s.stats);
+
+  if (editing && catalog.data) {
+    return (
+      <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}>
+        <WorkflowEditor workflow={editing === "new" ? null : editing} catalog={catalog.data} onClose={() => setEditing(null)} />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="h-full overflow-y-auto px-7 py-6">
-      <div className="mb-5">
-        <h1 className="text-[1.5rem] font-semibold tracking-tight">Workflow Center</h1>
-        <p className="text-[0.857rem] text-muted">Suchmonitor für Job Discovery und lokale KI-Warteschlange. Läufe und KI-Aufträge sind sequenziell; geplante Läufe finden nur bei geöffneter App statt.</p>
+      <div className="mb-5 flex flex-wrap items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[1.5rem] font-semibold tracking-tight">Workflow Center</h1>
+          <p className="text-[0.857rem] text-muted">
+            Automatisierte Abläufe mit Auslösern, Bedingungen, KI-Agenten, Freigaben und Aktionen. Ausführung lokal, nacheinander und nur bei geöffneter App;
+            nichts wird ohne Ihre Freigabe versendet.
+          </p>
+        </div>
+        {stats && (
+          <div className="flex gap-2 text-[0.786rem]" data-testid="wf-stats">
+            <Badge>{stats.enabled} aktiv</Badge>
+            {stats.running > 0 && <Badge color="var(--c-primary)">{stats.running} laufen</Badge>}
+            {stats.waiting > 0 && <Badge color="var(--c-warning)">{stats.waiting} warten</Badge>}
+            {stats.errors_24h > 0 && <Badge color="var(--c-danger)">{stats.errors_24h} Fehler (24 h)</Badge>}
+          </div>
+        )}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+      <Tabs<Tab>
+        className="mb-5"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: "workflows", label: "Workflows" },
+          { id: "runs", label: "Läufe & Monitoring" },
+          { id: "approvals", label: <>Freigaben{stats?.approvals ? <span className="rounded-full bg-warning px-1.5 text-[0.643rem] font-semibold text-white">{stats.approvals}</span> : null}</> },
+          { id: "monitor", label: "Suchmonitor & KI" },
+        ]}
+      />
+      {tab === "workflows" && (
+        <WorkflowList
+          catalog={catalog.data}
+          onEdit={setEditing}
+          onShowRuns={(id) => {
+            setRunFilter(id);
+            setOpenRun(null);
+            setTab("runs");
+          }}
+          onStarted={(run) => {
+            setRunFilter(null);
+            setOpenRun(run);
+            setTab("runs");
+          }}
+        />
+      )}
+      {tab === "runs" && <RunsView catalog={catalog.data} workflowId={runFilter} onClearFilter={() => setRunFilter(null)} selected={openRun} onSelect={setOpenRun} />}
+      {tab === "approvals" && <ApprovalsView onOpenRun={(id) => { setOpenRun(id); setTab("runs"); }} />}
+      {tab === "monitor" && <SearchMonitorView />}
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------------------- Liste
+
+function WorkflowList({ catalog, onEdit, onShowRuns, onStarted }: { catalog?: WfCatalog; onEdit: (w: WorkflowRow | "new") => void; onShowRuns: (id: number) => void; onStarted: (run: number) => void }) {
+  const list = useData(() => api.workflowList(), []);
+  const report = useData(() => api.workflowReportLatest(), []);
+  const [starting, setStarting] = useState<WorkflowRow | null>(null);
+  const types = useMemo(() => new Map((catalog?.nodes ?? []).map((t) => [t.key, t])), [catalog]);
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
+      <div className="space-y-3" data-testid="workflow-list">
+        <div className="flex items-center gap-2">
+          <h2 className="flex-1 text-[1rem] font-semibold">Workflows</h2>
+          <Button onClick={() => onEdit("new")} disabled={!catalog?.nodes.length}><Plus className="size-4" />Neuer Workflow</Button>
+        </div>
+        {list.loading && !list.data ? (
+          <Spinner />
+        ) : !list.data?.length ? (
+          <EmptyState icon={<Workflow />} title="Keine Workflows">Workflows stehen nur in der Desktop-App zur Verfügung.</EmptyState>
+        ) : (
+          list.data.map((w) => <WorkflowCard key={w.id} w={w} types={types} onEdit={() => onEdit(w)} onRun={() => setStarting(w)} onShowRuns={() => onShowRuns(w.id)} />)
+        )}
+      </div>
+      <div className="space-y-4">
         <Card>
-          <CardHeader title="Suchmonitor" icon={<Activity className="size-4" />}
-            action={running ? <Button variant="danger" size="sm" onClick={() => void mutate(() => api.discoveryCancel(), "Abbruch angefordert")}><Square className="size-3.5" />Abbrechen</Button> : null} />
-          <div className="space-y-3 px-5 pb-5" data-testid="search-monitor">
-            {running ? (
-              <>
-                <div className="flex items-center gap-2 text-[0.857rem]"><Spinner />{current?.message ?? "Suchlauf läuft …"}</div>
-                <Progress value={progress} />
-              </>
+          <CardHeader title="Daily Briefing" icon={<FileText className="size-4" />} subtitle={report.data ? `${report.data.workflow} · ${fmtDateTime(report.data.finished_at ?? "")}` : undefined} />
+          <div className="px-5 pb-5" data-testid="briefing">
+            {report.data ? (
+              <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap font-sans text-[0.786rem] text-muted">{report.data.text}</pre>
             ) : (
-              <p className="text-[0.857rem] text-muted">Kein Suchlauf aktiv.</p>
+              <p className="text-[0.857rem] text-muted">Noch kein Briefing erstellt. Aktivieren Sie „Daily Briefing“ oder starten Sie es manuell.</p>
             )}
-            {log.length > 0 && (
-              <ol className="max-h-48 space-y-0.5 overflow-y-auto rounded-lg bg-bg/40 p-2 font-mono text-[0.75rem] text-muted">
-                {log.map((l, i) => <li key={i} className={cn(l.phase === "error" && "text-danger")}>{l.message}</li>)}
-              </ol>
-            )}
-            <div>
-              <h4 className="mb-1.5 text-[0.786rem] font-medium text-muted">Suchprofile & Zeitplan</h4>
-              {!profiles.data?.length ? (
-                <p className="text-[0.786rem] text-subtle">Keine Suchprofile. <button type="button" className="text-primary hover:underline" onClick={() => navigate("discovery")}>In Job Discovery anlegen</button></p>
-              ) : (
-                <ul className="divide-y divide-line">
-                  {profiles.data.map((p) => (
-                    <li key={p.id} className="flex items-center gap-3 py-1.5 text-[0.857rem]">
-                      <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                      <span className="text-[0.714rem] text-subtle">{parseList(p.titles).length} Titel · {SCHEDULE[p.schedule]}{!p.enabled && " · aus"}</span>
-                      <span className="w-36 text-right text-[0.714rem] text-subtle">{p.last_run_at ? fmtDateTime(p.last_run_at) : "nie gelaufen"}</span>
-                      <Button size="sm" disabled={running || !p.enabled} onClick={() => void mutate(() => api.discoveryRun(p.id)).then(() => useMonitor.setState({ running: true }))}>
-                        <Play className="size-3.5" />Starten
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
           </div>
         </Card>
-
         <Card>
-          <CardHeader title="Benachrichtigungen" icon={<Mail className="size-4" />} subtitle="Neue Stellen mit hohem Score (Schwelle 70, in der App)"
-            action={notifications.length ? <Button variant="ghost" size="sm" onClick={clearNotifications}>Leeren</Button> : null} />
-          <div className="px-5 pb-5">
-            {!notifications.length ? (
-              <p className="text-[0.857rem] text-muted">Keine neuen Top-Treffer.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {notifications.map((n) => (
-                  <li key={`${n.id}-${n.at}`} className="flex items-center gap-2 text-[0.857rem]">
-                    <span className="w-8 text-right font-semibold tabular-nums" style={{ color: scoreColor(n.score) }}>{Math.round(n.score)}</span>
-                    <span className="min-w-0 flex-1 truncate">{n.title}{n.company && <span className="text-muted"> · {n.company}</span>}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </Card>
-
-        <AiQueueCard />
-
-        <Card>
-          <CardHeader title="Quellenstatus" icon={<CircleCheck className="size-4" />} />
-          <ul className="divide-y divide-line px-5 pb-4">
-            {(sources.data ?? []).map((s) => (
-              <li key={s.key} className="flex items-center gap-3 py-2 text-[0.857rem]">
-                <span className="size-2 shrink-0 rounded-full" style={{ background: SRC_STATUS[s.last_status] ?? "var(--c-subtle)" }} />
-                <span className="w-56 shrink-0 truncate">{s.name}</span>
-                <span className="min-w-0 flex-1 truncate text-[0.786rem] text-muted" title={s.last_error}>
-                  {s.access !== "automated" ? "nur Import/assistiert" : !s.enabled ? "deaktiviert" : s.last_run_at ? `${s.last_status}${s.last_error ? ` – ${s.last_error}` : ""}` : "noch nicht gelaufen"}
-                </span>
-                {s.last_run_at && <span className="text-[0.714rem] text-subtle">{fmtDateTime(s.last_run_at)}</span>}
-              </li>
-            ))}
+          <CardHeader title="Schutzmechanismen" icon={<ShieldCheck className="size-4" />} />
+          <ul className="space-y-1.5 px-5 pb-5 text-[0.786rem] text-muted">
+            <li>Keine Kreise im Graphen; Ketten über Workflows hinweg max. {catalog?.max_depth ?? 3} Stufen.</li>
+            <li>Höchstens {catalog?.max_runs_per_hour ?? 30} automatische Läufe je Workflow und Stunde.</li>
+            <li>Jedes Ereignis startet einen Workflow nur einmal; Aktionen werden bei Wiederaufnahme nicht doppelt ausgeführt.</li>
+            <li>E-Mails werden nur als Entwurf angelegt – Versand ausschließlich nach Freigabe im Posteingang.</li>
+            <li>Unterbrochene Läufe werden nach einem Neustart fortgesetzt.</li>
           </ul>
         </Card>
-
-        <Card>
-          <CardHeader title="Laufhistorie" icon={<Clock className="size-4" />} />
-          <div className="px-5 pb-5" data-testid="run-history">
-            {!runs.data?.length ? (
-              <EmptyState title="Noch keine Läufe" />
-            ) : (
-              <ul className="space-y-2">
-                {runs.data.map((r) => (
-                  <li key={r.id} className="rounded-lg border border-line p-2.5 text-[0.786rem]">
-                    <div className="flex items-center gap-2">
-                      {r.status === "error" ? <CircleX className="size-3.5 text-danger" /> : r.status === "partial" ? <TriangleAlert className="size-3.5 text-warning" /> : <CircleCheck className="size-3.5 text-success" />}
-                      <span className="font-medium">{r.profile_name ?? (r.trigger === "import" ? "Import" : "–")}</span>
-                      <Badge color={RUN_STATUS[r.status].color}>{RUN_STATUS[r.status].label}</Badge>
-                      <Badge>{TRIGGER[r.trigger]}</Badge>
-                      <span className="ml-auto text-subtle">{fmtDateTime(r.started_at)}</span>
-                    </div>
-                    <p className="mt-1 text-muted">{r.found} gefunden · {r.new_count} neu · {r.duplicates} Dubletten · {r.filtered} gefiltert</p>
-                    {r.sources.length > 0 && (
-                      <p className="mt-0.5 text-subtle">
-                        {r.sources.map((s) => `${SOURCE_SHORT[s.source] ?? s.source}: ${s.status}${s.found ? ` (${s.found})` : ""}${s.error ? ` – ${s.error}` : ""}`).join(" · ")}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </Card>
       </div>
-
-      <h2 className="mt-8 mb-3 text-[1rem] font-semibold">Weitere Workflows</h2>
-      <div className="grid gap-3 md:grid-cols-3">
-        {["Bewerbungsunterlagen automatisch vorbereiten", "Nachfass-Erinnerungen", "Postfach-Auswertung"].map((t) => (
-          <Card key={t} className="flex items-center gap-3 p-4 opacity-60" aria-disabled>
-            <Workflow className="size-5 text-subtle" />
-            <span className="flex-1 text-[0.857rem]">{t}</span>
-            <Badge>Phase 5</Badge>
-          </Card>
-        ))}
-      </div>
+      {starting && <RunDialog w={starting} types={types} onClose={() => setStarting(null)} onStarted={onStarted} />}
     </div>
+  );
+}
+
+function WorkflowCard({ w, types, onEdit, onRun, onShowRuns }: { w: WorkflowRow; types: Map<string, WfNodeType>; onEdit: () => void; onRun: () => void; onShowRuns: () => void }) {
+  const ai = w.graph.nodes.some((n) => types.get(n.type)?.uses_ai && types.get(n.type)?.phase == null);
+  const st = w.last_status ? RUN_STATUS[w.last_status] : null;
+  return (
+    <Card className="p-4" data-testid={`workflow-${w.builtin_key ?? w.id}`}>
+      <div className="flex items-start gap-3">
+        <Switch checked={w.enabled} label={`${w.name} aktivieren`} onChange={(v) => void mutate(() => api.workflowSetEnabled(w.id, v), v ? "Workflow aktiviert" : "Workflow deaktiviert")} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{w.name}</span>
+            {w.builtin_key && <Badge>Vorlage</Badge>}
+            <Badge color="var(--c-primary)">{triggerLabel(w.trigger_kind)}</Badge>
+            {ai && <Badge color="var(--c-ai)"><Sparkles className="size-3" />KI</Badge>}
+          </div>
+          {w.description && <p className="mt-0.5 text-[0.786rem] text-muted">{w.description}</p>}
+          <p className="mt-1 text-[0.714rem] text-subtle">
+            {w.graph.nodes.length} Schritte · {w.run_count} Läufe{w.active_runs > 0 && ` · ${w.active_runs} aktiv`}
+            {w.last_run_at && ` · zuletzt ${fmtDateTime(w.last_run_at)}`}
+            {st && <> · <span style={{ color: st.color }}>{st.label}</span></>}
+          </p>
+          {w.warnings.length > 0 && (
+            <p className="mt-1 flex items-start gap-1 text-[0.714rem] text-subtle"><TriangleAlert className="mt-0.5 size-3 shrink-0" />{w.warnings.join(" · ")}</p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={onRun}><Play className="size-3.5" />Starten</Button>
+          <Button size="sm" variant="ghost" onClick={onEdit}><Pencil className="size-3.5" />Bearbeiten</Button>
+          <Menu>
+            <MenuTrigger asChild>
+              <Button size="icon" variant="ghost" aria-label="Weitere Aktionen"><MoreHorizontal className="size-4" /></Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem onSelect={onShowRuns}><Hourglass className="size-3.5" />Läufe anzeigen</MenuItem>
+              <MenuItem onSelect={() => void mutate(() => api.workflowDuplicate(w.id), "Kopie angelegt (deaktiviert)")}><Copy className="size-3.5" />Duplizieren</MenuItem>
+              {w.builtin_key && <MenuItem onSelect={() => void mutate(() => api.workflowReset(w.id), "Auf Vorlage zurückgesetzt")}><RotateCcw className="size-3.5" />Auf Vorlage zurücksetzen</MenuItem>}
+              {!w.builtin_key && (
+                <>
+                  <MenuSeparator />
+                  <MenuItem danger onSelect={() => void mutate(() => api.workflowDelete(w.id), "Workflow gelöscht")}><Trash2 className="size-3.5" />Löschen</MenuItem>
+                </>
+              )}
+            </MenuContent>
+          </Menu>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ----------------------------------------------------------------------------- Manueller Start
+
+/** Benötigter Bezug eines Workflows (aus Auslöser und Knoten), damit ein manueller Lauf sinnvoll ist */
+function neededRef(w: WorkflowRow, types: Map<string, WfNodeType>): WfRefType {
+  const byTrigger: Record<string, WfRefType> = { application_created: "application", status_changed: "application", job_found: "job", email_received: "email", appointment_created: "appointment" };
+  const tk = w.trigger_kind.replace(/^trigger\./, "");
+  if (byTrigger[tk]) return byTrigger[tk];
+  const needs = w.graph.nodes.map((n) => types.get(n.type)?.needs ?? "").filter(Boolean).join("|");
+  return needs.includes("application") ? "application" : needs.includes("email") ? "email" : needs.includes("job") ? "job" : needs.includes("appointment") ? "appointment" : "";
+}
+
+function RunDialog({ w, types, onClose, onStarted }: { w: WorkflowRow; types: Map<string, WfNodeType>; onClose: () => void; onStarted: (run: number) => void }) {
+  const [refType, setRefType] = useState<WfRefType>(() => neededRef(w, types));
+  const [refId, setRefId] = useState<number | null>(null);
+  const options = useData(async (): Promise<{ id: number; label: string }[]> => {
+    switch (refType) {
+      case "application":
+        return (await api.applicationOverview(false)).map((a) => ({ id: a.id, label: `${a.position} · ${a.company_name}` }));
+      case "job":
+        return (await api.discoveryFeed({ state: "active", limit: 100 })).map((j) => ({ id: j.id, label: `${j.title} · ${j.company}` }));
+      case "email":
+        return (await api.inboxList({ limit: 100 })).map((e) => ({ id: e.id, label: `${e.subject} (${e.from_name || e.from_addr})` }));
+      case "appointment":
+        return (await api.list("appointment")).map((a) => ({ id: a.id, label: `${a.title} · ${a.starts_at.replace("T", " ")}` }));
+      default:
+        return [];
+    }
+  }, [refType]);
+  const chosen = refType === "" || refId != null;
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`„${w.name}“ starten`}
+      description="Manueller Lauf – unabhängig davon, ob der Workflow aktiviert ist. Aktionen werden wie bei einem automatischen Lauf ausgeführt (E-Mails nur als Entwurf)."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Abbrechen</Button>
+          <Button
+            disabled={!chosen}
+            onClick={() =>
+              void mutate(() => api.workflowRun(w.id, refType, refId), "Lauf gestartet").then((run) => {
+                if (run != null) {
+                  onClose();
+                  onStarted(run);
+                }
+              })
+            }
+          >
+            <Play className="size-4" />Starten
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Field label="Bezug">
+          {(id) => (
+            <Select id={id} value={refType} onChange={(e) => { setRefType(e.target.value as WfRefType); setRefId(null); }}>
+              <option value="">ohne Bezug</option>
+              {Object.entries(REF_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </Select>
+          )}
+        </Field>
+        {refType && (
+          <Field label={REF_LABEL[refType]} hint={options.data && !options.data.length ? "Keine Einträge vorhanden" : undefined}>
+            {(id) => (
+              <Select id={id} value={refId ?? ""} onChange={(e) => setRefId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">– auswählen –</option>
+                {(options.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </Select>
+            )}
+          </Field>
+        )}
+        {refType === "" && neededRef(w, types) !== "" && (
+          <p className="flex items-start gap-1.5 text-[0.786rem] text-warning"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" />Einige Schritte benötigen einen Bezug und schlagen ohne ihn fehl.</p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
+// ----------------------------------------------------------------------------- Freigaben
+
+function ApprovalsView({ onOpenRun }: { onOpenRun: (id: number) => void }) {
+  const list = useData(() => api.workflowApprovals(), []);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  if (!list.data?.length) {
+    return <EmptyState icon={<ShieldCheck />} title="Keine offenen Freigaben">Workflows mit einem Freigabe-Schritt warten hier auf Ihre Entscheidung.</EmptyState>;
+  }
+  return (
+    <ul className="space-y-3" data-testid="approvals">
+      {list.data.map((a) => {
+        const key = `${a.run_id}:${a.node_id}`;
+        return (
+          <li key={key}>
+            <Card className="p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{String(a.message || "Freigabe erforderlich")}</span>
+                <span className="ml-auto text-[0.714rem] text-subtle">seit {fmtDateTime(a.since)}</span>
+              </div>
+              <p className="mt-0.5 text-[0.786rem] text-muted">
+                {a.workflow}
+                {a.ref_label && <> · {a.ref_type ? `${REF_LABEL[a.ref_type]}: ` : ""}{a.ref_label}</>} ·{" "}
+                <button type="button" className="text-primary hover:underline" onClick={() => onOpenRun(a.run_id)}>Lauf #{a.run_id} ansehen</button>
+              </p>
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <Textarea rows={1} className="min-w-60 flex-1" placeholder="Notiz (optional)" value={notes[key] ?? ""} onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} aria-label="Notiz zur Entscheidung" />
+                <Button variant="ghost" onClick={() => void mutate(() => api.workflowDecide(a.run_id, a.node_id, false, notes[key]), "Abgelehnt")}><CircleX className="size-4" />Ablehnen</Button>
+                <Button onClick={() => void mutate(() => api.workflowDecide(a.run_id, a.node_id, true, notes[key]), "Freigegeben")}><CircleCheck className="size-4" />Freigeben</Button>
+              </div>
+            </Card>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

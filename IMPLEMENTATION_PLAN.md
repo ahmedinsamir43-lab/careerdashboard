@@ -74,5 +74,10 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 3. ✅ Abruf (eingeschränkte Suche, Job-Alerts übersprungen, inkrementell, ≤ 200), Versand über das Konto der beantworteten E-Mail, `mail_sync` über alle Konten mit Fehlern je Konto
 4. ✅ UI: Karte „E-Mail-Konto: GMX / WEB.DE“, Inbox/Entwürfe/Bewerbung kontoübergreifend, Sync-Verlauf mit Konto; Desktop-E2E gegen IMAP/SMTP-Attrappe
 
-## Phase 5 – Workflow Center (W) ⬜ · Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
+## Phase 5 – Workflow Center (W) ✅
+1. ✅ Migration 0007 (Workflows, Läufe, Schritte, Effekte, Ereignis-Outbox per Trigger); Katalog, Graph-Validierung, Engine mit Wiederaufnahme und Schutzmechanismen; 17 Commands
+2. ✅ Vorlagen W4 (deaktiviert ausgeliefert); geplante Knoten (Phase 6/7) gesperrt und übersprungen
+3. ✅ UI: Liste, React-Flow-Editor mit Live-Validierung, Lauf-Monitor, Freigaben, Daily Briefing; Desktop-E2E
+
+## Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

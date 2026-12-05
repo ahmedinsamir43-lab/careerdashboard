@@ -5,7 +5,7 @@
 ```
 ┌──────────────────────────── WebView (React 19 + TS) ───────────────────────────┐
 │ features/  dashboard · applications · profile · documents · discovery ·        │
-│            inbox · calendar · workflows (Suchmonitor) · settings               │
+│            inbox · calendar · workflows (Editor: React Flow, lazy) · settings  │
 │ lib/domain  KPIs, Status, Filter, Formatierung   (rein, getestet mit Vitest)   │
 │ lib/api     Backend-Schnittstelle ── Tauri invoke ──┐                          │
 │             (Browser-Vorschau: localStorage-Impl.)  │                          │
@@ -25,6 +25,8 @@
 │ google/       OAuth PKCE · Schlüsselspeicher · Gmail · Kalender-Abgleich       │
 │ inbox/        MIME · Klassifikation · Zuordnung · Entwürfe · Sync-Läufe        │
 │ calendar.rs   Ereignisse · Konflikte · ICS                                     │
+│ workflow/     catalog (Knotentypen) · graph (Validierung) · engine (Läufe,     │
+│               Ereignis-Outbox, Freigaben, Schutzmechanismen) · Vorlagen        │
 └────────────────────────────────────────────────────────────────────────────────┘
         │ SQLite-Datei: %APPDATA%\de.careeros.app\careeros.db (WAL)
         │ Backups:      …\backups\careeros-YYYYMMDD-HHMMSS.db
@@ -64,6 +66,9 @@
 | 28 | **Hintergrundaufgaben nur bei sichtbarem Fenster** (Abgleich-Intervall, Erinnerungen, Zähler; 60-s-Takt im Frontend) | 8-GB-Regel; Verhalten bei geschlossener App ehrlich: nichts läuft | Windows-Dienst/Autostart |
 | 29 | **Opt-in-Portalsuche** (StepStone/Indeed/LinkedIn) über den vorhandenen Sidecar; Parsing in Rust (`dom_query`), Einwilligung nur per eigenem Command, Sperre ⇒ 24 h Pause | Nutzerentscheidung trotz AGB; Risiko begrenzt und transparent, Parser ohne Browser testbar; keine Umgehung/Tarnung | Python-Scraper; Stealth-Plugins; Login mit Nutzerkonto |
 | 30 | **GMX/WEB.DE über eigenen schlanken IMAP4rev1-/SMTP-Client** (`mail/`, rustls + webpki-roots, ring wie `ureq`); feste Anbieter-Vorgaben statt freier Hosts; IMAP nur `EXAMINE` + `BODY.PEEK` (schreibgeschützt), UIDVALIDITY/letzte UID für inkrementellen Abruf; SMTP mit STARTTLS-Pflicht; Passwort nur im OS-Schlüsselspeicher | GMX bietet Fremdprogrammen kein OAuth; minimaler, prüfbarer Befehlsumfang (Literale statt Anführungszeichen-Escaping ⇒ keine Befehlsinjektion), keine zusätzliche C-Abhängigkeit für den Windows-Build | Crates `imap`/`lettre` (größer, native-tls/OpenSSL bzw. Schreibbefehle); POP3; freie Serverangabe |
+| 32 | **Workflow-Engine in Rust mit Ereignis-Outbox**: SQLite-Trigger schreiben Ereignisse (Bewerbung, Statuswechsel, Stelle, E-Mail, eigener Termin) in `workflow_events` – unabhängig vom Codepfad, in derselben Transaktion; ein Hintergrundthread ordnet zu, prüft Zeitpläne und führt Läufe nacheinander aus; Graph-Momentaufnahme je Lauf, Schritte eindeutig je (Lauf, Knoten), KI-Knoten warten auf die bestehende KI-Warteschlange | Kein Codepfad kann Auslöser vergessen; Wiederaufnahme nach Neustart; 8-GB-Regel (ein Lauf, eine KI-Inferenz) | Ereignisse im Frontend; eigene KI-Ausführung je Workflow |
+| 33 | **Schutz vor Endlosschleifen/Doppelaktionen**: nur azyklische Graphen (Kahn), Kettentiefe ≤ 3 über `origin_run`, keine Selbstauslösung, ≤ 30 automatische Läufe je Workflow/Stunde, `UNIQUE(workflow_id, dedup_key)` je Ereignis/Tag, `workflow_effects` (Anlage + Eintrag in einer Transaktion) | Wiederholte Ausführung nach Absturz legt nichts doppelt an; Workflows können sich nicht gegenseitig endlos anstoßen | Schrittzähler zur Laufzeit; Schleifen mit Abbruchbedingung |
+| 34 | **React Flow (@xyflow/react, MIT) für den Editor**, lazy geladen; Palette und Formulare aus dem Rust-Katalog, Live-Validierung über `workflow_validate`, Verbindungen zusätzlich über den Inspektor (tastaturbedienbar) | Ausgereifter Graph-Editor (Zoom, Minimap, Handles je Zweig); eine Quelle der Wahrheit für Knotentypen | Eigenes SVG-Canvas; Rete.js |
 | 31 | **Migrationen FK-sicher**: `PRAGMA foreign_keys=OFF` während der Migration, danach `foreign_key_check` je Migration, dann wieder an | Tabellen-Neuaufbau (SQLite-12-Schritte-Verfahren, z. B. für geänderte CHECK-Constraints) ohne Kaskadenlöschung referenzierender Zeilen | `ALTER TABLE` (kann CHECK nicht ändern) |
 
 ## Geplante Bausteine (ab Phase 2)
@@ -73,5 +78,5 @@
   isoliertes Temp-Verzeichnis) → PDF.js-Vorschau der echten Ausgabe.
 - **KI (umgesetzt):** `ai/ollama.rs` (Provider) → `ai/agents.rs` (Prompt, Schema, Nachprüfung) → `ai/queue.rs` (Warteschlange, Worker, Events `ai-job`/`ai-token`) → `matching.rs` (Regeln, Berichte, Hybrid). Cloud-Provider nur als gesperrte Einträge (Budget 0 €).
 - **Job Discovery (umgesetzt):** Adapter liefern `JobPosting` → Vorfilter → `upsert_postings` (Transaktion; bekannt/Dublette per Fingerabdruck Firma+Titel+Ort bzw. Titelähnlichkeit; vollständigere Fassung wird kanonisch; Abgleich mit Bewerbungen) → Score. Läufe in Hintergrundthread, Fortschritt per Tauri-Event, Zeitplan-Thread (5 min) nur bei laufender App.
-- **Workflows:** Graph (React Flow) als JSON; Engine in Rust auf der Job-Queue, idempotente externe Aktionen (Dedup-Schlüssel), Schrittlimit gegen Endlosschleifen.
+- **Workflows (umgesetzt):** Graph als JSON (`workflows.graph`) → `workflow::graph::validate` → Lauf (`workflow_runs`, Momentaufnahme) → `engine::execute` (topologisch, ODER-Verknüpfung über Zweige, Freigabe-/KI-Wartezustände) → Ereignis `workflow-changed`. Visuelle Dokumente werden nicht in Rust nach LaTeX übersetzt (TS-Generator) – der PDF-Knoten überspringt sie mit Hinweis.
 - **Integrationen (umgesetzt):** `google/oauth.rs` (PKCE, Loopback) → `google/mod.rs` (Schlüsselspeicher, Refresh, Allowlist) → `google/gmail.rs` / `google/calendar.rs`; `inbox/` speichert, klassifiziert, ordnet zu und protokolliert Läufe in `sync_runs`; Ereignis `inbox-changed`.
