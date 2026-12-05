@@ -10,6 +10,7 @@ use tauri::State;
 
 pub mod ai;
 pub mod analytics;
+pub mod bundle;
 pub mod discovery;
 pub mod inbox;
 pub mod interview;
@@ -242,7 +243,7 @@ use tauri::ipc::Response;
 use tauri_plugin_dialog::DialogExt;
 
 fn pdf_path(state: &AppState, id: i64) -> PathBuf {
-    state.data_dir.join("pdf").join(format!("doc-{id}.pdf"))
+    crate::bundle::document_pdf(&state.data_dir, id)
 }
 
 #[tauri::command]

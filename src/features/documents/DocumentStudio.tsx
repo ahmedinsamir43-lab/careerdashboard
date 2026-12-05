@@ -15,6 +15,7 @@ import { VisualEditor } from "./editor/VisualEditor";
 import { SourceEditor, type SourceEditorHandle } from "./editor/SourceEditor";
 import { PdfView } from "./editor/PdfView";
 import { FilesPanel, LayoutPanel, LogPanel, MetaPanel, VersionsPanel } from "./panels";
+import { CoverLetterPanel } from "@/features/ai/CoverLetterPanel";
 import { AiTextPanel } from "../ai/AiTextPanel";
 
 type View = "visual" | "split" | "source" | "pdf";
@@ -560,6 +561,9 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
             )}
             {side === "versions" && <VersionsPanel versions={versions} currentLatex={latex} onSave={(l) => void saveVersion(l)} onRestore={(v) => void restoreVersion(v)} />}
             {side === "ai" && <AiTextPanel getEditor={() => editorRef.current} documentId={row.id} jobText={jobText} />}
+            {side === "ai" && !isLatexProject && (row.kind === "cover_letter" || row.kind === "motivation") && row.application_id != null && (
+              <div className="mt-3"><CoverLetterPanel getEditor={() => editorRef.current} applicationId={row.application_id} /></div>
+            )}
             {side === "log" && <LogPanel result={result} onGoto={(line) => { if (view !== "source" && !isLatexProject) enterView("source"); setTimeout(() => sourceRef.current?.gotoLine(line), 50); }} />}
           </div>
         </aside>

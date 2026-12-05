@@ -51,9 +51,11 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Enter');
   await p.waitForTimeout(300);
   await p.getByRole('tab', { name: /Termine/ }).click();
-  await p.getByLabel('Titel').fill('Fachinterview');
-  await p.getByLabel('Beginn').fill('2026-12-06T10:00');
+  // Termine werden seit Phase 4 im Termin-Dialog angelegt
   await p.getByRole('button', { name: 'Termin hinzufügen' }).click();
+  await p.getByLabel('Titel', { exact: true }).fill('Fachinterview');
+  await p.getByLabel('Beginn').fill('2026-12-06T10:00');
+  await p.getByRole('button', { name: 'Speichern' }).click();
   await p.waitForTimeout(300);
   await p.getByRole('tab', { name: /Verlauf/ }).click();
   await p.waitForTimeout(300);

@@ -80,6 +80,8 @@ pub fn switch(db: &Db, data_dir: &Path, on: bool, reset: bool) -> AppResult<()> 
         if !crate::analytics::is_demo(&db.conn()) {
             seed(&mut db.conn())?;
         }
+        // Eingebaute Workflow-Vorlagen (werden sonst nur beim App-Start angelegt)
+        crate::workflow::ensure_builtins(&db.conn())?;
         std::fs::write(&flag, b"1")?;
     } else {
         db.swap(&db_path(data_dir, false))?;
@@ -202,6 +204,30 @@ pub fn seed(conn: &mut Connection) -> AppResult<()> {
     )?;
     tx.execute("INSERT INTO settings (key, value) VALUES ('onboarding.completed', 'true')", [])?;
     tx.execute("INSERT INTO settings (key, value) VALUES ('demo.seeded', ?1)", [serde_json::json!(chrono::Local::now().to_rfc3339()).to_string()])?;
+    // Fiktive Anlagen (erzeugte Text-PDFs, deutlich als Demo gekennzeichnet) und eine Mappe
+    let zeugnis = crate::bundle::text_pdf(
+        "Arbeitszeugnis (Demo - fiktiv)",
+        &["Musterhandel GmbH (Demo)", "Alex Beispiel war seit 04/2022 als Data Analyst tätig.", "Dieses Dokument ist frei erfunden und dient nur der Vorführung."],
+        2,
+    );
+    let abschluss = crate::bundle::text_pdf(
+        "Bachelorzeugnis (Demo - fiktiv)",
+        &["Hochschule Musterstadt (Demo)", "B.Sc. Wirtschaftsinformatik", "Dieses Dokument ist frei erfunden und dient nur der Vorführung."],
+        1,
+    );
+    for (title, kind, file, data) in [
+        ("Arbeitszeugnis Musterhandel (Demo)", "reference", "Arbeitszeugnis_Demo.pdf", &zeugnis),
+        ("Bachelorzeugnis (Demo)", "certificate", "Bachelorzeugnis_Demo.pdf", &abschluss),
+    ] {
+        tx.execute(
+            "INSERT INTO attachments (title, kind, file_name, pages, size, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![title, kind, file, crate::bundle::inspect(data)? as i64, data.len() as i64, data],
+        )?;
+    }
+    tx.execute(
+        "INSERT INTO bundles (application_id, title, items) VALUES (?1, 'Bewerbungsmappe Nordlicht Analytics (Demo)', '[{\"type\":\"attachment\",\"id\":1},{\"type\":\"attachment\",\"id\":2}]')",
+        [app_ids[0].0],
+    )?;
     tx.commit()?;
 
     // Deterministische Auswertungen auf den Demo-Daten (Matching, Interviewfragen)
@@ -239,6 +265,10 @@ mod tests {
             assert_eq!(apps, 13);
             let demo_names: i64 = c.query_row("SELECT COUNT(*) FROM companies WHERE name NOT LIKE '%(Demo)'", [], |r| r.get(0)).unwrap();
             assert_eq!(demo_names, 0, "alle Demo-Firmen sind gekennzeichnet");
+            let wfs: i64 = c.query_row("SELECT COUNT(*) FROM workflows WHERE builtin_key IS NOT NULL", [], |r| r.get(0)).unwrap();
+            assert!(wfs > 0, "Vorlagen auch in der Demo-Datenbank");
+            let att: i64 = c.query_row("SELECT COUNT(*) FROM attachments WHERE title LIKE '%(Demo)%'", [], |r| r.get(0)).unwrap();
+            assert_eq!(att, 2);
             let scored: i64 = c.query_row("SELECT COUNT(*) FROM applications WHERE match_score IS NOT NULL", [], |r| r.get(0)).unwrap();
             assert!(scored > 0);
             let r = crate::analytics::report(&c, &crate::analytics::Period::new(None, None).unwrap()).unwrap();

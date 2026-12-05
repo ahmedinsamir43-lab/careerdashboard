@@ -1,14 +1,17 @@
 # CAREER OS
 
 Persönliches, local-first KI-Karriere-Betriebssystem für Windows: Bewerbungsmanagement (Kanban), Master-Profil, Dashboard,
-Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/GMX-/Google-Kalender-Anbindung ein grafisches Workflow Center und ein Interview Center – als Nächstes Analytics, Kosten und Portfolio.
+Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/GMX-/Google-Kalender-Anbindung, ein grafisches Workflow Center, ein Interview Center, Analytics mit Business Impact, Bewerbungsmappe als PDF sowie Demo-Modus und Projektpräsentation – als Nächstes Tests (Phase 8) und Installer (Phase 9).
 
 > **Stand:** Phasen 0–6 und Job Discovery umgesetzt (siehe `PROGRESS.md`). Ausgegraute Navigationspunkte sind noch nicht implementiert.
 
 ## Funktionen (aktueller Stand)
 - **Applications:** Kanban (Entwurf → … → Zusage/Absage/Zurückgezogen) mit Drag-and-drop (Maus und Tastatur), Listenansicht,
   Suche, Filter, Sortierung, Archiv, Detailansicht mit Stellenanzeige, Aufgaben, Terminen, Notizen und Statusverlauf.
-- **Dashboard:** Funnel, Einladungs-/Angebotsquote, Ø Rückmeldezeit, Wochenverlauf, Termine, Aufgaben – ausschließlich aus eigenen Daten berechnet.
+- **Dashboard:** Funnel, Einladungs-/Angebotsquote, Ø Rückmeldezeit, Wochenverlauf, Termine, Aufgaben, gemessene KI-Kosten, Workflows, Automatisierungsgrad und Zeitersparnis – ausschließlich aus eigenen Daten berechnet.
+- **Document Studio:** Lebenslauf/Anschreiben visuell bearbeiten, lokal mit LaTeX kompilieren; KI-Anschreiben-Entwurf aus belegten Profilangaben (unbelegte Sätze werden entfernt); **Bewerbungsmappe:** Anschreiben, Lebenslauf und Zeugnisse (PDF) in beliebiger Reihenfolge zu einer PDF mit Lesezeichen zusammenfügen.
+- **Analytics:** Funnel, Quoten, Prozesszeiten, Branchen, Positionen, Quellen, Matching-Bänder, Skill-Gaps, Automatisierung; Business Impact (eigene Referenzzeiten vs. gemessene aktive Zeit, Stundensatz, Betriebskosten); Kosten je Monat/Agent/Modell. Jeder Wert ist als gemessen, manuell, berechnet oder simuliert gekennzeichnet.
+- **Portfolio:** Demo-Modus mit fiktiven Daten in eigener Datenbank (externe Aktionen gesperrt) und interaktive Projektpräsentation.
 - **My Profile:** Personendaten, Ausbildung, Berufserfahrung mit Experience Library, Projekte, Zertifikate, Skills, Sprachen; Lebenslauf-Import (PDF/DOCX/TEX/TXT, mit lokaler KI, Vorschau vor Übernahme).
 - **Matching:** regelbasierte Kompetenzmatrix je Bewerbung (ohne KI), editierbare Gewichte, optional KI-Einschätzung mit Belegprüfung (Hybrid 60/40) – kein „ATS-Score“.
 - **Lokale KI (optional, 0 €):** Ollama mit sequenzieller Warteschlange (Workflow Center), Job Analyst, Dokument-Assistent im Editor als annehm-/verwerfbare Vorschläge, Modi Eco/Balanced/Performance.
@@ -17,7 +20,7 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 - **Calendar:** Monat/Woche/Tag/Liste mit Interviews, Fristen, Aufgaben, Vorbereitungszeiten, Konfliktprüfung, Erinnerungen, ICS-Import/-Export, optional Google-Kalender-Abgleich.
 - **Interview Center:** quellenbasierte Unternehmensrecherche (nur Zitate mit Link und Datum), Fragen mit STAR-Antworten, Selbstpräsentation DE/EN mit Sprechzeit, Motivation, Rückfragen, Simulator DE/EN mit Nachfragen und regelbasierter Auswertung; optional lokale Sprachaufnahme (whisper.cpp) und KI-Coach.
 - **Workflow Center:** grafischer Editor (Auslöser, KI-Agenten, Bedingungen, Freigaben, Integrationen, Aktionen), vier Vorlagen (Bewerbung vorbereiten, E-Mail → Antwortentwurf, Interviewvorbereitung, Daily Briefing), Lauf-Monitoring mit Schritten/Zwischenergebnissen, Freigaben; läuft lokal und nur bei geöffneter App, versendet nichts selbst.
-- **Settings:** Dark/Light, Schriftgröße, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.
+- **Settings:** Dark/Light, Schriftgröße, Sprache Deutsch/Englisch (Englisch für Navigation, Dashboard, Analytics, Präsentation, Einstellungen), Demo-Modus, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.
 - **Shell:** Ressourcenmonitor (RAM/CPU/App/DB/Speicher), KI-Verbindungsstatus, Benachrichtigungen (fällige Aufgaben, Termine, Fristen).
 
 ## Installation (Windows)

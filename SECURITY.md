@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1–6, Job Discovery)
+## Umgesetzt (Phase 1–7, Job Discovery)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -29,6 +29,10 @@
 | Workflows | Kein Versand: Antwort-Knoten legen nur Entwürfe an (Versand weiterhin nur freigegeben in der Inbox); Statuswechsel über `move_to` (Quelle „workflow“, Historie); nur gültige, azyklische Graphen werden gespeichert (Größe ≤ 40 Knoten/100 Kanten, Einstellungen gegen Katalog geprüft); Kettentiefe ≤ 3, keine Selbstauslösung, ≤ 30 automatische Läufe/Stunde je Workflow, Dedup je Ereignis, Effekte transaktional (keine Doppelanlage bei Wiederaufnahme); Platzhalter nur aus fester Variablenliste, keine Ausdrücke/Code; Google-Fremdtermine lösen nichts aus; Vorlagen standardmäßig deaktiviert |
 | Interview-Recherche | Abruf über `net.rs` (SSRF-Filter), robots.txt beachtet (401/403 = gesperrt), ≤ 8 Seiten, 1,2 s Pause; an Wikipedia geht nur der Firmenname (keine Personendaten); Inhalte nur als Text-Zitate gespeichert, Links nur http(s); KI erhält Zitate als markierte Daten, unbelegte Punkte werden verworfen; Testattrappe nur Loopback (`CAREER_OS_RESEARCH_MOCK`) |
 | Sprachaufnahme | Nur nach Klick (Mikrofonfreigabe des WebView), Audio bleibt lokal: WAV ≤ 20 MB, Header geprüft, Temp-Datei mit Zufallsnamen (`create_new`) wird nach der Transkription gelöscht; whisper.cpp nur aus App-Verzeichnis/PATH mit festen Argumenten, Timeout + Kill, ein Prozess, nicht während KI-Aufträgen |
+| Demo-Modus | Eigene Datenbankdatei und PDF-Ablage; `demo::guard()` sperrt Netzabrufe (`net.rs`), Recherche, IMAP/SMTP, Google-API/Token und den Browser-Sidecar; Einstellungen `demo.*` und `impact` nicht über `settings_set` änderbar; Umschalten nur ohne laufende KI/Suche/Workflows |
+| Zeitmessung | Nur aktive Sekunden je App-Bereich (kein Erfassen anderer Programme, Fensterinhalte oder Eingaben), nur lokal, abschaltbar und löschbar; Bereich und Dauer in Rust validiert (1–300 s je Aufruf, ≤ 24 h je Tag) |
+| PDF-Anlagen / Mappe | Daten aus dem Dateiauswahldialog als Base64 (keine Pfade), Signaturprüfung, ≤ 20 MB/Datei, ≤ 80 MB/Mappe, ≤ 200 Seiten/Datei, passwortgeschützte PDFs abgelehnt, Parser-Panics abgefangen; Quell-Kataloge (OpenAction, JavaScript, AcroForm) und Seitenaktionen (`/AA`) werden nicht übernommen; Export nur per nativem Speichern-Dialog; Anzeige über PDF.js (kein Skript) |
+| Anschreiben-Agent | Eingabe nur belegte Profilfakten/Recherchezitate; Sätze mit fremden Zahlen oder nicht erfüllten Anforderungen werden entfernt und angezeigt; Einfügen ins Dokument nur per Klick |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)

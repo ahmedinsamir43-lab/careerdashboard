@@ -6,7 +6,9 @@
 ┌──────────────────────────── WebView (React 19 + TS) ───────────────────────────┐
 │ features/  dashboard · applications · profile · documents · discovery ·        │
 │            inbox · calendar · interview · workflows (Editor: React Flow, lazy) · settings  │
+│            analytics · portfolio (Projektpräsentation) · documents/Bundles (Mappe)  │
 │ lib/domain  KPIs, Status, Filter, Formatierung   (rein, getestet mit Vitest)   │
+│ lib/i18n    t("Deutscher Text") → EN-Wörterbuch, Fallback Deutsch            │
 │ lib/api     Backend-Schnittstelle ── Tauri invoke ──┐                          │
 │             (Browser-Vorschau: localStorage-Impl.)  │                          │
 └─────────────────────────────────────────────────────┼──────────────────────────┘
@@ -29,9 +31,13 @@
 │               speech (whisper.cpp, optional)                                   │
 │ workflow/     catalog (Knotentypen) · graph (Validierung) · engine (Läufe,     │
 │               Ereignis-Outbox, Freigaben, Schutzmechanismen) · Vorlagen        │
+│ analytics.rs  Auswertungen je Zeitraum · Impact · Kosten · Zeitmessung         │
+│ demo.rs       Demo-DB (Umschaltung zur Laufzeit) · Sperre externer Aktionen    │
+│ bundle.rs     PDF-Anlagen · Bewerbungsmappe (lopdf: Zusammenfügen, Lesezeichen)│
 └────────────────────────────────────────────────────────────────────────────────┘
         │ SQLite-Datei: %APPDATA%\de.careeros.app\careeros.db (WAL)
         │ Backups:      …\backups\careeros-YYYYMMDD-HHMMSS.db
+        │ Demo-Modus:   …\careeros-demo.db + demo.flag · PDFs in …\pdf-demo
 ```
 
 ## Entscheidungen (ADR-Kurzform)
@@ -74,6 +80,12 @@
 | 31 | **Migrationen FK-sicher**: `PRAGMA foreign_keys=OFF` während der Migration, danach `foreign_key_check` je Migration, dann wieder an | Tabellen-Neuaufbau (SQLite-12-Schritte-Verfahren, z. B. für geänderte CHECK-Constraints) ohne Kaskadenlöschung referenzierender Zeilen | `ALTER TABLE` (kann CHECK nicht ändern) |
 | 35 | **Recherche nur als wörtliche Zitate mit Quelle** (Website mit robots.txt, Wikipedia-REST mit Firmenname, eigene Quellen); Volltexte werden nicht gespeichert, letzte 5 Läufe je Firma | Nichts erfinden (V1), nachprüfbar, Datenschutz | Freie KI-Zusammenfassung ohne Belege, Suchmaschinen-Scraping |
 | 36 | **Interview-Vorbereitung deterministisch**, KI nur optional und geprüft (Research: Belegverweise; Coach: keine neuen Zahlen) | Läuft ohne Ollama, reproduzierbar; Analyse als Heuristik gekennzeichnet | KI-generierte Fragen/Bewertung als Standard |
+| 38 | **Analytics in Rust mit Herkunft je Wert** (gemessen/manuell/berechnet/simuliert); Zeitraum als Datumsgrenzen; Impact nur mit vom Nutzer eingetragenen Referenzzeiten (keine Vorgaben) | B3: nichts schätzen oder erfinden; eine Berechnung für Dashboard, Analytics und Präsentation | Kennzahlen im Frontend; Standard-Referenzzeiten |
+| 39 | **Zeitmessung als aktive Sekunden je Bereich** (`activity_log`, Tag × Bereich), nur bei sichtbarem, fokussiertem Fenster mit Eingabe ≤ 60 s, gesammelt alle 60 s, abschaltbar und löschbar | Messbar ohne Tracking externer Programme; 8-GB-Regel (kein Dauer-Polling im Hintergrund) | Ereignisprotokoll je Klick; Messung ohne Aktivitätsprüfung |
+| 40 | **Demo-Modus = zweite Datenbankdatei**, Umschaltung durch Austausch der Verbindung (`Db::swap`) zur Laufzeit; `demo::guard()` in allen Netz-/Konto-/Sidecar-Pfaden; Umschalten nur ohne laufende KI/Suche/Workflows | Echte Daten können nicht vermischt oder versehentlich versendet werden; Präsentation ohne Neustart | Demo-Flag je Datensatz; Neustart mit anderem Pfad |
+| 41 | **i18n mit deutschem Text als Schlüssel** (`t("…")`), EN-Wörterbuch, Fallback Deutsch, Teilumfang sichtbar gekennzeichnet; Test prüft Vollständigkeit und Platzhalter | Kein Bruch bestehender Texte, schrittweise Umstellung, nie technische Schlüssel in der UI | i18next mit Schlüssel-IDs (großer Umbau) |
+| 42 | **Anschreiben-Agent mit Satzprüfung**: Eingabe nur Fakten F…/Recherche R…; Nachprüfung entfernt Sätze mit fremden Zahlen oder Begriffen nicht erfüllter Anforderungen (frisches regelbasiertes Matching) und zeigt sie an; Übernahme nur per Klick | Kleine Modelle erfinden Qualifikationen und Zahlen | Freitext-Generierung ohne Prüfung |
+| 43 | **Bewerbungsmappe mit `lopdf` (MIT, reines Rust)**: Anlagen als BLOB in SQLite, Daten vom Dateiauswahldialog (keine Pfade vom Frontend), neuer Seitenbaum/Katalog (Quell-Kataloge mit Aktionen/Formularen entfallen), geerbte Seitenattribute übernommen, Lesezeichen je Teil, Limits (20 MB/Datei, 80 MB/Mappe, 200 Seiten/Datei), Parser-Panics abgefangen | Ein Werkzeug für Prüfen und Zusammenfügen ohne externe Programme; keine aktiven Inhalte aus Fremd-PDFs | qpdf/Ghostscript als externes Programm; Zusammenfügen in JS (pdf-lib) |
 | 37 | **Transkription mit lokalem whisper.cpp als externem Programm** (feste Argumente, WAV im Frontend erzeugt, Sperre bei laufender KI/zu wenig RAM) | Kein Cloud-Dienst, kein zusätzlicher Modell-Runtime im Prozess, 8-GB-Regel | Web Speech API (Cloud), whisper in Rust eingebettet |
 
 ## Geplante Bausteine (ab Phase 2)

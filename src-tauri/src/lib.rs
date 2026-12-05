@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod analytics;
+pub mod bundle;
 pub mod calendar;
 pub mod commands;
 pub mod db;
@@ -46,6 +47,18 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::entity_list,
+            commands::bundle::attachment_list,
+            commands::bundle::attachment_add,
+            commands::bundle::attachment_update,
+            commands::bundle::attachment_delete,
+            commands::bundle::attachment_pdf,
+            commands::bundle::bundle_list,
+            commands::bundle::bundle_suggest,
+            commands::bundle::bundle_save,
+            commands::bundle::bundle_delete,
+            commands::bundle::bundle_build,
+            commands::bundle::bundle_pdf,
+            commands::bundle::bundle_export,
             commands::entity_get,
             commands::entity_create,
             commands::entity_update,

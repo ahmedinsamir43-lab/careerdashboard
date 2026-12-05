@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api, errorMessage } from "./lib/api";
 import type { Status } from "./lib/types";
+import { setLang, type Lang } from "./lib/i18n";
 
 export type Page =
   | "dashboard"
@@ -13,7 +14,8 @@ export type Page =
   | "calendar"
   | "workflows"
   | "analytics"
-  | "settings";
+  | "settings"
+  | "portfolio";
 
 export interface Toast {
   id: number;
@@ -29,6 +31,10 @@ interface AppState {
   detailId: number | null;
   /** Im Document Studio geöffnetes Dokument */
   documentId: number | null;
+  /** Dokumente-Ansicht: Liste oder Bewerbungsmappen (mit vorgewählter Bewerbung) */
+  docTab: "documents" | "bundles";
+  bundleFor: number | null;
+  openBundles: (applicationId: number | null) => void;
   /** Im Interview Center gewählte Bewerbung */
   interviewAppId: number | null;
   newApplicationOpen: boolean;
@@ -38,6 +44,9 @@ interface AppState {
   toasts: Toast[];
   theme: Theme;
   fontSize: number;
+  lang: Lang;
+  /** Demo-Modus aktiv (fiktive Daten, externe Aktionen gesperrt) */
+  demo: boolean;
   settingsLoaded: boolean;
   onboardingDone: boolean;
   navigate: (p: Page) => void;
@@ -51,6 +60,7 @@ interface AppState {
   loadSettings: () => Promise<void>;
   setTheme: (t: Theme) => void;
   setFontSize: (n: number) => void;
+  setLanguage: (l: Lang) => void;
   completeOnboarding: () => void;
 }
 
@@ -65,6 +75,8 @@ export const useApp = create<AppState>((set, get) => ({
   page: "dashboard",
   detailId: null,
   documentId: null,
+  docTab: "documents",
+  bundleFor: null,
   interviewAppId: null,
   newApplicationOpen: false,
   newApplicationStatus: "draft",
@@ -72,11 +84,14 @@ export const useApp = create<AppState>((set, get) => ({
   toasts: [],
   theme: "dark",
   fontSize: 14,
+  lang: "de",
+  demo: false,
   settingsLoaded: false,
   onboardingDone: true,
   navigate: (page) => set({ page }),
   openDetail: (detailId) => set({ detailId }),
   openDocument: (documentId) => set({ documentId, page: "documents", detailId: null }),
+  openBundles: (bundleFor) => set({ docTab: "bundles", bundleFor, documentId: null, page: "documents", detailId: null }),
   openInterview: (interviewAppId) => set({ interviewAppId, page: "interview", detailId: null }),
   setNewApplicationOpen: (newApplicationOpen, status = "draft") => set({ newApplicationOpen, newApplicationStatus: status }),
   invalidate: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
@@ -91,8 +106,11 @@ export const useApp = create<AppState>((set, get) => ({
       const s = await api.settingsGetAll();
       const theme = s["ui.theme"] === "light" ? "light" : "dark";
       const fontSize = typeof s["ui.font_size"] === "number" ? (s["ui.font_size"] as number) : 14;
+      const lang: Lang = s["ui.language"] === "en" ? "en" : "de";
+      setLang(lang);
       applyAppearance(theme, fontSize);
-      set({ theme, fontSize, settingsLoaded: true, onboardingDone: s["onboarding.completed"] === true });
+      const demo = await api.demoStatus().then((d) => d.enabled).catch(() => false);
+      set({ theme, fontSize, lang, demo, settingsLoaded: true, onboardingDone: s["onboarding.completed"] === true });
     } catch (e) {
       set({ settingsLoaded: true });
       get().toast("error", `Einstellungen konnten nicht geladen werden: ${errorMessage(e)}`);
@@ -107,6 +125,11 @@ export const useApp = create<AppState>((set, get) => ({
     applyAppearance(get().theme, fontSize);
     set({ fontSize });
     void api.settingsSet("ui.font_size", fontSize);
+  },
+  setLanguage: (lang) => {
+    setLang(lang);
+    set({ lang });
+    void api.settingsSet("ui.language", lang);
   },
   completeOnboarding: () => {
     set({ onboardingDone: true });

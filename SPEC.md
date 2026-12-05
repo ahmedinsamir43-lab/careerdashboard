@@ -75,6 +75,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - D11 Layout: DIN A4, LaTeX-Typografie, bündige Aufzählungen, Blocksatz, saubere Umbrüche, ATS-freundliche Textstruktur.
 - D12 KI im Dokument (umformulieren, kürzen, übersetzen, korrigieren, stellenbezogen optimieren, Layout) als prüfbare Patches (annehmen/ablehnen); keine ungefragten Überschreibungen; keine erfundenen Erfahrungen.
 - D13 Visuell ≈ PDF; Abweichungen kennzeichnen; kompiliertes PDF ist verbindlich.
+- D14 Bewerbungsmappe (Nutzerwunsch): Anschreiben, Lebenslauf und PDF-Anlagen (Zeugnisse, Zertifikate) in frei wählbarer Reihenfolge zu einer PDF mit Lesezeichen zusammenfügen; Vorschlag je Bewerbung; nur kompilierte Dokumente; Export per Speichern-Dialog. ✅ Phase 7
 
 ## 7 Inbox & Kalender (I)
 
@@ -111,13 +112,14 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - W4 Vordefiniert: (1) Anzeige → … → Tracker, (2) E-Mail → Zuordnung → Klassifikation → Vorschlag → Entwurf → Prüfung, (3) Interviewtermin → Recherche → Fragen → Selbstpräsentation → Vorbereitung, (4) Daily Briefing.
 - W6 Suchmonitor (umgesetzt mit Job Discovery): Quellenstatus, Fortschritt, Treffer, Fehler, Laufhistorie, Abbruch, Zeitpläne.
 - W5 Monitoring (Status, Schritt, Agent, Modell, Laufzeit, Kosten, Logs, Zwischenergebnisse, Historie); persistente Ausführung, Wiederaufnahme nach Neustart, Fehlerbehandlung, Schutz vor Endlosschleifen und doppelten externen Aktionen.
-- Stand Phase 6: W1–W5 umgesetzt, Recherche-, Interviewfragen- und Selbstpräsentations-Knoten ausführbar (regelbasiert). Nur der Knoten KI-Anschreiben (Phase 7) ist sichtbar, aber gesperrt und wird in Vorlagen übersprungen; visuelle Dokumente kompiliert weiterhin das Document Studio (PDF-Knoten nur für LaTeX-Dokumente).
+- Stand Phase 7: W1–W5 umgesetzt, alle Knoten ausführbar (KI-Anschreiben seit Phase 7: Entwurf als KI-Ergebnis, Einfügen nur im Document Studio); visuelle Dokumente kompiliert weiterhin das Document Studio (PDF-Knoten nur für LaTeX-Dokumente).
 
 ## 11 Analytics & Business Impact (B)
 
 - B1 Funnel, Erfolgsquoten, Rückmeldezeiten, Branchen, Stellen, Matching, Skill-Gaps, Prozesszeiten, automatisierte Aufgaben, Kosten.
 - B2 Business Impact: Referenzzeiten (manuell) vs. gemessene Zeiten, Zeitersparnis h/%, Automatisierungsgrad, Nutzen × Stundensatz, Betriebskosten, Kosten je Bewerbung.
 - B3 Gemessene, geschätzte und simulierte Werte unterscheiden; nichts erfinden.
+- Stand Phase 7: B1–B3 umgesetzt. Zeitmessung = aktive Zeit je Bereich (sichtbar, fokussiert, Eingabe ≤ 60 s), abschaltbar; Referenzzeiten ohne Vorgabewerte (ohne Referenz keine Ersparnis). Analytics-Agent folgt in Phase 8.
 
 ## 12 Ressourcen & Kosten (K)
 
@@ -125,6 +127,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - K2 Systemmonitor: RAM, CPU, App-Speicher, Modell, Warteschlange, Workflows, DB, Compiler, Speicherplatz.
 - K3 Eco/Balanced/Performance (Standard Balanced); gemeinsame Ressourcensteuerung; Lazy Loading; begrenzte Caches; Temp-Bereinigung; Verzögerung bei RAM-Knappheit; UI bleibt bedienbar.
 - K4 Anfragen, Laufzeiten, Tokens, geschätzte/tatsächliche Kosten, Restbudget anzeigen.
+- Stand Phase 7: K1–K4 umgesetzt (Kosten je Monat/Agent/Modell aus den KI-Aufträgen gemessen; lokal 0 €).
 
 ## 13 Daten & Sicherheit (S)
 
@@ -139,6 +142,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - O1 Demo-Modus mit fiktiven Daten, eigener DB, deaktivierten produktiven externen Aktionen.
 - O2 Interaktive Projektpräsentation (Problem, Architektur, Workflow-/Agentendiagramme, Stack, Impact, Datenschutz, Ressourcen, Lessons Learned).
 - O3 Einstellungen: DE/EN, Theme, Schriftgröße, Provider, Modell, Performance, Budget, Compiler, Vorlagen, Integrationen, Benachrichtigungen, Backups, Demo-Modus.
+- Stand Phase 7: O1–O3 umgesetzt. EN-Oberfläche für Navigation, Kopfzeile, Dashboard, Analytics, Projektpräsentation, Einstellungen und Statusnamen; übrige Bereiche bleiben vorerst Deutsch (in den Einstellungen angezeigt).
 
 ## 15 Installation (X)
 

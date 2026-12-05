@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FilePlus2, FileText, Star } from "lucide-react";
+import { FilePlus2, FileStack, FileText, Star } from "lucide-react";
 import { Badge, Button, EmptyState, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useData } from "@/lib/useData";
@@ -12,6 +12,7 @@ import { copyForApplication, NewDocumentDialog } from "./DocumentsPage";
 /** Dokumente einer Bewerbung (Detailansicht, D10). */
 export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
   const openDocument = useApp((s) => s.openDocument);
+  const openBundles = useApp((s) => s.openBundles);
   const [newOpen, setNewOpen] = useState(false);
   const { data: docs } = useData(() => api.list("document", { application_id: app.id }), [app.id]);
   const { data: masters } = useData(() => api.list("document", { is_master: true }), []);
@@ -53,6 +54,7 @@ export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
           </Button>
         ))}
         <Button size="sm" variant="primary" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> Neues Dokument</Button>
+        <Button size="sm" onClick={() => openBundles(app.id)} data-testid="open-bundles"><FileStack className="size-4" /> Bewerbungsmappe (PDF)</Button>
       </div>
       <NewDocumentDialog open={newOpen} onOpenChange={setNewOpen} templates={templates ?? []} apps={[]} masters={masters} fixedApplication={app} />
     </div>

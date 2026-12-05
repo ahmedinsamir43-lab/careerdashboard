@@ -106,7 +106,7 @@ try {
   await tab('Workflows');
   await click("//button[normalize-space()='Neuer Workflow']");
   await waitFor("return !!document.querySelector('[data-testid=wf-editor] .react-flow__node')", 'Editor geladen', 20000);
-  R.geplante_bausteine_deaktiviert = await js("return document.querySelector('[data-testid=\"palette-agent.cover_letter\"]')?.disabled === true && document.querySelector('[data-testid=\"palette-agent.research\"]')?.disabled === false");
+  R.bausteine_aktiv = await js("return document.querySelector('[data-testid=\"palette-agent.cover_letter\"]')?.disabled === false && document.querySelector('[data-testid=\"palette-agent.research\"]')?.disabled === false");
   R.zweiter_ausloeser_gesperrt = await js("return document.querySelector('[data-testid=\"palette-trigger.schedule\"]')?.disabled === true");
   await setField('[aria-label="Name des Workflows"]', 'E2E Freigabe');
   await click("//*[@data-testid='palette-approval.manual']");

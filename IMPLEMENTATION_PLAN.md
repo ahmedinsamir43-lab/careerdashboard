@@ -76,7 +76,7 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 
 ## Phase 5 – Workflow Center (W) ✅
 1. ✅ Migration 0007 (Workflows, Läufe, Schritte, Effekte, Ereignis-Outbox per Trigger); Katalog, Graph-Validierung, Engine mit Wiederaufnahme und Schutzmechanismen; 17 Commands
-2. ✅ Vorlagen W4 (deaktiviert ausgeliefert); geplante Knoten gesperrt und übersprungen (seit Phase 6 nur noch KI-Anschreiben, Phase 7)
+2. ✅ Vorlagen W4 (deaktiviert ausgeliefert); geplante Knoten gesperrt und übersprungen (seit Phase 7 alle Knoten ausführbar)
 3. ✅ UI: Liste, React-Flow-Editor mit Live-Validierung, Lauf-Monitor, Freigaben, Daily Briefing; Desktop-E2E
 
 ## Phase 6 – Interview Center (V) ✅ (echte Websites, whisper.cpp unter Windows und Agenten mit echtem Ollama nicht verifiziert ⬜)
@@ -87,5 +87,11 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 5. ✅ V4 Sprachaufnahme im WebView → 16-kHz-WAV → lokales whisper.cpp (RAM-/KI-Sperre, Timeout, Temp-Datei gelöscht)
 6. ✅ Workflow-Knoten Recherche, Interviewfragen, Selbstpräsentation ausführbar; UI + Desktop-E2E
 
-## Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
+## Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ✅ (Anschreiben-Agent mit echtem Ollama nicht verifiziert ⬜)
+1. ✅ Migration 0009 (`activity_log`); B1 Auswertungen in Rust je Zeitraum, B2 Business Impact (manuelle Referenzzeiten ohne Vorgaben, gemessene aktive Zeit), B3 Herkunft je Wert (gemessen/manuell/berechnet/simuliert)
+2. ✅ K4 Kosten je Monat/Agent/Modell, Budget 0 € mit gemessener Ausgabe; Dashboard ohne Platzhalter
+3. ✅ O1 Demo-Modus (eigene DB per Umschaltung zur Laufzeit, fiktive Daten, externe Abrufe/Versand/Konten gesperrt), O2 Projektpräsentation mit Live-Werten, O3 Sprache DE/EN (Teilbereiche, sichtbar gekennzeichnet)
+4. ✅ Agent Cover Letter (Belegprüfung: Zahlen, fehlende Anforderungen) + Workflow-Knoten `agent.cover_letter`; Einfügen nur per Klick im Document Studio
+5. ✅ Bewerbungsmappe (Nutzerwunsch 2026-12-05): Migration 0010, PDF-Anlagen (Zeugnisse), Zusammenfügen von Anschreiben/Lebenslauf/Anlagen zu einer PDF mit Lesezeichen
+6. Verschoben auf Phase 8: Agenten Quality Assurance und Analytics; vollständige EN-Übersetzung aller Bereiche
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

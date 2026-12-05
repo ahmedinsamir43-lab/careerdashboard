@@ -562,6 +562,76 @@ export function createPreviewBackend(): Backend {
     async transcribe() {
       throw desktopOnly("Spracherkennungen");
     },
+    async analyticsReport() {
+      throw desktopOnly("Auswertungen");
+    },
+    async analyticsImpact() {
+      throw desktopOnly("Auswertungen");
+    },
+    async analyticsCosts() {
+      throw desktopOnly("Auswertungen");
+    },
+    async analyticsDashboard() {
+      return { spent_month_eur: 0, budget_eur: 0, workflows_enabled: 0, workflow_runs_month: 0, saved_min_month: null, compared: 0, automation_rate_month: null, demo: false };
+    },
+    async activityTrack() {
+      return false;
+    },
+    async activityClear() {
+      return 0;
+    },
+    async impactSettingsSet() {
+      throw desktopOnly("Impact-Einstellungen");
+    },
+    async demoStatus() {
+      return { enabled: false, seeded_at: null, demo_db_exists: false };
+    },
+    async demoSet() {
+      throw desktopOnly("Demo-Modi");
+    },
+    async coverLetterEnqueue() {
+      throw desktopOnly("KI-Anschreiben");
+    },
+    async coverLetterLatest() {
+      return null;
+    },
+    // Bewerbungsmappe: PDF-Verarbeitung nur in Rust (Desktop)
+    async attachmentList() {
+      return [];
+    },
+    async attachmentAdd() {
+      throw desktopOnly("Anlagen");
+    },
+    async attachmentUpdate() {
+      throw desktopOnly("Anlagen");
+    },
+    async attachmentDelete() {
+      throw desktopOnly("Anlagen");
+    },
+    async attachmentPdf() {
+      throw desktopOnly("Anlagen");
+    },
+    async bundleList() {
+      return [];
+    },
+    async bundleSuggest() {
+      return [];
+    },
+    async bundleSave() {
+      throw desktopOnly("Bewerbungsmappen");
+    },
+    async bundleDelete() {
+      throw desktopOnly("Bewerbungsmappen");
+    },
+    async bundleBuild() {
+      throw desktopOnly("Bewerbungsmappen");
+    },
+    async bundlePdf() {
+      throw desktopOnly("Bewerbungsmappen");
+    },
+    async bundleExport() {
+      throw desktopOnly("Bewerbungsmappen");
+    },
     async mailSync() {
       throw desktopOnly("E-Mail-Abgleiche");
     },

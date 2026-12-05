@@ -1,6 +1,6 @@
 import {
   Bell, Bot, CalendarDays, ChartColumn, CircleAlert, CircleCheck, CircleX, Compass, Cpu, FileText, Info, Inbox,
-  LayoutDashboard, MessagesSquare, Plus, Settings, SquareKanban, UserRound, Workflow,
+  FlaskConical, LayoutDashboard, MessagesSquare, Plus, Presentation, Settings, SquareKanban, UserRound, Workflow,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
@@ -14,6 +14,7 @@ import { useWorkflows } from "@/features/workflows/store";
 import { useInbox } from "@/features/inbox/sync";
 import { Button, Menu, MenuContent, MenuTrigger, Tooltip, cn } from "./ui";
 import * as RMenu from "@radix-ui/react-dropdown-menu";
+import { t } from "@/lib/i18n";
 
 interface NavItem {
   id: Page;
@@ -33,7 +34,8 @@ export const NAV: NavItem[] = [
   { id: "interview", label: "Interview Center", icon: <MessagesSquare /> },
   { id: "calendar", label: "Calendar", icon: <CalendarDays /> },
   { id: "workflows", label: "Workflow Center", icon: <Workflow /> },
-  { id: "analytics", label: "Analytics", icon: <ChartColumn />, phase: 7 },
+  { id: "analytics", label: "Analytics", icon: <ChartColumn /> },
+  { id: "portfolio", label: "Portfolio", icon: <Presentation /> },
   { id: "settings", label: "Settings", icon: <Settings /> },
 ];
 
@@ -54,7 +56,7 @@ export function Sidebar() {
           <div className="text-[0.714rem] text-subtle">Personal Career Operating System</div>
         </div>
       </div>
-      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3" aria-label="Hauptnavigation">
+      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3" aria-label={t("Hauptnavigation")}>
         {NAV.map((item) => {
           const disabled = item.phase != null;
           const active = page === item.id;
@@ -73,19 +75,19 @@ export function Sidebar() {
             >
               {item.icon}
               <span className="flex-1 truncate">{item.label}</span>
-              {item.id === "discovery" && newJobs > 0 && <span className="rounded-full bg-primary px-1.5 text-[0.643rem] font-semibold text-white" aria-label={`${newJobs} neue Stellen`}>{newJobs > 99 ? "99+" : newJobs}</span>}
+              {item.id === "discovery" && newJobs > 0 && <span className="rounded-full bg-primary px-1.5 text-[0.643rem] font-semibold text-white" aria-label={t("{n} neue Stellen", { n: newJobs })}>{newJobs > 99 ? "99+" : newJobs}</span>}
               {item.id === "inbox" && (unread > 0 || suggestions > 0) && (
-                <span className={cn("rounded-full px-1.5 text-[0.643rem] font-semibold text-white", suggestions > 0 ? "bg-warning" : "bg-primary")} aria-label={`${unread} ungelesen, ${suggestions} Vorschläge`} data-testid="inbox-badge">
+                <span className={cn("rounded-full px-1.5 text-[0.643rem] font-semibold text-white", suggestions > 0 ? "bg-warning" : "bg-primary")} aria-label={t("{u} ungelesen, {s} Vorschläge", { u: unread, s: suggestions })} data-testid="inbox-badge">
                   {Math.min(99, suggestions > 0 ? suggestions : unread)}
                 </span>
               )}
-              {item.id === "workflows" && approvals > 0 && <span className="rounded-full bg-warning px-1.5 text-[0.643rem] font-semibold text-white" aria-label={`${approvals} Freigaben offen`} data-testid="workflow-badge">{Math.min(99, approvals)}</span>}
-              {item.id === "workflows" && searching && <span className="size-2 animate-pulse rounded-full bg-primary" aria-label="Suchlauf aktiv" />}
+              {item.id === "workflows" && approvals > 0 && <span className="rounded-full bg-warning px-1.5 text-[0.643rem] font-semibold text-white" aria-label={t("{n} Freigaben offen", { n: approvals })} data-testid="workflow-badge">{Math.min(99, approvals)}</span>}
+              {item.id === "workflows" && searching && <span className="size-2 animate-pulse rounded-full bg-primary" aria-label={t("Suchlauf aktiv")} />}
               {disabled && <span className="rounded bg-hover px-1.5 py-0.5 text-[0.643rem] text-subtle">P{item.phase}</span>}
             </button>
           );
           return disabled ? (
-            <Tooltip key={item.id} side="right" content={`Noch nicht verfügbar – geplant für Phase ${item.phase}`}>
+            <Tooltip key={item.id} side="right" content={t("Noch nicht verfügbar – geplant für Phase {p}", { p: item.phase ?? "" })}>
               <span>{btn}</span>
             </Tooltip>
           ) : (
@@ -122,20 +124,20 @@ function ResourceMonitor() {
   return (
     <div className="m-3 space-y-2.5 rounded-xl border border-line bg-bg/40 p-3">
       <div className="flex items-center gap-1.5 text-[0.714rem] font-medium tracking-wide text-subtle uppercase">
-        <Cpu className="size-3.5" /> Ressourcen
+        <Cpu className="size-3.5" /> {t("Ressourcen")}
       </div>
       {preview ? (
-        <p className="text-[0.714rem] text-subtle">Systemwerte nur in der Desktop-App.</p>
+        <p className="text-[0.714rem] text-subtle">{t("Systemwerte nur in der Desktop-App.")}</p>
       ) : (
         <>
           <Meter label="RAM" value={stats.used_memory} max={stats.total_memory} text={`${fmtBytes(stats.used_memory)} / ${fmtBytes(stats.total_memory)}`} />
           <Meter label="CPU" value={stats.cpu_usage} max={100} text={`${Math.round(stats.cpu_usage)} %`} />
           <div className="flex justify-between text-[0.714rem] text-subtle">
-            <span>App {fmtBytes(stats.app_memory)}</span>
+            <span>{t("App")} {fmtBytes(stats.app_memory)}</span>
             <span>DB {fmtBytes(stats.db_size)}</span>
           </div>
           {stats.disk_free != null && (
-            <div className="text-[0.714rem] text-subtle">Speicher frei: {fmtBytes(stats.disk_free)}</div>
+            <div className="text-[0.714rem] text-subtle">{t("Speicher frei:")} {fmtBytes(stats.disk_free)}</div>
           )}
         </>
       )}
@@ -155,7 +157,7 @@ export function Topbar({ title, subtitle, actions }: { title: string; subtitle?:
       <AiStatus />
       <Notifications />
       <Button variant="primary" size="sm" onClick={() => setNew(true)}>
-        <Plus className="size-4" /> Bewerbung
+        <Plus className="size-4" /> {t("Bewerbung")}
       </Button>
     </header>
   );
@@ -173,21 +175,21 @@ function AiStatus() {
       content={
         ok ? (
           <div>
-            <div className="font-medium">Ollama verbunden (v{status?.version ?? "?"})</div>
-            <div className="text-muted">{status?.model ? `Modell: ${status.model} · Modus ${status.modes.find((m) => m.key === status.mode)?.label ?? status.mode}` : "Keine Modelle installiert"}</div>
-            {busy > 0 && <div className="text-muted">{busy} KI-Auftrag/Aufträge in der Warteschlange{status?.paused ? " (pausiert)" : ""}</div>}
+            <div className="font-medium">{t("Ollama verbunden (v{v})", { v: status?.version ?? "?" })}</div>
+            <div className="text-muted">{status?.model ? t("Modell: {m} · Modus {o}", { m: status.model, o: status.modes.find((m) => m.key === status.mode)?.label ?? status.mode }) : t("Keine Modelle installiert")}</div>
+            {busy > 0 && <div className="text-muted">{t("{n} KI-Auftrag/Aufträge in der Warteschlange", { n: busy })}{status?.paused ? t(" (pausiert)") : ""}</div>}
           </div>
         ) : (
           <div>
-            <div className="font-medium">Lokale KI nicht verbunden</div>
-            <div className="text-muted">Ollama ist optional. Alle Kernfunktionen arbeiten ohne KI.</div>
+            <div className="font-medium">{t("Lokale KI nicht verbunden")}</div>
+            <div className="text-muted">{t("Ollama ist optional. Alle Kernfunktionen arbeiten ohne KI.")}</div>
           </div>
         )
       }
     >
       <button type="button" onClick={() => navigate("workflows")} className="flex h-8 items-center gap-2 rounded-full border border-line bg-bg/40 px-3 text-[0.786rem] text-muted hover:border-line-strong">
         <Bot className={cn("size-4", ok ? "text-ai" : "text-subtle", busy > 0 && !status?.paused && "animate-pulse")} />
-        <span>{status == null ? "KI …" : ok ? (busy > 0 ? `KI · ${busy}` : "KI lokal") : "KI offline"}</span>
+        <span>{status == null ? t("KI …") : ok ? (busy > 0 ? `${t("KI")} · ${busy}` : t("KI lokal")) : t("KI offline")}</span>
         <span className={cn("size-1.5 rounded-full", ok ? (status?.paused ? "bg-warning" : "bg-success") : "bg-subtle")} />
       </button>
     </Tooltip>
@@ -215,7 +217,7 @@ function Notifications() {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Benachrichtigungen (${items.length})`} className="relative">
+        <Button variant="ghost" size="icon" aria-label={`${t("Benachrichtigungen")} (${items.length})`} className="relative">
           <Bell className="size-[18px]" />
           {items.length > 0 && (
             <span className="absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[0.643rem] font-semibold text-white">
@@ -226,8 +228,8 @@ function Notifications() {
       </MenuTrigger>
       <MenuContent>
         <div className="w-80 p-1">
-          <div className="px-2 pt-1 pb-2 text-[0.786rem] font-semibold">Benachrichtigungen</div>
-          {items.length === 0 && <p className="px-2 pb-2 text-[0.786rem] text-muted">Keine fälligen Aufgaben, Termine oder Fristen.</p>}
+          <div className="px-2 pt-1 pb-2 text-[0.786rem] font-semibold">{t("Benachrichtigungen")}</div>
+          {items.length === 0 && <p className="px-2 pb-2 text-[0.786rem] text-muted">{t("Keine fälligen Aufgaben, Termine oder Fristen.")}</p>}
           {items.map((r, i) => (
             <RMenu.Item
               key={i}
@@ -236,7 +238,7 @@ function Notifications() {
             >
               <span className={cn("mt-1 size-2 shrink-0 rounded-full", r.kind === "task_overdue" ? "bg-danger" : r.kind === "appointment" ? "bg-ai" : "bg-warning")} />
               <span className="min-w-0">
-                <span className="block text-[0.714rem] text-subtle">{REMINDER_LABEL[r.kind]} · {r.kind === "appointment" ? fmtDateTime(r.when) : fmtDate(r.when)}</span>
+                <span className="block text-[0.714rem] text-subtle">{t(REMINDER_LABEL[r.kind])} · {r.kind === "appointment" ? fmtDateTime(r.when) : fmtDate(r.when)}</span>
                 <span className="block truncate text-[0.857rem]">{r.title}</span>
               </span>
             </RMenu.Item>
@@ -268,7 +270,22 @@ export function PreviewBanner() {
   return (
     <div className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-7 py-1.5 text-[0.786rem] text-warning">
       <CircleAlert className="size-3.5" />
-      Browser-Vorschau: Daten liegen nur im localStorage dieses Browsers. Die Desktop-App speichert in SQLite.
+      {t("Browser-Vorschau: Daten liegen nur im localStorage dieses Browsers. Die Desktop-App speichert in SQLite.")}
+    </div>
+  );
+}
+
+/** Hinweis im Demo-Modus: fiktive Daten, externe Aktionen gesperrt. */
+export function DemoBanner() {
+  const demo = useApp((s) => s.demo);
+  const navigate = useApp((s) => s.navigate);
+  if (!demo) return null;
+  return (
+    <div className="flex items-center gap-2 border-b border-ai/30 bg-ai/10 px-7 py-1.5 text-[0.786rem] text-ai" data-testid="demo-banner">
+      <FlaskConical className="size-3.5" />
+      <span className="flex-1">{t("Demo-Modus: fiktive Daten in eigener Datenbank – externe Abrufe, E-Mail-Versand und Kontoverbindungen sind gesperrt. Deine echten Daten bleiben unberührt.")}</span>
+      <button type="button" className="underline-offset-2 hover:underline" onClick={() => navigate("portfolio")}>{t("Projektpräsentation")}</button>
+      <button type="button" className="underline-offset-2 hover:underline" onClick={() => navigate("settings")}>{t("Demo beenden")}</button>
     </div>
   );
 }

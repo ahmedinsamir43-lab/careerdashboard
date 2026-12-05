@@ -16,6 +16,19 @@ function dataBlock(content, label) {
 function reply(body) {
   const req = body.format?.required ?? [];
   const user = body.messages?.[1]?.content ?? '';
+  if (req.includes('paragraphs')) {
+    // Anschreiben: ein belegter Absatz, ein Satz mit erfundener Zahl, ein Satz mit fehlender Qualifikation
+    return {
+      subject: 'Bewerbung als BI Analyst',
+      salutation: 'Sehr geehrte Damen und Herren,',
+      paragraphs: [
+        { text: 'Als Data Analyst baue ich Dashboards in Power BI und automatisiere Berichte mit SQL.', refs: ['F1', 'F2'] },
+        { text: 'Dabei habe ich den Umsatz um 47 % gesteigert. Meine Arbeit ist strukturiert.', refs: ['F2'] },
+        { text: 'Außerdem betreibe ich seit Jahren Cluster mit Kubernetes.', refs: ['F3'] },
+      ],
+      closing: 'Mit freundlichen Grüßen',
+    };
+  }
   if (req.includes('assessments')) {
     const reqs = [...dataBlock(user, 'Anforderungen').matchAll(/^(\d+)\. \[(Pflicht|Kann)\] (.*)$/gm)];
     return {

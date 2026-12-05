@@ -11,6 +11,8 @@ import { newModel, type ProfileData } from "./fromProfile";
 import { BUILTIN_TEMPLATES, CV_CLASSIC, LETTER_CLASSIC, suggestMapping, type Mapping } from "./templates";
 import { parseBlocks, splitSource } from "./latex";
 
+import { BundlesView } from "./Bundles";
+
 const DocumentStudio = lazy(() => import("./DocumentStudio").then((m) => ({ default: m.DocumentStudio })));
 
 export async function loadProfileData(): Promise<ProfileData> {
@@ -70,11 +72,17 @@ export function DocumentsPage() {
   return <DocumentList />;
 }
 
-type Filter = "all" | "master" | "applications";
+type Filter = "all" | "master" | "applications" | "bundles";
 
 function DocumentList() {
   const openDocument = useApp((s) => s.openDocument);
-  const [filter, setFilter] = useState<Filter>("all");
+  const docTab = useApp((s) => s.docTab);
+  const bundleFor = useApp((s) => s.bundleFor);
+  const [filter, setFilterState] = useState<Filter>(docTab === "bundles" ? "bundles" : "all");
+  const setFilter = (f: Filter) => {
+    setFilterState(f);
+    useApp.setState({ docTab: f === "bundles" ? "bundles" : "documents", bundleFor: null });
+  };
   const [newOpen, setNewOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const { data: docs, loading } = useData(() => api.list("document"), []);
@@ -102,8 +110,10 @@ function DocumentList() {
           <Button variant="primary" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> Neues Dokument</Button>
         </div>
       </div>
-      <Tabs value={filter} onChange={setFilter} items={[{ id: "all", label: "Alle" }, { id: "master", label: "Master" }, { id: "applications", label: "Je Bewerbung" }]} />
-      {loading && !docs ? (
+      <Tabs value={filter} onChange={setFilter} items={[{ id: "all", label: "Alle" }, { id: "master", label: "Master" }, { id: "applications", label: "Je Bewerbung" }, { id: "bundles", label: "Bewerbungsmappen" }]} />
+      {filter === "bundles" ? (
+        <BundlesView apps={apps ?? []} docs={docs ?? []} initialApplication={bundleFor} />
+      ) : loading && !docs ? (
         <Spinner />
       ) : !shown.length ? (
         <EmptyState icon={<FileText />} title="Noch keine Dokumente" action={<Button variant="primary" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> Lebenslauf aus Profil erstellen</Button>}>

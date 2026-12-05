@@ -1,4 +1,9 @@
 import type {
+  AttachmentKind,
+  AttachmentRow,
+  BundleBuild,
+  BundleItem,
+  BundleRow,
   AiJob,
   AiJobEvent,
   AiStatusInfo,
@@ -58,6 +63,13 @@ import type {
   IvSession,
   IvSessionRow,
   IvSpeechStatus,
+  AnArea,
+  AnCosts,
+  AnReport,
+  DashboardSummary,
+  DemoStatus,
+  ImpactReport,
+  ImpactSettings,
 } from "../types";
 import { createPreviewBackend } from "./preview";
 
@@ -201,6 +213,32 @@ export interface Backend {
   sessionDelete(sessionId: number): Promise<void>;
   speechStatus(): Promise<IvSpeechStatus>;
   transcribe(wavBase64: string, language: IvLanguage): Promise<{ text: string; seconds: number }>;
+  analyticsReport(from?: string | null, to?: string | null): Promise<AnReport>;
+  analyticsImpact(from?: string | null, to?: string | null): Promise<ImpactReport>;
+  analyticsCosts(from?: string | null, to?: string | null): Promise<AnCosts>;
+  analyticsDashboard(): Promise<DashboardSummary>;
+  activityTrack(area: AnArea, seconds: number): Promise<boolean>;
+  activityClear(): Promise<number>;
+  impactSettingsSet(settings: ImpactSettings): Promise<void>;
+  demoStatus(): Promise<DemoStatus>;
+  demoSet(enabled: boolean, reset?: boolean): Promise<DemoStatus>;
+  coverLetterEnqueue(applicationId: number, language: IvLanguage, fresh?: boolean): Promise<AiJob>;
+  coverLetterLatest(applicationId: number): Promise<AiJob | null>;
+
+  // Bewerbungsmappe
+  attachmentList(): Promise<AttachmentRow[]>;
+  attachmentAdd(fileName: string, data: Uint8Array, kind: AttachmentKind, applicationId: number | null): Promise<AttachmentRow>;
+  attachmentUpdate(id: number, title: string, kind: AttachmentKind, applicationId: number | null): Promise<AttachmentRow>;
+  attachmentDelete(id: number): Promise<void>;
+  attachmentPdf(id: number): Promise<ArrayBuffer>;
+  bundleList(applicationId?: number | null): Promise<BundleRow[]>;
+  bundleSuggest(applicationId: number): Promise<BundleItem[]>;
+  bundleSave(b: { id?: number | null; applicationId: number | null; title: string; items: BundleItem[] }): Promise<number>;
+  bundleDelete(id: number): Promise<void>;
+  bundleBuild(id: number): Promise<BundleBuild>;
+  bundlePdf(id: number): Promise<ArrayBuffer>;
+  /** Nativer Speichern-Dialog; null = abgebrochen */
+  bundleExport(id: number, fileName: string): Promise<string | null>;
   mailSync(trigger?: "manual" | "auto"): Promise<MailSyncResult>;
   mailImportText(raw: string): Promise<{ stored: { id: number; category: string; application_id: number | null; auto_status: string | null } | null }>;
   mailImportFiles(): Promise<{ files: number; new: number; duplicates: number; errors: string[] }>;
@@ -378,6 +416,29 @@ function createTauriBackend(): Backend {
     sessionDelete: (sessionId) => call("interview_session_delete", { sessionId }),
     speechStatus: () => call("interview_speech_status"),
     transcribe: (wavBase64, language) => call("interview_transcribe", { wavBase64, language }),
+    analyticsReport: (from, to) => call("analytics_report", { from: from || null, to: to || null }),
+    analyticsImpact: (from, to) => call("analytics_impact", { from: from || null, to: to || null }),
+    analyticsCosts: (from, to) => call("analytics_costs", { from: from || null, to: to || null }),
+    analyticsDashboard: () => call("analytics_dashboard"),
+    activityTrack: (area, seconds) => call("activity_track", { area, seconds }),
+    activityClear: () => call("activity_clear"),
+    impactSettingsSet: (settings) => call("impact_settings_set", { settings }),
+    demoStatus: () => call("demo_status"),
+    demoSet: (enabled, reset) => call("demo_set", { enabled, reset: reset ?? false }),
+    coverLetterEnqueue: (applicationId, language, fresh) => call("cover_letter_enqueue", { applicationId, language, fresh: fresh ?? false }),
+    coverLetterLatest: (applicationId) => call("cover_letter_latest", { applicationId }),
+    attachmentList: () => call("attachment_list"),
+    attachmentAdd: (fileName, data, kind, applicationId) => call("attachment_add", { fileName, dataBase64: toBase64(data), kind, applicationId }),
+    attachmentUpdate: (id, title, kind, applicationId) => call("attachment_update", { id, title, kind, applicationId }),
+    attachmentDelete: (id) => call("attachment_delete", { id }),
+    attachmentPdf: (id) => call("attachment_pdf", { id }),
+    bundleList: (applicationId) => call("bundle_list", { applicationId: applicationId ?? null }),
+    bundleSuggest: (applicationId) => call("bundle_suggest", { applicationId }),
+    bundleSave: (b) => call("bundle_save", { id: b.id ?? null, applicationId: b.applicationId, title: b.title, items: b.items }),
+    bundleDelete: (id) => call("bundle_delete", { id }),
+    bundleBuild: (id) => call("bundle_build", { id }),
+    bundlePdf: (id) => call("bundle_pdf", { id }),
+    bundleExport: (id, fileName) => call("bundle_export", { id, fileName }),
     mailSync: (trigger) => call("mail_sync", { trigger: trigger ?? null }),
     mailImportText: (raw) => call("mail_import_text", { raw }),
     mailImportFiles: () => call("mail_import_files"),

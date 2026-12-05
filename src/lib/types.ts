@@ -1240,3 +1240,73 @@ export interface IvSpeechStatus {
   tools_dir: string;
   models_dir: string;
 }
+
+// ----------------------------------------------------------------------------- Phase 7: Analytics, Impact, Kosten, Demo
+
+export type AnArea = "dashboard" | "applications" | "discovery" | "profile" | "documents" | "inbox" | "interview" | "calendar" | "workflows" | "analytics" | "settings" | "portfolio";
+export interface AnPeriod { from: string; to: string; all: boolean; months?: number }
+export interface AnGroup { label: string; total: number; submitted: number; interview: number; offer: number; interview_rate: number | null }
+export interface AnStats { key: string; label: string; n: number; avg: number | null; median: number | null }
+export interface AnCostRow {
+  key: string; requests: number; done: number; errors: number; cached: number; tokens_in: number; tokens_out: number;
+  duration_ms: number; avg_ms: number | null; cost_eur: number;
+}
+export interface AnCosts {
+  by_month: AnCostRow[]; by_agent: AnCostRow[]; by_model: AnCostRow[]; total: AnCostRow | null;
+  budget: { limit_eur: number; spent_month_eur: number; remaining_eur: number; note: string };
+}
+export interface AnAutomation {
+  rate: number | null; automated: number; total: number;
+  parts: { key: string; label: string; auto: number; total: number }[];
+  workflow_runs: { ok: number; error: number; cancelled: number; open: number };
+  status_changes: { manual: number; rule: number; workflow: number; import: number };
+  emails_classified: number; ai_jobs: number; search: { runs: number; new_jobs: number };
+}
+export interface AnReport {
+  period: AnPeriod; demo: boolean;
+  applications: { total: number; submitted: number; rejected: number };
+  funnel: { status: Status; label: string; count: number; rate: number | null }[];
+  industries: AnGroup[]; positions: AnGroup[]; sources: AnGroup[];
+  matching: { bands: (Omit<AnGroup, "offer">)[]; scored: number; unscored: number; avg: number | null };
+  skill_gaps: { reports: number; items: { text: string; missing: number; partial: number; must: boolean }[] };
+  process: AnStats[];
+  automation: AnAutomation;
+  costs: AnCosts;
+}
+export interface ImpactSettings { reference_min: Record<string, number>; hourly_rate: number; monthly_costs: number; tracking: boolean }
+export interface ImpactActivity {
+  key: string; label: string; unit: string; areas: AnArea[]; units: number; measured_min: number; per_unit_min: number | null;
+  reference_per_unit_min: number | null; reference_min: number | null; saved_min: number | null; saved_pct: number | null;
+}
+export interface ImpactReport {
+  period: AnPeriod; demo: boolean; settings: ImpactSettings; activities: ImpactActivity[]; other_min: number;
+  totals: { compared: number; reference_min: number; measured_min: number; saved_min: number | null; saved_pct: number | null };
+  automation_rate: number | null; value_eur: number | null;
+  costs: { api_eur: number; other_eur: number; total_eur: number; submitted: number; per_application_eur: number | null };
+}
+export interface DashboardSummary {
+  spent_month_eur: number; budget_eur: number; workflows_enabled: number; workflow_runs_month: number;
+  saved_min_month: number | null; compared: number; automation_rate_month: number | null; demo: boolean;
+}
+export interface DemoStatus { enabled: boolean; seeded_at: string | null; demo_db_exists: boolean }
+export interface CoverLetterOutput {
+  subject: string; salutation: string; closing: string;
+  paragraphs: { text: string; refs: string[] }[];
+  _removed?: { text: string; reason: string }[];
+  _warnings?: string[];
+}
+
+// Bewerbungsmappe: Anlagen (PDF) und Zusammenstellung zu einer PDF
+export type AttachmentKind = "certificate" | "reference" | "transcript" | "other";
+export interface AttachmentRow {
+  id: number; title: string; kind: AttachmentKind; application_id: number | null;
+  file_name: string; pages: number; size: number; created_at: string;
+}
+export interface BundleItem { type: "document" | "attachment"; id: number }
+export type BundlePartStatus = "ok" | "missing" | "not_compiled" | "stale" | "failed";
+export interface BundlePart extends BundleItem { title: string; kind?: string; pages?: number; status: BundlePartStatus; compiled_at?: string | null }
+export interface BundleRow {
+  id: number; application_id: number | null; title: string; items: BundleItem[]; parts: BundlePart[];
+  last_built_at: string | null; pages: number | null; size: number | null; updated_at: string;
+}
+export interface BundleBuild { pages: number; size: number; parts: { title: string; pages: number; start_page: number }[]; warnings: string[] }

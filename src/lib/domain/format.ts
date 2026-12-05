@@ -1,8 +1,22 @@
-const dateFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
-const shortFmt = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "short" });
-const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
-const numFmt = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
-const eurFmt = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+import { locale, t } from "../i18n";
+
+// Formatierer je Sprache einmal anlegen (Intl-Objekte sind teuer)
+const cache = new Map<string, ReturnType<typeof build>>();
+function build(loc: string) {
+  return {
+    date: new Intl.DateTimeFormat(loc, { day: "2-digit", month: "2-digit", year: "numeric" }),
+    short: new Intl.DateTimeFormat(loc, { day: "2-digit", month: "short" }),
+    time: new Intl.DateTimeFormat(loc, { hour: "2-digit", minute: "2-digit" }),
+    num: new Intl.NumberFormat(loc, { maximumFractionDigits: 1 }),
+    eur: new Intl.NumberFormat(loc, { style: "currency", currency: "EUR", maximumFractionDigits: 2 }),
+  };
+}
+function f() {
+  const loc = locale();
+  let x = cache.get(loc);
+  if (!x) cache.set(loc, (x = build(loc)));
+  return x;
+}
 
 /** Parst YYYY-MM-DD als lokales Datum (nicht UTC), sonst ISO-Zeitstempel. */
 export function parseDate(s: string | null | undefined): Date | null {
@@ -18,35 +32,35 @@ export function parseDate(s: string | null | undefined): Date | null {
 
 export function fmtDate(s: string | null | undefined): string {
   const d = parseDate(s);
-  return d ? dateFmt.format(d) : "–";
+  return d ? f().date.format(d) : "–";
 }
 
 export function fmtShortDate(s: string | null | undefined): string {
   const d = parseDate(s);
-  return d ? shortFmt.format(d) : "–";
+  return d ? f().short.format(d) : "–";
 }
 
 export function fmtDateTime(s: string | null | undefined): string {
   const d = parseDate(s);
-  return d ? `${dateFmt.format(d)}, ${timeFmt.format(d)}` : "–";
+  return d ? `${f().date.format(d)}, ${f().time.format(d)}` : "–";
 }
 
 export function fmtTime(s: string | null | undefined): string {
   const d = parseDate(s);
-  return d ? timeFmt.format(d) : "";
+  return d ? f().time.format(d) : "";
 }
 
 export function fmtNumber(n: number | null | undefined, digits = 1): string {
   if (n == null || Number.isNaN(n)) return "–";
-  return digits === 1 ? numFmt.format(n) : new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits }).format(n);
+  return digits === 1 ? f().num.format(n) : new Intl.NumberFormat(locale(), { maximumFractionDigits: digits }).format(n);
 }
 
 export function fmtPercent(n: number | null | undefined): string {
-  return n == null || Number.isNaN(n) ? "–" : `${numFmt.format(n * 100)} %`;
+  return n == null || Number.isNaN(n) ? "–" : `${f().num.format(n * 100)} %`;
 }
 
 export function fmtEuro(n: number): string {
-  return eurFmt.format(n);
+  return f().eur.format(n);
 }
 
 export function fmtBytes(n: number | null | undefined): string {
@@ -58,7 +72,7 @@ export function fmtBytes(n: number | null | undefined): string {
     v /= 1024;
     i++;
   }
-  return `${numFmt.format(v)} ${units[i]}`;
+  return `${f().num.format(v)} ${units[i]}`;
 }
 
 export function todayIso(now = new Date()): string {
@@ -80,8 +94,8 @@ export function relativeDays(s: string | null | undefined, now = new Date()): st
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const diff = Math.round(daysBetween(start, target));
-  if (diff === 0) return "heute";
-  if (diff === 1) return "morgen";
-  if (diff === -1) return "gestern";
-  return diff > 0 ? `in ${diff} Tagen` : `vor ${-diff} Tagen`;
+  if (diff === 0) return t("heute");
+  if (diff === 1) return t("morgen");
+  if (diff === -1) return t("gestern");
+  return diff > 0 ? t("in {n} Tagen", { n: diff }) : t("vor {n} Tagen", { n: -diff });
 }

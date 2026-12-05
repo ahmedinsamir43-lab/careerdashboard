@@ -1,6 +1,7 @@
 import * as RDialog from "@radix-ui/react-dialog";
 import * as RMenu from "@radix-ui/react-dropdown-menu";
 import * as RTooltip from "@radix-ui/react-tooltip";
+import { t } from "@/lib/i18n";
 import { cva, type VariantProps } from "class-variance-authority";
 import clsx, { type ClassValue } from "clsx";
 import { Loader2, Trash2, X } from "lucide-react";
@@ -179,7 +180,7 @@ export function Dialog({
               {description ? <RDialog.Description className="mt-1 text-[0.857rem] text-muted">{description}</RDialog.Description> : <RDialog.Description className="sr-only">{title}</RDialog.Description>}
             </div>
             <RDialog.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Schließen"><X className="size-4" /></Button>
+              <Button variant="ghost" size="icon" aria-label={t("Schließen")}><X className="size-4" /></Button>
             </RDialog.Close>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
@@ -255,10 +256,10 @@ export function Tooltip({ content, children, side = "top" }: { content: ReactNod
 
 export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode }[]; className?: string }) {
   return (
-    <div role="tablist" className={cn("inline-flex gap-0.5 rounded-[10px] border border-line bg-bg/50 p-0.5", className)}>
+    <div role="tablist" className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-bg/50 p-0.5", className)}>
       {items.map((it) => (
         <button key={it.id} role="tab" aria-selected={value === it.id} type="button" onClick={() => onChange(it.id)}
-          className={cn("flex items-center gap-1.5 rounded-lg px-3 py-1 text-[0.857rem] transition-colors", value === it.id ? "bg-elevated text-fg shadow-sm" : "text-muted hover:text-fg")}>
+          className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1 text-[0.857rem] whitespace-nowrap transition-colors", value === it.id ? "bg-elevated text-fg shadow-sm" : "text-muted hover:text-fg")}>
           {it.label}
         </button>
       ))}

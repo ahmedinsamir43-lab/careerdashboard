@@ -324,7 +324,10 @@ fn evidence_for(req: &str, cat: &str, p: &ProfileData, corpus: &str) -> (String,
         }
     }
     for c in &p.certificates {
-        if toks.iter().any(|w| contains_term(&c.to_lowercase(), w)) {
+        // Wie bei der Erfahrung: ein einzelnes allgemeines Wort („Data“) reicht nicht als Beleg
+        let cl = c.to_lowercase();
+        let hits: Vec<&String> = toks.iter().filter(|w| contains_term(&cl, w)).collect();
+        if hits.len() >= 2 || hits.iter().any(|w| w.chars().count() >= 7) || VOCAB.iter().any(|v| contains_term(&l, v) && contains_term(&cl, v)) {
             ev.push(format!("Zertifikat: {c}"));
         }
     }
@@ -620,6 +623,16 @@ pub(crate) mod tests {
         assert!(rep.score.is_some());
         assert!(rep.categories.iter().any(|c| c.key == "domain" && c.score.is_none()), "Fachkompetenz ohne Anforderungen wird nicht bewertet");
         assert!(rep.missing_must.is_empty(), "Python ist Kann-Anforderung");
+    }
+
+    #[test]
+    fn single_generic_word_in_certificate_is_no_evidence() {
+        let mut p = profile();
+        p.certificates = vec!["Power BI Data Analyst".into()];
+        let rep = analyze("Ihr Profil:\n- Erfahrung mit Azure Data Factory zwingend erforderlich\n- Zertifizierung Power BI Data Analyst", &p, &default_weights());
+        let by = |s: &str| rep.requirements.iter().find(|r| r.text.contains(s)).unwrap().clone();
+        assert_eq!(by("Azure").status, "missing", "nur „Data“ stimmt überein");
+        assert_eq!(by("Zertifizierung").status, "met");
     }
 
     #[test]

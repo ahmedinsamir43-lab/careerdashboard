@@ -1196,7 +1196,7 @@ fn compile_pdf(ctx: &Ctx, app: i64) -> AppResult<Out> {
         let engine = serde_json::from_str::<Value>(model).ok().and_then(|m| m["settings"]["engine"].as_str().map(String::from)).filter(|e| crate::latex::ENGINES.contains(&e.as_str()));
         let engine = engine.unwrap_or_else(|| if source.contains("{fontspec}") { "xelatex".into() } else { "pdflatex".into() });
         let files = crate::db::documents::work_files(&ctx.db.conn(), *id)?;
-        let res = ctx.compiler.compile(&engine, source, files, &ctx.data_dir.join("compile"), &ctx.data_dir.join("pdf").join(format!("doc-{id}.pdf")), Duration::from_secs(180))?;
+        let res = ctx.compiler.compile(&engine, source, files, &ctx.data_dir.join("compile"), &crate::bundle::document_pdf(ctx.data_dir, *id), Duration::from_secs(180))?;
         if !res.cancelled {
             ctx.db.conn().execute("UPDATE documents SET last_compiled_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), last_compile_ok = ?1 WHERE id = ?2", params![res.ok, id])?;
         }

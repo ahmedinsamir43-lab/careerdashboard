@@ -37,6 +37,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 keyring = { version = "3", features = ["windows-native", "apple-native", "linux-native"] }
 sha2 = "0.10"
 getrandom = "0.2"
+lopdf = { version = "0.36.0", default-features = false }
 
 [dev-dependencies]
 tempfile = "3"
