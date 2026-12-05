@@ -1,12 +1,15 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { PreviewBanner, Sidebar, Toasts } from "./components/layout";
-import { TooltipProvider } from "./components/ui";
+import { Spinner, TooltipProvider } from "./components/ui";
 import { ApplicationDetailDrawer } from "./features/applications/ApplicationDetail";
 import { NewApplicationDialog } from "./features/applications/ApplicationForm";
-import { ApplicationsPage } from "./features/applications/ApplicationsPage";
-import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { ProfilePage } from "./features/profile/ProfilePage";
-import { OnboardingDialog, SettingsPage } from "./features/settings/SettingsPage";
+import { OnboardingDialog } from "./features/settings/SettingsPage";
+
+// Seiten werden erst bei Bedarf geladen (kleinerer Start-Footprint, Recharts nur fürs Dashboard).
+const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const ApplicationsPage = lazy(() => import("./features/applications/ApplicationsPage").then((m) => ({ default: m.ApplicationsPage })));
+const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 import { useApp } from "./store";
 
 export default function App() {
@@ -37,10 +40,12 @@ export default function App() {
         <main className="flex min-w-0 flex-1 flex-col">
           <PreviewBanner />
           <div className="min-h-0 flex-1">
-            {page === "dashboard" && <DashboardPage />}
-            {page === "applications" && <ApplicationsPage />}
-            {page === "profile" && <ProfilePage />}
-            {page === "settings" && <SettingsPage />}
+            <Suspense fallback={<div className="grid h-full place-items-center"><Spinner /></div>}>
+              {page === "dashboard" && <DashboardPage />}
+              {page === "applications" && <ApplicationsPage />}
+              {page === "profile" && <ProfilePage />}
+              {page === "settings" && <SettingsPage />}
+            </Suspense>
           </div>
         </main>
       </div>

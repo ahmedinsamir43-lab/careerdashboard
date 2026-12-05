@@ -1,0 +1,144 @@
+# CAREER OS – Projektspezifikation
+
+Persönliches, local-first KI-Karriere-Betriebssystem als installierbare Windows-Desktop-App.
+Zweck: End-to-End-Automatisierung des eigenen Bewerbungsprozesses und Portfolio-Projekt
+(Wirtschaftsingenieurwesen · Digitalisierung · Prozessoptimierung · KI).
+
+Alle Punkte sind verbindliche Abnahmekriterien. IDs werden in `IMPLEMENTATION_PLAN.md` referenziert.
+
+## 1 Rahmenbedingungen (R)
+
+| ID | Anforderung |
+|----|-------------|
+| R1 | Zielhardware: Windows-Laptop, 8 GB RAM (Huawei MateBook 14) |
+| R2 | Local-first; Kernfunktionen offline; persistente Speicherung |
+| R3 | Keine verpflichtenden API-, Hosting- oder Cloud-Kosten |
+| R4 | Installierbare EXE (optional MSI), Desktop-Verknüpfung, Startmenü, Deinstallation, Datenerhalt bei Updates |
+| R5 | Keine dauerhaft laufenden unnötigen Server, kein Docker |
+| R6 | Ressourcenschonend, modular, wartbar |
+| R7 | Keine funktionslosen Platzhalter, keine vorgetäuschten Ergebnisse; nicht verifizierte Funktionen kennzeichnen |
+| R8 | Kern startet ohne Ollama, MiKTeX und externe Konten |
+
+Stack: Tauri 2, Rust, React, TypeScript, Vite, Tailwind CSS, shadcn/ui-Stil (Radix), Lucide, SQLite mit Migrationen,
+Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, Ollama, Gmail/Google Calendar (OAuth).
+
+## 2 UI/UX (U)
+
+- U1 Designreferenz `design-reference.png` (JobJam-Screenshot) für Navigation, Kanban, Karten, Filter, Abstände.
+- U2 Premium Dark Mode, Apple-inspirierte Typografie, dezentes Glassmorphism, Bento-KPI-Grid, dezente Animationen; optional Light Mode.
+- U3 Farben: Hintergrund `#080C16`, Navigation `#131925`, Spalten `#1B2432`, Karten `#111725`, Primär `#3478F6`, Text `#F1F5F9`, Sekundärtext `#94A3B8`, KI `#8B5CF6`. Radius 12–16 px. Keine fremden Logos.
+- U4 Navigation: Dashboard · Applications · Job Discovery · My Profile · Document Studio · Inbox · Interview Center · Calendar · Workflow Center · Analytics · Settings.
+- U5 Benachrichtigungen, KI-Verbindungsstatus, Ressourcenmonitor in der Shell.
+
+## 3 Dashboard & Application Tracker (A)
+
+- A1 Dashboard: Bewerbungszahlen, Funnel, Einladungs-/Angebotsquote, Rückmeldezeiten, Matching-Scores, Termine, Aufgaben, Zeitersparnis, Automatisierungsgrad, Workflow-Status, KI-Kosten.
+- A2 Kanban: Entwurf → Beworben → Screening → Interview → Zweitgespräch → Angebot → Zusage / Absage / Zurückgezogen.
+- A3 Drag-and-drop, persistente Statushistorie, Suche, Filter, Sortierung, Archivierung, Listenansicht.
+- A4 Karte: Unternehmen, Stelle, Standort, Matching, Fortschritt, Datum, Termine, Dokumente, offene Aufgaben, Nachrichten.
+- A5 Detailansicht: Stellenanzeige, Matching, Unternehmensinfos, Dokumente, Interviews, E-Mails, Aufgaben, Notizen, Verlauf.
+
+## 4 Quick Apply & Job Discovery (J)
+
+- J1 Import Stellenanzeige per URL, PDF, DOCX, TXT, E-Mail, Text.
+- J2 Strukturierte Extraktion: Unternehmen, Stelle, Standort/Region, Aufgaben, Muss-/Kann-Anforderungen, Kompetenzen, Erfahrung, Sprache, Gehalt, Fristen, Ansprechpartner, Keywords.
+- J3 Workflow: Anzeige → Analyse → Matching → Recherche → CV/Anschreiben → visuelle Bearbeitung → Freigabe → PDF → Tracking.
+- J4 Job Discovery: Suchprofile, Regionen, Radius, Branchen, Karrierestufen, Gehalt, Remote/Hybrid, Favoriten, Dubletten, Auto-Matching.
+- J5 Nur zulässige kostenlose Quellen (öffentliche APIs, RSS); sonst manueller Import. Keine Umgehung von Zugriffsbeschränkungen.
+- J6 Niemals Versand ohne ausdrückliche Freigabe.
+
+## 5 Master-Profil & Matching (P)
+
+- P1 Profil: Personendaten, Ausbildung, Erfahrung, Projekte, Zertifikate, Skills, Sprachen, Interessen, Gehalt, Ziele.
+- P2 Import bestehender PDF/DOCX/LaTeX-Lebensläufe.
+- P3 Experience Library: Problem, Aufgabe, Vorgehen, Methoden, Technologien, Ergebnis, messbarer Nutzen.
+- P4 Hybride Matching-Engine (Regeln + semantische KI); Regeln funktionieren ohne KI.
+- P5 Gewichtung (editierbar): Fachkompetenz 30 %, Erfahrung 25 %, Technik 20 %, Ausbildung 10 %, Soft Skills 10 %, Sonstiges 5 %.
+- P6 Kompetenzmatrix, Skill-Gaps, Keywords, Pflichtanforderungen, Begründungen, Verbesserungsvorschläge.
+- P7 Profil-Matching ≠ Dokumenten-Matching; keine erfundenen Qualifikationen; kein „echter ATS-Score“.
+
+## 6 Document Studio – höchste Priorität (D)
+
+- D1 WYSIWYG direkt auf DIN-A4-Seite (wie Word): anklicken, markieren, überschreiben, formatieren – ohne LaTeX.
+- D2 Modi: Visual (Standard), Visual + PDF-Vorschau, LaTeX-Source, exakte PDF-Vorschau.
+- D3 Überschriften, Absätze, Listen, Tabellen, Bilder, Links; Schrift/-größe, fett, kursiv, unterstrichen, Blocksatz; Ränder, Einzüge, Abstände, Seitenumbrüche; dynamische Seitenaufteilung; Undo/Redo, Auto-Save, Suchen/Ersetzen, Zoom; Stationen/Abschnitte hinzufügen/löschen/verschieben/duplizieren; Foto; Word-ähnliche Toolbar.
+- D4 Strukturiertes Dokumentenmodell → deterministisch gültiges LaTeX; Bearbeitung ohne KI.
+- D5 Import eigener LaTeX-Vorlagen mit Erhalt der Gestaltung; Mapping Komponente ↔ Template; unbekannte Makros nie stillschweigend entfernen; Source-Editor als Fallback.
+- D6 Optional: Textbereiche im echten PDF anklickbar → Quelle aktualisieren → neu kompilieren (kein Overlay).
+- D7 Echte lokale Kompilierung (MiKTeX; pdfLaTeX/XeLaTeX/LuaLaTeX); PDF.js zeigt exportiertes PDF.
+- D8 Verzögerte Auto-/manuelle Kompilierung, Logs, Fehler, Timeout, Abbruch, letzte erfolgreiche Version, max. ein Compilerprozess.
+- D9 CodeMirror-LaTeX: Highlighting, Datei-Explorer, Autovervollständigung, Split View, ZIP-Import.
+- D10 Dokumenttypen (CV, Anschreiben, Motivationsschreiben, Projektprofile), Master-Vorlagen, Kopien je Bewerbung, Versionshistorie mit Diff/Restore, PDF- und LaTeX-Export, Dateinamen wie `Lebenslauf_Arvato_Samir_Ahmedin.pdf`.
+- D11 Layout: DIN A4, LaTeX-Typografie, bündige Aufzählungen, Blocksatz, saubere Umbrüche, ATS-freundliche Textstruktur.
+- D12 KI im Dokument (umformulieren, kürzen, übersetzen, korrigieren, stellenbezogen optimieren, Layout) als prüfbare Patches (annehmen/ablehnen); keine ungefragten Überschreibungen; keine erfundenen Erfahrungen.
+- D13 Visuell ≈ PDF; Abweichungen kennzeichnen; kompiliertes PDF ist verbindlich.
+
+## 7 Inbox & Kalender (I)
+
+- I1 Optionale Gmail/Google-Calendar-Integration per Desktop-OAuth (PKCE, Loopback), minimale Scopes.
+- I2 Inbox: Erkennung/Zuordnung, Klassifikation (Einladung, Absage, Bestätigung, Rückfrage, Terminangebot), Anhänge, Antwortentwürfe, Follow-ups, Statusvorschläge bzw. Auto-Übernahme nur per aktivierter Regel, Sync-Historie, manuelle/automatische Synchronisierung, Versand nur nach Freigabe.
+- I3 Kalender: Monat/Woche/Tag/Liste; Interviews, Fristen, Aufgaben, Erinnerungen, Vorbereitungszeiten; Terminerkennung aus E-Mails; Konfliktprüfung; lokaler Kalender; ICS-Import/-Export.
+- I4 Manuelle Alternativen ohne Konto; OAuth-Einrichtung und Limits dokumentieren; Verhalten bei geschlossener App transparent.
+
+## 8 Interview Center (V)
+
+- V1 Quellenbasierte Unternehmensrecherche (Geschäftsmodell, Produkte, Branche, Werte, Strategie, Aktuelles) mit Quellenlinks und Datum; nichts erfinden.
+- V2 Fragen (fachlich, persönlich, situativ), STAR-Antworten, Selbstpräsentation, Motivation, Rückfragen.
+- V3 Interaktiver Simulator DE/EN mit Rückfragen, Analyse, Verbesserungen, Abschlussauswertung.
+- V4 Optional lokale Sprachaufnahme/Transkription bei ausreichenden Ressourcen.
+
+## 9 Multi-Agenten-System (M)
+
+- M1 Agenten: Job Analyst, Profile Matching, Research, CV Optimizer, Cover Letter, Document Layout, Quality Assurance, Email, Interview Coach, Scheduling, Analytics, Supervisor.
+- M2 Je Agent: Systemprompt, Aufgaben, Ein-/Ausgabeschema, Werkzeuge, begrenzte Berechtigungen, Ausführungshistorie.
+- M3 Gemeinsames lokales Ollama-Modell; sequenzielle Inferenz als Standard; persistente Warteschlange mit Priorität, Pause, Fortsetzen, Abbruch; Timeouts, begrenzte Retries, Caching, Zwischenergebnisse; kleine Kontexte; Parallelität nur bei Ressourcen.
+- M4 Provider-Abstraktion: Ollama, optional Gemini, Claude, OpenAI, externe Ollama-kompatible Server.
+- M5 Modelle: qwen2.5:1.5b (optional 0.5b/3b nach Test); Erkennung, Verbindungsprüfung, Auswahl, Streaming, JSON-Schema-Validierung, Fehlerbehandlung.
+- M6 Regeln statt KI, wo deterministisch möglich; echte Qualitätstests DE/EN; Grenzen kleiner Modelle dokumentieren.
+
+## 10 Workflow Center (W)
+
+- W1 Grafischer, ausführbarer Node-Editor (wie n8n): Trigger, Agenten, Bedingungen, Datenverarbeitung, Freigaben, Integrationen, Aktionen; Drag-and-drop, Zoom, Verbindungen, Validierung.
+- W2 Trigger: neue Bewerbung, Stellenanzeige, E-Mail, Termin, Statusänderung, Zeitplan, manuell.
+- W3 Aktionen: Analyse, Matching, Recherche, Dokumentengenerierung, QA, LaTeX-Kompilierung, E-Mail-Klassifizierung, Antwortentwurf, Statusänderung, Aufgabe, Termin, Bericht.
+- W4 Vordefiniert: (1) Anzeige → … → Tracker, (2) E-Mail → Zuordnung → Klassifikation → Vorschlag → Entwurf → Prüfung, (3) Interviewtermin → Recherche → Fragen → Selbstpräsentation → Vorbereitung, (4) Daily Briefing.
+- W5 Monitoring (Status, Schritt, Agent, Modell, Laufzeit, Kosten, Logs, Zwischenergebnisse, Historie); persistente Ausführung, Wiederaufnahme nach Neustart, Fehlerbehandlung, Schutz vor Endlosschleifen und doppelten externen Aktionen.
+
+## 11 Analytics & Business Impact (B)
+
+- B1 Funnel, Erfolgsquoten, Rückmeldezeiten, Branchen, Stellen, Matching, Skill-Gaps, Prozesszeiten, automatisierte Aufgaben, Kosten.
+- B2 Business Impact: Referenzzeiten (manuell) vs. gemessene Zeiten, Zeitersparnis h/%, Automatisierungsgrad, Nutzen × Stundensatz, Betriebskosten, Kosten je Bewerbung.
+- B3 Gemessene, geschätzte und simulierte Werte unterscheiden; nichts erfinden.
+
+## 12 Ressourcen & Kosten (K)
+
+- K1 API-Budget Standard 0 €; Cloud-KI aus; keine kostenpflichtigen Fallbacks; Blockade nicht sicher kostenloser Aufrufe bei 0 €; externe Übermittlung nur nach Aktivierung.
+- K2 Systemmonitor: RAM, CPU, App-Speicher, Modell, Warteschlange, Workflows, DB, Compiler, Speicherplatz.
+- K3 Eco/Balanced/Performance (Standard Balanced); gemeinsame Ressourcensteuerung; Lazy Loading; begrenzte Caches; Temp-Bereinigung; Verzögerung bei RAM-Knappheit; UI bleibt bedienbar.
+- K4 Anfragen, Laufzeiten, Tokens, geschätzte/tatsächliche Kosten, Restbudget anzeigen.
+
+## 13 Daten & Sicherheit (S)
+
+- S1 SQLite für alle Domänenobjekte (Profile … Einstellungen); Migrationen, Indizes, Transaktionen, Validierung, Backups, Import/Export, Wiederherstellung.
+- S2 Restriktive Tauri-Capabilities und CSP; Zugangsdaten im Windows Credential Manager; keine Schlüssel im Frontend/Repo.
+- S3 Schutz vor SQL-Injection, XSS, SSRF, Path Traversal, ZIP-Slip/-Bomben, Prompt-Injection; externe Inhalte = unvertrauenswürdig.
+- S4 Keine beliebigen Systembefehle durch Agenten/Frontend; LaTeX ohne Shell-Escape, isolierte Arbeitsverzeichnisse; keine Auto-Kompilierung unvertrauenswürdiger Projekte.
+- S5 Keine ungefragte Übermittlung persönlicher Daten; Datenlöschung; sicherer Backup-Export; Restrisiken dokumentieren.
+
+## 14 Portfolio-Modus & Einstellungen (O)
+
+- O1 Demo-Modus mit fiktiven Daten, eigener DB, deaktivierten produktiven externen Aktionen.
+- O2 Interaktive Projektpräsentation (Problem, Architektur, Workflow-/Agentendiagramme, Stack, Impact, Datenschutz, Ressourcen, Lessons Learned).
+- O3 Einstellungen: DE/EN, Theme, Schriftgröße, Provider, Modell, Performance, Budget, Compiler, Vorlagen, Integrationen, Benachrichtigungen, Backups, Demo-Modus.
+
+## 15 Installation (X)
+
+- X1 NSIS-EXE (optional MSI), Icon, Desktop-Verknüpfung, Startmenü, Deinstallation, Datenerhalt bei Updates.
+- X2 First-Run-Assistent prüft SQLite, Ollama, Modelle, LaTeX, RAM, Speicher; erklärt Fehlendes mit offiziellen Links; installiert nichts ohne Zustimmung.
+- X3 SmartScreen-Hinweise bei unsigniertem Installer dokumentieren.
+
+## 16 Phasen
+
+0 Environment & Architektur · 1 Tauri, UI, SQLite, Dashboard, Kanban, Profil · 2 Document Studio · 3 Ollama, Matching, Agenten, Ressourcen ·
+4 Job Discovery, Gmail, Kalender · 5 Workflows · 6 Interview Center · 7 Analytics, Kosten, Portfolio · 8 Tests · 9 Installer & Release.
+Früh nutzbar: Bewerbungsmanager + visuelles Document Studio.

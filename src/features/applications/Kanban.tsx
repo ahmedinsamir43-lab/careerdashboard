@@ -72,7 +72,11 @@ export function Kanban({ apps, reorderable, onCreate }: { apps: ApplicationOverv
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // Enter öffnet die Karte; Aufnehmen/Ablegen per Leertaste
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] },
+    }),
   );
 
   const findCol = (id: UniqueIdentifier): Status | null => {

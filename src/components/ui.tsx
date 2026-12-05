@@ -49,7 +49,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 // --------------------------------------------------------------------------- Formular
 
 const fieldBase =
-  "w-full rounded-[10px] border border-line bg-bg/60 px-3 text-fg placeholder:text-subtle outline-none transition-colors focus:border-primary/70 focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
+  "w-full rounded-[10px] border border-line bg-bg/60 px-3 text-[0.929rem] text-fg placeholder:text-subtle outline-none transition-colors focus:border-primary/70 focus:ring-2 focus:ring-primary/20 disabled:opacity-60";
 
 export const Input = forwardRef<HTMLInputElement, ComponentProps<"input">>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(fieldBase, "h-9", className)} {...props} />;
