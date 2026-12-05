@@ -1311,6 +1311,8 @@ mod tests {
 
     impl T {
         fn new() -> Self {
+            // Netzabrufe der Unternehmensrecherche auf einen geschlossenen Loopback-Port umleiten (kein echter Abruf im Test)
+            std::env::set_var("CAREER_OS_RESEARCH_MOCK", "127.0.0.1:9");
             let db = Db::open_in_memory().unwrap();
             workflow::ensure_builtins(&db.conn()).unwrap();
             db.conn()
@@ -1484,8 +1486,6 @@ mod tests {
 
     #[test]
     fn interview_prep_and_tasks_relative_to_appointment() {
-        // Netzabrufe der Recherche auf einen geschlossenen Loopback-Port umleiten (kein echter Abruf im Test)
-        std::env::set_var("CAREER_OS_RESEARCH_MOCK", "127.0.0.1:9");
         let t = T::new();
         let wf = t.wf("interview_prep");
         workflow::set_enabled(&t.db.conn(), wf, true).unwrap();

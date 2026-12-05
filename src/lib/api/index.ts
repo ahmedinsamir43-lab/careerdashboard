@@ -49,6 +49,15 @@ import type {
   WfValidation,
   WorkflowRow,
   SyncRunRow,
+  IvLanguage,
+  IvNote,
+  IvOverviewRow,
+  IvPrep,
+  IvQuestion,
+  IvResearch,
+  IvSession,
+  IvSessionRow,
+  IvSpeechStatus,
 } from "../types";
 import { createPreviewBackend } from "./preview";
 
@@ -173,6 +182,25 @@ export interface Backend {
   workflowStats(): Promise<WfStats>;
   workflowReportLatest(): Promise<WfReport | null>;
   onWorkflow(changed: () => void): Promise<() => void>;
+  interviewOverview(): Promise<IvOverviewRow[]>;
+  researchRun(companyId: number, useWikipedia: boolean): Promise<IvResearch>;
+  researchLatest(companyId: number): Promise<IvResearch | null>;
+  researchNotes(companyId: number): Promise<IvNote[]>;
+  researchNoteAdd(companyId: number, note: { url: string; title: string; text: string }): Promise<number>;
+  researchNoteDelete(id: number): Promise<void>;
+  researchAi(researchId: number): Promise<IvResearch>;
+  interviewQuestions(applicationId: number): Promise<IvQuestion[]>;
+  interviewQuestionsGenerate(applicationId: number, language: IvLanguage): Promise<{ added: number; removed: number; total: number }>;
+  interviewPrepGet(applicationId: number): Promise<IvPrep>;
+  interviewPrepSave(applicationId: number, data: { pitch: string; pitch_en: string; motivation: string; notes: string }): Promise<IvPrep>;
+  sessionStart(o: { applicationId: number | null; language: IvLanguage; count: number; categories: string[]; useAi: boolean }): Promise<IvSession>;
+  sessionAnswer(sessionId: number, answer: string, o?: { inputMode?: "text" | "voice"; durationS?: number | null; skip?: boolean }): Promise<IvSession>;
+  sessionFinish(sessionId: number, cancel?: boolean): Promise<IvSession>;
+  sessionGet(sessionId: number): Promise<IvSession>;
+  sessions(applicationId?: number | null): Promise<IvSessionRow[]>;
+  sessionDelete(sessionId: number): Promise<void>;
+  speechStatus(): Promise<IvSpeechStatus>;
+  transcribe(wavBase64: string, language: IvLanguage): Promise<{ text: string; seconds: number }>;
   mailSync(trigger?: "manual" | "auto"): Promise<MailSyncResult>;
   mailImportText(raw: string): Promise<{ stored: { id: number; category: string; application_id: number | null; auto_status: string | null } | null }>;
   mailImportFiles(): Promise<{ files: number; new: number; duplicates: number; errors: string[] }>;
@@ -330,6 +358,26 @@ function createTauriBackend(): Backend {
       const { listen } = await import("@tauri-apps/api/event");
       return listen("workflow-changed", () => changed());
     },
+    interviewOverview: () => call("interview_overview"),
+    researchRun: (companyId, useWikipedia) => call("interview_research_run", { companyId, useWikipedia }),
+    researchLatest: (companyId) => call("interview_research_latest", { companyId }),
+    researchNotes: (companyId) => call("interview_research_notes", { companyId }),
+    researchNoteAdd: (companyId, n) => call("interview_research_note_add", { companyId, url: n.url, title: n.title, text: n.text }),
+    researchNoteDelete: (id) => call("interview_research_note_delete", { id }),
+    researchAi: (researchId) => call("interview_research_ai", { researchId }),
+    interviewQuestions: (applicationId) => call("interview_questions", { applicationId }),
+    interviewQuestionsGenerate: (applicationId, language) => call("interview_questions_generate", { applicationId, language }),
+    interviewPrepGet: (applicationId) => call("interview_prep_get", { applicationId }),
+    interviewPrepSave: (applicationId, data) => call("interview_prep_save", { applicationId, data }),
+    sessionStart: (o) => call("interview_session_start", { applicationId: o.applicationId, language: o.language, count: o.count, categories: o.categories, useAi: o.useAi }),
+    sessionAnswer: (sessionId, answer, o) =>
+      call("interview_session_answer", { sessionId, answer, inputMode: o?.inputMode ?? "text", durationS: o?.durationS ?? null, skip: o?.skip ?? false }),
+    sessionFinish: (sessionId, cancel) => call("interview_session_finish", { sessionId, cancel: cancel ?? false }),
+    sessionGet: (sessionId) => call("interview_session_get", { sessionId }),
+    sessions: (applicationId) => call("interview_sessions", { applicationId: applicationId ?? null }),
+    sessionDelete: (sessionId) => call("interview_session_delete", { sessionId }),
+    speechStatus: () => call("interview_speech_status"),
+    transcribe: (wavBase64, language) => call("interview_transcribe", { wavBase64, language }),
     mailSync: (trigger) => call("mail_sync", { trigger: trigger ?? null }),
     mailImportText: (raw) => call("mail_import_text", { raw }),
     mailImportFiles: () => call("mail_import_files"),

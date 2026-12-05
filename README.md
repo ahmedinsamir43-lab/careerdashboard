@@ -1,9 +1,9 @@
 # CAREER OS
 
 Persönliches, local-first KI-Karriere-Betriebssystem für Windows: Bewerbungsmanagement (Kanban), Master-Profil, Dashboard,
-Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/GMX-/Google-Kalender-Anbindung und ein grafisches Workflow Center – als Nächstes das Interview Center.
+Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/GMX-/Google-Kalender-Anbindung ein grafisches Workflow Center und ein Interview Center – als Nächstes Analytics, Kosten und Portfolio.
 
-> **Stand:** Phasen 0–4 und Job Discovery umgesetzt (siehe `PROGRESS.md`). Ausgegraute Navigationspunkte sind noch nicht implementiert.
+> **Stand:** Phasen 0–6 und Job Discovery umgesetzt (siehe `PROGRESS.md`). Ausgegraute Navigationspunkte sind noch nicht implementiert.
 
 ## Funktionen (aktueller Stand)
 - **Applications:** Kanban (Entwurf → … → Zusage/Absage/Zurückgezogen) mit Drag-and-drop (Maus und Tastatur), Listenansicht,
@@ -15,6 +15,7 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 - **Portalsuche (Opt-in):** liest auf Wunsch öffentliche Ergebnislisten von StepStone, Indeed und LinkedIn (ohne Login, gedrosselt, Pause bei Sperre). Verstößt gegen deren Nutzungsbedingungen – standardmäßig aus, Aktivierung nur mit Risikobestätigung; benötigt die Browser-Einrichtung (Node.js + playwright-core).
 - **Inbox:** E-Mails einfügen/.eml importieren oder (optional) aus Gmail bzw. GMX/WEB.DE abrufen; regelbasierte Klassifikation mit Begründung, Zuordnung zur Bewerbung, Statusvorschläge (automatisch nur per Regel), erkannte Termine, Antwortentwürfe mit Freigabe vor dem Versand, Sync-Verlauf.
 - **Calendar:** Monat/Woche/Tag/Liste mit Interviews, Fristen, Aufgaben, Vorbereitungszeiten, Konfliktprüfung, Erinnerungen, ICS-Import/-Export, optional Google-Kalender-Abgleich.
+- **Interview Center:** quellenbasierte Unternehmensrecherche (nur Zitate mit Link und Datum), Fragen mit STAR-Antworten, Selbstpräsentation DE/EN mit Sprechzeit, Motivation, Rückfragen, Simulator DE/EN mit Nachfragen und regelbasierter Auswertung; optional lokale Sprachaufnahme (whisper.cpp) und KI-Coach.
 - **Workflow Center:** grafischer Editor (Auslöser, KI-Agenten, Bedingungen, Freigaben, Integrationen, Aktionen), vier Vorlagen (Bewerbung vorbereiten, E-Mail → Antwortentwurf, Interviewvorbereitung, Daily Briefing), Lauf-Monitoring mit Schritten/Zwischenergebnissen, Freigaben; läuft lokal und nur bei geöffneter App, versendet nichts selbst.
 - **Settings:** Dark/Light, Schriftgröße, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.
 - **Shell:** Ressourcenmonitor (RAM/CPU/App/DB/Speicher), KI-Verbindungsstatus, Benachrichtigungen (fällige Aufgaben, Termine, Fristen).
@@ -29,6 +30,7 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 Optionale Komponenten (die App startet ohne sie):
 - **Ollama** (lokale KI): https://ollama.com/download, danach `ollama pull qwen2.5:1.5b` – ohne Ollama bleiben Matching (regelbasiert) und alle Kernfunktionen nutzbar
 - **MiKTeX** (PDF-Export ab Phase 2): https://miktex.org/download
+- **whisper.cpp** (Spracheingabe im Interview-Simulator): `whisper-cli.exe` nach `%APPDATA%\de.careeros.app\tools\whisper\` (oder in den PATH), ein Modell `ggml-base.bin`/`ggml-small.bin`/`ggml-tiny.bin` nach `…\models\whisper\` – ohne whisper bleibt die Texteingabe
 
 ## Gmail & Google Kalender verbinden (optional, kostenlos)
 Ohne Konto funktioniert alles lokal (E-Mails einfügen/.eml, Termine lokal, ICS, Antworten über „Im Mailprogramm öffnen“).

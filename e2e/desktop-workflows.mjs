@@ -80,7 +80,7 @@ try {
   const list = (await invoke('workflow_list', {})).ok;
   R.vier_vorlagen = ['application_pipeline', 'email_pipeline', 'interview_prep', 'daily_briefing'].every((k) => list.some((w) => w.builtin_key === k));
   R.vorlagen_deaktiviert = list.every((w) => !w.enabled);
-  R.phasenhinweis_sichtbar = await js(has('[data-testid=workflow-interview_prep]', 'Phase 6'));
+  R.interview_vorlage_ausfuehrbar = !(await js(has('[data-testid=workflow-interview_prep]', 'Phase 6')));
   await shot('wf-liste');
 
   // --- 2. E-Mail-Workflow aktivieren, E-Mail importieren → Lauf, Entwurf, Aufgabe ---
@@ -106,7 +106,7 @@ try {
   await tab('Workflows');
   await click("//button[normalize-space()='Neuer Workflow']");
   await waitFor("return !!document.querySelector('[data-testid=wf-editor] .react-flow__node')", 'Editor geladen', 20000);
-  R.geplante_bausteine_deaktiviert = await js("return document.querySelector('[data-testid=\"palette-agent.research\"]')?.disabled === true");
+  R.geplante_bausteine_deaktiviert = await js("return document.querySelector('[data-testid=\"palette-agent.cover_letter\"]')?.disabled === true && document.querySelector('[data-testid=\"palette-agent.research\"]')?.disabled === false");
   R.zweiter_ausloeser_gesperrt = await js("return document.querySelector('[data-testid=\"palette-trigger.schedule\"]')?.disabled === true");
   await setField('[aria-label="Name des Workflows"]', 'E2E Freigabe');
   await click("//*[@data-testid='palette-approval.manual']");

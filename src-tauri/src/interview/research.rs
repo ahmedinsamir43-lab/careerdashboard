@@ -246,7 +246,7 @@ fn wikipedia(company: &str) -> AppResult<Option<Source>> {
         return Err(AppError::Internal(format!("HTTP {}", f.status)));
     }
     let v: Value = serde_json::from_str(&f.body).unwrap_or(Value::Null);
-    let Some(hit) = v["pages"].as_array().and_then(|a| a.iter().find(|p| p["title"].as_str().is_some_and(|t| t.to_lowercase().contains(&core)))) else {
+    let Some(hit) = best_wiki_hit(v["pages"].as_array().map(|a| a.as_slice()).unwrap_or(&[]), company) else {
         return Ok(None);
     };
     let key = hit["key"].as_str().or(hit["title"].as_str()).unwrap_or("").replace(' ', "_");
@@ -271,6 +271,20 @@ fn wikipedia(company: &str) -> AppResult<Option<Source>> {
         error: String::new(),
         text: text.chars().take(MAX_SOURCE_CHARS).collect(),
     }))
+}
+
+/// Name ohne Rechtsform, klein geschrieben („Muster Software GmbH & Co. KG“ → „muster software“)
+pub fn plain_name(company: &str) -> String {
+    let legal = re(r"(?i)\b(gmbh|ag|se|kg|kgaa|ohg|ug|e\.?\s?v\.?|co\.?|inc\.?|ltd\.?|llc|plc|holding|group|gruppe|&)\b");
+    legal.replace_all(company, " ").split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// Passender Wikipedia-Treffer: voller Name vor Kernname; Begriffsklärungen werden übersprungen
+fn best_wiki_hit<'a>(pages: &'a [Value], company: &str) -> Option<&'a Value> {
+    let (full, core) = (plain_name(company), core_name(company));
+    let title = |p: &Value| p["title"].as_str().unwrap_or("").to_lowercase();
+    let ok = |p: &&Value| !title(p).contains("begriffsklärung");
+    pages.iter().filter(ok).find(|p| title(p).contains(&full)).or_else(|| pages.iter().filter(ok).find(|p| title(p).contains(&core)))
 }
 
 /// Kernname ohne Rechtsform (für die Zuordnung von Suchtreffern)
@@ -514,6 +528,11 @@ mod tests {
         assert_eq!(normalize_website("muster.de").unwrap().as_str(), "https://muster.de/");
         assert!(normalize_website("http://127.0.0.1/x").is_none());
         assert_eq!(core_name("Muster Software GmbH & Co. KG"), "muster");
+        assert_eq!(plain_name("Muster Software GmbH & Co. KG"), "muster software");
+        let pages = vec![json!({"title": "Muster (Begriffsklärung)"}), json!({"title": "Muster AG"}), json!({"title": "Muster Software"})];
+        assert_eq!(best_wiki_hit(&pages, "Muster Software GmbH").unwrap()["title"], "Muster Software");
+        assert_eq!(best_wiki_hit(&pages, "Muster GmbH").unwrap()["title"], "Muster AG");
+        assert!(best_wiki_hit(&pages, "Beispiel GmbH").is_none());
     }
 
     #[test]

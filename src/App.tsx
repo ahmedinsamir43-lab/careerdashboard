@@ -12,6 +12,7 @@ const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m)
 const DocumentsPage = lazy(() => import("./features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
 const DiscoveryPage = lazy(() => import("./features/discovery/DiscoveryPage").then((m) => ({ default: m.DiscoveryPage })));
 const WorkflowCenter = lazy(() => import("./features/workflows/WorkflowCenter").then((m) => ({ default: m.WorkflowCenter })));
+const InterviewCenter = lazy(() => import("./features/interview/InterviewCenter").then((m) => ({ default: m.InterviewCenter })));
 const InboxPage = lazy(() => import("./features/inbox/InboxPage").then((m) => ({ default: m.InboxPage })));
 const CalendarPage = lazy(() => import("./features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
@@ -60,6 +61,7 @@ export default function App() {
               {page === "documents" && <DocumentsPage />}
               {page === "discovery" && <DiscoveryPage />}
               {page === "inbox" && <InboxPage />}
+              {page === "interview" && <InterviewCenter />}
               {page === "calendar" && <CalendarPage />}
               {page === "workflows" && <WorkflowCenter />}
               {page === "settings" && <SettingsPage />}

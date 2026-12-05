@@ -30,7 +30,7 @@ export const NAV: NavItem[] = [
   { id: "profile", label: "My Profile", icon: <UserRound /> },
   { id: "documents", label: "Document Studio", icon: <FileText /> },
   { id: "inbox", label: "Inbox", icon: <Inbox /> },
-  { id: "interview", label: "Interview Center", icon: <MessagesSquare />, phase: 6 },
+  { id: "interview", label: "Interview Center", icon: <MessagesSquare /> },
   { id: "calendar", label: "Calendar", icon: <CalendarDays /> },
   { id: "workflows", label: "Workflow Center", icon: <Workflow /> },
   { id: "analytics", label: "Analytics", icon: <ChartColumn />, phase: 7 },

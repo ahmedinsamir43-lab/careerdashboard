@@ -347,10 +347,15 @@ pub fn generate(ctx: &Ctx, lang: &str) -> Vec<GenQuestion> {
 
 // ----------------------------------------------------------------------------- Selbstpräsentation
 
+/// Erster Satz (wörtlich); ohne Satzzeichen am Ende wird ein Punkt ergänzt
 fn first_sentence(s: &str) -> String {
     let t = s.trim();
     let end = t.find(['.', '!', '?', '\n']).map(|i| i + 1).unwrap_or(t.len());
-    t[..end].trim().trim_end_matches('\n').to_string()
+    let mut out = t[..end].trim().to_string();
+    if !out.ends_with(['.', '!', '?']) {
+        out.push('.');
+    }
+    out
 }
 
 /// Selbstpräsentation in vier Teilen (Person, Erfahrung, Passung, Motivation). Fehlende Angaben werden
@@ -373,12 +378,14 @@ pub fn pitch(ctx: &Ctx, lang: &str) -> String {
     // 2. Erfahrung
     let mut exp = String::new();
     if let Some(e) = ctx.experiences.first() {
-        let since = e.start.get(..4).filter(|_| e.current).map(|y| if en { format!(" since {y}") } else { format!(" seit {y}") }).unwrap_or_default();
-        exp = match (e.current, en) {
-            (true, false) => format!("Derzeit arbeite ich als {} bei {}{since}.", e.title, e.company),
-            (true, true) => format!("I currently work as {} at {}{since}.", e.title, e.company),
-            (false, false) => format!("Zuletzt war ich als {} bei {} tätig.", e.title, e.company),
-            (false, true) => format!("Most recently I worked as {} at {}.", e.title, e.company),
+        let since = e.start.get(..4).filter(|y| e.current && y.chars().all(|c| c.is_ascii_digit()));
+        exp = match (e.current, en, since) {
+            (true, false, Some(y)) => format!("Seit {y} arbeite ich als {} bei {}.", e.title, e.company),
+            (true, false, None) => format!("Derzeit arbeite ich als {} bei {}.", e.title, e.company),
+            (true, true, Some(y)) => format!("Since {y} I have been working as {} at {}.", e.title, e.company),
+            (true, true, None) => format!("I currently work as {} at {}.", e.title, e.company),
+            (false, false, _) => format!("Zuletzt war ich als {} bei {} tätig.", e.title, e.company),
+            (false, true, _) => format!("Most recently I worked as {} at {}.", e.title, e.company),
         };
         let before: Vec<String> = ctx.experiences.iter().skip(1).take(2).map(|e| if en { format!("{} at {}", e.title, e.company) } else { format!("{} bei {}", e.title, e.company) }).collect();
         if !before.is_empty() {
@@ -595,6 +602,12 @@ mod tests {
         let p = pitch(&c, "de");
         assert!(p.starts_with("Mein Name ist Alex Beispiel – Datenanalyst"));
         assert!(p.contains("Ein Ergebnis, auf das ich stolz bin: Bericht in 2 Stunden statt 2 Tagen."));
+        let mut c2 = c.clone();
+        c2.experiences[0].current = true;
+        c2.experiences[0].start = "2023-04-01".into();
+        c2.experiences[0].result = "Bericht in 2 Stunden\nzweite Zeile".into();
+        let p2 = pitch(&c2, "de");
+        assert!(p2.contains("Seit 2023 arbeite ich als Werkstudent Controlling bei Alt AG.") && p2.contains("stolz bin: Bericht in 2 Stunden."), "{p2}");
         assert!(p.contains("insbesondere mit: Sehr gute SQL-Kenntnisse"));
         assert!(p.contains("[Platzhalter: konkreter Bezug"));
         let empty = pitch(&Ctx::default(), "en");

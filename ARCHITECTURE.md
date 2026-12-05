@@ -5,7 +5,7 @@
 ```
 ┌──────────────────────────── WebView (React 19 + TS) ───────────────────────────┐
 │ features/  dashboard · applications · profile · documents · discovery ·        │
-│            inbox · calendar · workflows (Editor: React Flow, lazy) · settings  │
+│            inbox · calendar · interview · workflows (Editor: React Flow, lazy) · settings  │
 │ lib/domain  KPIs, Status, Filter, Formatierung   (rein, getestet mit Vitest)   │
 │ lib/api     Backend-Schnittstelle ── Tauri invoke ──┐                          │
 │             (Browser-Vorschau: localStorage-Impl.)  │                          │
@@ -25,6 +25,8 @@
 │ google/       OAuth PKCE · Schlüsselspeicher · Gmail · Kalender-Abgleich       │
 │ inbox/        MIME · Klassifikation · Zuordnung · Entwürfe · Sync-Läufe        │
 │ calendar.rs   Ereignisse · Konflikte · ICS                                     │
+│ interview/    research (Zitate + Quellen) · questions · coach (Simulator) ·   │
+│               speech (whisper.cpp, optional)                                   │
 │ workflow/     catalog (Knotentypen) · graph (Validierung) · engine (Läufe,     │
 │               Ereignis-Outbox, Freigaben, Schutzmechanismen) · Vorlagen        │
 └────────────────────────────────────────────────────────────────────────────────┘
@@ -70,6 +72,9 @@
 | 33 | **Schutz vor Endlosschleifen/Doppelaktionen**: nur azyklische Graphen (Kahn), Kettentiefe ≤ 3 über `origin_run`, keine Selbstauslösung, ≤ 30 automatische Läufe je Workflow/Stunde, `UNIQUE(workflow_id, dedup_key)` je Ereignis/Tag, `workflow_effects` (Anlage + Eintrag in einer Transaktion) | Wiederholte Ausführung nach Absturz legt nichts doppelt an; Workflows können sich nicht gegenseitig endlos anstoßen | Schrittzähler zur Laufzeit; Schleifen mit Abbruchbedingung |
 | 34 | **React Flow (@xyflow/react, MIT) für den Editor**, lazy geladen; Palette und Formulare aus dem Rust-Katalog, Live-Validierung über `workflow_validate`, Verbindungen zusätzlich über den Inspektor (tastaturbedienbar) | Ausgereifter Graph-Editor (Zoom, Minimap, Handles je Zweig); eine Quelle der Wahrheit für Knotentypen | Eigenes SVG-Canvas; Rete.js |
 | 31 | **Migrationen FK-sicher**: `PRAGMA foreign_keys=OFF` während der Migration, danach `foreign_key_check` je Migration, dann wieder an | Tabellen-Neuaufbau (SQLite-12-Schritte-Verfahren, z. B. für geänderte CHECK-Constraints) ohne Kaskadenlöschung referenzierender Zeilen | `ALTER TABLE` (kann CHECK nicht ändern) |
+| 35 | **Recherche nur als wörtliche Zitate mit Quelle** (Website mit robots.txt, Wikipedia-REST mit Firmenname, eigene Quellen); Volltexte werden nicht gespeichert, letzte 5 Läufe je Firma | Nichts erfinden (V1), nachprüfbar, Datenschutz | Freie KI-Zusammenfassung ohne Belege, Suchmaschinen-Scraping |
+| 36 | **Interview-Vorbereitung deterministisch**, KI nur optional und geprüft (Research: Belegverweise; Coach: keine neuen Zahlen) | Läuft ohne Ollama, reproduzierbar; Analyse als Heuristik gekennzeichnet | KI-generierte Fragen/Bewertung als Standard |
+| 37 | **Transkription mit lokalem whisper.cpp als externem Programm** (feste Argumente, WAV im Frontend erzeugt, Sperre bei laufender KI/zu wenig RAM) | Kein Cloud-Dienst, kein zusätzlicher Modell-Runtime im Prozess, 8-GB-Regel | Web Speech API (Cloud), whisper in Rust eingebettet |
 
 ## Geplante Bausteine (ab Phase 2)
 

@@ -1,5 +1,5 @@
 import {
-  Archive, ArchiveRestore, Files, CalendarClock, Mail, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2, Target,
+  Archive, ArchiveRestore, Files, MessagesSquare, CalendarClock, Mail, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2, Target,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Company, Status, Task } from "@/lib/types";
@@ -61,6 +61,7 @@ export function ApplicationDetailDrawer() {
             )}
           </div>
         </div>
+        <Button variant="ghost" size="sm" data-testid="open-interview" onClick={() => useApp.getState().openInterview(app.id)}><MessagesSquare className="size-4" />Interview vorbereiten</Button>
         <Menu>
           <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Aktionen"><Ellipsis className="size-4" /></Button></MenuTrigger>
           <MenuContent>

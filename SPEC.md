@@ -92,6 +92,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - V2 Fragen (fachlich, persönlich, situativ), STAR-Antworten, Selbstpräsentation, Motivation, Rückfragen.
 - V3 Interaktiver Simulator DE/EN mit Rückfragen, Analyse, Verbesserungen, Abschlussauswertung.
 - V4 Optional lokale Sprachaufnahme/Transkription bei ausreichenden Ressourcen.
+- Stand Phase 6: V1–V4 umgesetzt. Recherche speichert nur wörtliche Zitate mit Quelle/Abrufdatum (Website mit robots.txt, optional Wikipedia – nur der Firmenname wird übertragen –, eigene Quellen); Fragen, STAR-Vorschläge, Selbstpräsentation und Analyse sind regelbasiert („Heuristik“), KI (Research, Interview Coach) optional und gegen Belege geprüft; Transkription mit lokalem whisper.cpp, falls installiert.
 
 ## 9 Multi-Agenten-System (M)
 
@@ -110,7 +111,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - W4 Vordefiniert: (1) Anzeige → … → Tracker, (2) E-Mail → Zuordnung → Klassifikation → Vorschlag → Entwurf → Prüfung, (3) Interviewtermin → Recherche → Fragen → Selbstpräsentation → Vorbereitung, (4) Daily Briefing.
 - W6 Suchmonitor (umgesetzt mit Job Discovery): Quellenstatus, Fortschritt, Treffer, Fehler, Laufhistorie, Abbruch, Zeitpläne.
 - W5 Monitoring (Status, Schritt, Agent, Modell, Laufzeit, Kosten, Logs, Zwischenergebnisse, Historie); persistente Ausführung, Wiederaufnahme nach Neustart, Fehlerbehandlung, Schutz vor Endlosschleifen und doppelten externen Aktionen.
-- Stand Phase 5: W1–W5 umgesetzt. Knoten für Recherche, Interviewfragen, Selbstpräsentation (Phase 6) und KI-Anschreiben (Phase 7) sind sichtbar, aber gesperrt und werden in Vorlagen übersprungen; visuelle Dokumente kompiliert weiterhin das Document Studio (PDF-Knoten nur für LaTeX-Dokumente).
+- Stand Phase 6: W1–W5 umgesetzt, Recherche-, Interviewfragen- und Selbstpräsentations-Knoten ausführbar (regelbasiert). Nur der Knoten KI-Anschreiben (Phase 7) ist sichtbar, aber gesperrt und wird in Vorlagen übersprungen; visuelle Dokumente kompiliert weiterhin das Document Studio (PDF-Knoten nur für LaTeX-Dokumente).
 
 ## 11 Analytics & Business Impact (B)
 

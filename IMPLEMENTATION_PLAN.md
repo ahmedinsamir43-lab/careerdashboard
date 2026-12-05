@@ -76,8 +76,16 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 
 ## Phase 5 – Workflow Center (W) ✅
 1. ✅ Migration 0007 (Workflows, Läufe, Schritte, Effekte, Ereignis-Outbox per Trigger); Katalog, Graph-Validierung, Engine mit Wiederaufnahme und Schutzmechanismen; 17 Commands
-2. ✅ Vorlagen W4 (deaktiviert ausgeliefert); geplante Knoten (Phase 6/7) gesperrt und übersprungen
+2. ✅ Vorlagen W4 (deaktiviert ausgeliefert); geplante Knoten gesperrt und übersprungen (seit Phase 6 nur noch KI-Anschreiben, Phase 7)
 3. ✅ UI: Liste, React-Flow-Editor mit Live-Validierung, Lauf-Monitor, Freigaben, Daily Briefing; Desktop-E2E
 
-## Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
+## Phase 6 – Interview Center (V) ✅ (echte Websites, whisper.cpp unter Windows und Agenten mit echtem Ollama nicht verifiziert ⬜)
+1. ✅ Migration 0008 (Recherchen, eigene Quellen, Fragen, Vorbereitung, Simulator-Sitzungen/Antworten); 19 Commands
+2. ✅ V1 Recherche: Website (robots.txt, ≤ 8 Seiten, gedrosselt), Wikipedia (nur Firmenname), eigene Quellen; nur wörtliche Zitate mit Quelle/Datum; optional KI-Zusammenfassung mit Belegprüfung
+3. ✅ V2 Fragen/STAR/Selbstpräsentation/Motivation/Rückfragen deterministisch aus Anzeige, Matching, Profil und Recherche (DE/EN), Sprechzeit-Schätzung
+4. ✅ V3 Simulator DE/EN mit Rückfragen, regelbasierter Analyse, optional Interview Coach (KI), Abschlussauswertung
+5. ✅ V4 Sprachaufnahme im WebView → 16-kHz-WAV → lokales whisper.cpp (RAM-/KI-Sperre, Timeout, Temp-Datei gelöscht)
+6. ✅ Workflow-Knoten Recherche, Interviewfragen, Selbstpräsentation ausführbar; UI + Desktop-E2E
+
+## Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

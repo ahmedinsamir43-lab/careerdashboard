@@ -324,6 +324,7 @@ export interface EntityMap {
   search_profile: SearchProfile;
   watchlist: WatchEntry;
   job: JobRow;
+  interview_question: IvQuestion;
 }
 
 export type EntityName = keyof EntityMap;
@@ -1048,4 +1049,194 @@ export interface WfReport {
   counts: Record<string, number>;
   finished_at: string | null;
   workflow: string;
+}
+
+// ----------------------------------------------------------------------------- Interview Center (Phase 6)
+
+export type IvCategory = "personal" | "motivation" | "technical" | "situational" | "reverse";
+export type IvLanguage = "de" | "en";
+
+export interface IvOverviewRow {
+  id: number;
+  position: string;
+  status: Status;
+  company_id: number;
+  company: string;
+  website: string;
+  questions: number;
+  answered: number;
+  next_interview: string | null;
+  research_at: string | null;
+  last_score: number | null;
+}
+
+export interface IvSource {
+  id: number;
+  url: string;
+  title: string;
+  kind: "website" | "wikipedia" | "manual";
+  fetched_at: string;
+  status: "ok" | "error" | "blocked" | "skipped";
+  error: string;
+  chars: number;
+}
+
+export interface IvQuote {
+  text: string;
+  source: number;
+}
+
+export interface IvAiResearch {
+  overview: string;
+  points: { text: string; refs: string[] }[];
+  _warnings?: string[];
+}
+
+export interface IvResearch {
+  id: number;
+  company_id: number;
+  company: string;
+  website: string;
+  status: "ok" | "partial" | "error";
+  sources: IvSource[];
+  sections: Record<string, IvQuote[]>;
+  labels: { key: string; label: string }[];
+  log: string[];
+  created_at: string;
+  ai_job_id: number | null;
+  ai: { job_id: number; status: AiJobStatus; output: IvAiResearch | null; error: string; model: string } | null;
+}
+
+export interface IvNote {
+  id: number;
+  url: string;
+  title: string;
+  chars: number;
+  preview: string;
+  created_at: string;
+}
+
+export interface IvQuestion {
+  id: number;
+  application_id: number;
+  category: IvCategory;
+  question: string;
+  hint: string;
+  situation: string;
+  task: string;
+  action: string;
+  result: string;
+  answer: string;
+  experience_id: number | null;
+  source: "rule" | "ai" | "manual";
+  language: IvLanguage;
+  sort_order: number;
+  practiced: number;
+  last_score: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IvPrep {
+  application_id: number;
+  saved: boolean;
+  pitch: string;
+  pitch_en: string;
+  motivation: string;
+  notes: string;
+  updated_at: string;
+  draft: { pitch: string; pitch_en: string; motivation: string };
+  seconds: { pitch: number; pitch_en: number; draft_pitch: number; draft_pitch_en: number };
+  research_quotes: number;
+  experiences: number;
+}
+
+export interface IvAnalysis {
+  method: string;
+  score: number;
+  words: number;
+  seconds: number | null;
+  wpm: number | null;
+  star: { needed: boolean; situation: boolean; task: boolean; action: boolean; result: boolean };
+  numbers: number;
+  ich: number;
+  wir: number;
+  fillers: Record<string, number>;
+  keywords_hit: string[];
+  keywords_missing: string[];
+  parts: { label: string; points: number; max: number }[];
+  filler_penalty: number;
+  strengths: string[];
+  improvements: string[];
+  followup: string | null;
+}
+
+export interface IvAnswer {
+  id: number;
+  position: number;
+  kind: "main" | "followup";
+  question_id: number | null;
+  category: IvCategory;
+  question: string;
+  answer: string;
+  input_mode: "text" | "voice";
+  duration_s: number | null;
+  analysis: IvAnalysis;
+  ai: { job_id: number; status: AiJobStatus | null; output: { strengths: string[]; improvements: string[]; outline: string[]; _warnings?: string[] } | null; error: string | null } | null;
+  created_at: string;
+}
+
+export interface IvSummary {
+  method: string;
+  score: number | null;
+  answered: number;
+  followups: number;
+  planned: number;
+  by_category: { category: IvCategory; score: number; count: number }[];
+  top_improvements: { text: string; count: number }[];
+  top_strengths: { text: string; count: number }[];
+  voice_answers: number;
+  speaking_seconds: number;
+}
+
+export interface IvSession {
+  id: number;
+  application_id: number | null;
+  language: IvLanguage;
+  status: "active" | "done" | "cancelled";
+  plan: { question_id: number | null; category: IvCategory; question: string }[];
+  position: number;
+  followup: string;
+  use_ai: boolean;
+  summary: IvSummary | Record<string, never>;
+  started_at: string;
+  finished_at: string | null;
+  job_title: string | null;
+  company: string | null;
+  current: { kind: "main" | "followup"; category: IvCategory; question: string; position: number } | null;
+  total: number;
+  answers: IvAnswer[];
+  warning?: string;
+}
+
+export interface IvSessionRow {
+  id: number;
+  application_id: number | null;
+  language: IvLanguage;
+  status: IvSession["status"];
+  score: number | null;
+  started_at: string;
+  finished_at: string | null;
+  total: number;
+  answered: number;
+}
+
+export interface IvSpeechStatus {
+  available: boolean;
+  binary: string | null;
+  model: string | null;
+  models: string[];
+  reason: string;
+  tools_dir: string;
+  models_dir: string;
 }

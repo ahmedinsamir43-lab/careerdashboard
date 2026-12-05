@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1–5, Job Discovery)
+## Umgesetzt (Phase 1–6, Job Discovery)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -27,6 +27,8 @@
 | Versand | Nur freigegebene Entwürfe (Zustand im Backend geprüft, Änderung hebt Freigabe auf, Platzhalter sperren), Empfänger validiert, Header-Injection (CR/LF) abgewiesen, einzeln per Klick; kein automatischer Versand; Alternative `mailto:` öffnet nur das Mailprogramm |
 | Automatik | Statusänderung aus E-Mails nur bei aktivierter Regel, Erkennung ≥ 80 % und eindeutiger Zuordnung, über `move_to` mit Quelle „rule“ (Historie); Abgleich nur bei sichtbarem Fenster |
 | Workflows | Kein Versand: Antwort-Knoten legen nur Entwürfe an (Versand weiterhin nur freigegeben in der Inbox); Statuswechsel über `move_to` (Quelle „workflow“, Historie); nur gültige, azyklische Graphen werden gespeichert (Größe ≤ 40 Knoten/100 Kanten, Einstellungen gegen Katalog geprüft); Kettentiefe ≤ 3, keine Selbstauslösung, ≤ 30 automatische Läufe/Stunde je Workflow, Dedup je Ereignis, Effekte transaktional (keine Doppelanlage bei Wiederaufnahme); Platzhalter nur aus fester Variablenliste, keine Ausdrücke/Code; Google-Fremdtermine lösen nichts aus; Vorlagen standardmäßig deaktiviert |
+| Interview-Recherche | Abruf über `net.rs` (SSRF-Filter), robots.txt beachtet (401/403 = gesperrt), ≤ 8 Seiten, 1,2 s Pause; an Wikipedia geht nur der Firmenname (keine Personendaten); Inhalte nur als Text-Zitate gespeichert, Links nur http(s); KI erhält Zitate als markierte Daten, unbelegte Punkte werden verworfen; Testattrappe nur Loopback (`CAREER_OS_RESEARCH_MOCK`) |
+| Sprachaufnahme | Nur nach Klick (Mikrofonfreigabe des WebView), Audio bleibt lokal: WAV ≤ 20 MB, Header geprüft, Temp-Datei mit Zufallsnamen (`create_new`) wird nach der Transkription gelöscht; whisper.cpp nur aus App-Verzeichnis/PATH mit festen Argumenten, Timeout + Kill, ein Prozess, nicht während KI-Aufträgen |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)

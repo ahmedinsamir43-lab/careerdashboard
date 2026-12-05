@@ -508,6 +508,60 @@ export function createPreviewBackend(): Backend {
     async onWorkflow() {
       return () => {};
     },
+    // Interview Center: Recherche, Generator und Simulator laufen in Rust – die Vorschau zeigt den Bereich leer
+    async interviewOverview() {
+      return [];
+    },
+    async researchRun() {
+      throw desktopOnly("Recherchen");
+    },
+    async researchLatest() {
+      return null;
+    },
+    async researchNotes() {
+      return [];
+    },
+    async researchNoteAdd() {
+      throw desktopOnly("Eigene Quellen");
+    },
+    async researchNoteDelete() {},
+    async researchAi() {
+      throw desktopOnly("KI-Zusammenfassungen");
+    },
+    async interviewQuestions() {
+      return [];
+    },
+    async interviewQuestionsGenerate() {
+      throw desktopOnly("Interviewfragen");
+    },
+    async interviewPrepGet() {
+      throw desktopOnly("Selbstpräsentationen");
+    },
+    async interviewPrepSave() {
+      throw desktopOnly("Selbstpräsentationen");
+    },
+    async sessionStart() {
+      throw desktopOnly("Interview-Simulationen");
+    },
+    async sessionAnswer() {
+      throw desktopOnly("Interview-Simulationen");
+    },
+    async sessionFinish() {
+      throw desktopOnly("Interview-Simulationen");
+    },
+    async sessionGet() {
+      throw { code: "not_found", message: "Sitzung nicht gefunden" };
+    },
+    async sessions() {
+      return [];
+    },
+    async sessionDelete() {},
+    async speechStatus() {
+      return { available: false, binary: null, model: null, models: [], reason: "Spracherkennung nur in der Desktop-App", tools_dir: "", models_dir: "" };
+    },
+    async transcribe() {
+      throw desktopOnly("Spracherkennungen");
+    },
     async mailSync() {
       throw desktopOnly("E-Mail-Abgleiche");
     },

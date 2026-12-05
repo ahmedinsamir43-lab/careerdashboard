@@ -1,6 +1,16 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert), Phase 5 ✅ (KI-Knoten nur mit Mock-Daten getestet)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert), Phase 5 ✅ (KI-Knoten nur mit Mock-Daten getestet), Phase 6 ✅ (echte Websites/whisper.cpp/Ollama nicht verifiziert)
+
+### Phase 6 – Interview Center
+- V1 Recherche (`interview/research.rs`): eigene Website (robots.txt, ≤ 8 Seiten, 1,2 s Pause), Wikipedia (nur Firmenname, Begriffsklärungen übersprungen), eigene Quellen; gespeichert werden nur wörtliche Sätze mit Quellenverweis und Abrufdatum, Abschnitte per Stichwort. Optional Agent „Research“: Punkte ohne gültige/passende Belege oder mit neuen Zahlen werden entfernt.
+- V2 (`questions.rs`): Fragen fachlich/persönlich/situativ/Motivation/Rückfragen aus Muss-/Kann-Anforderungen, Lücken des Matching-Berichts, Profil und Recherche; STAR-Vorschläge wörtlich aus Profilerfahrungen; Neuerzeugung behält bearbeitete/geübte Fragen. Selbstpräsentation DE/EN und Motivation als Entwurf mit `[Platzhalter: …]`, Sprechzeit geschätzt (130 Wörter/Min.).
+- V3 Simulator (`coach.rs`): Ablauf Einstieg → Kategorien im Wechsel → Rückfragen, höchstens eine Nachfrage je Frage; Analyse als „Heuristik (regelbasiert)“ (STAR, Länge, Zahlen, ich/wir, Füllwörter, Schlüsselwörter), optional Agent „Interview Coach“ (Aussagen mit fremden Zahlen verworfen); Abschluss mit Stärken/Verbesserungen, Fragen als geübt markiert.
+- V4 (`speech.rs`, `audio.ts`): Aufnahme → 16-kHz-Mono-WAV → whisper.cpp (`tools/whisper`, Modelle `models/whisper`), nur bei freiem RAM und ohne laufende KI, feste Argumente, Timeout, Temp-Datei gelöscht; ohne whisper deaktiviert mit Hinweis.
+- Workflow-Knoten Recherche/Interviewfragen/Selbstpräsentation ausführbar (Vorlage „Interviewvorbereitung“ vollständig); nur noch 1 von 30 Knoten gesperrt (KI-Anschreiben, Phase 7). Einstieg über Navigation oder „Interview vorbereiten“ in der Bewerbung.
+- Behoben (durch Tests gefunden): Wikipedia wählte Begriffsklärungsseiten; Bindestrich-Wörter verhinderten Schlüsselwort-Treffer; persönliche Fragen standen zu früh im Ablauf.
+- Tests: `cargo test` 121/121 (+2 zuschaltbar) · Clippy sauber · Vitest 51/51 · Typecheck/Build OK (Interview Center lazy, 12,9 kB gz) · `e2e/desktop-interview.mjs` 40/40 gegen Recherche-Attrappe; alle übrigen Desktop-E2E (Haupttest, Dokumente, Discovery, KI, Inbox, GMX, Portale, Workflows) weiterhin bestanden.
+- Nicht verifiziert: echte Unternehmensseiten und Wikipedia (kein Netz im Container), whisper.cpp und Mikrofon unter Windows (Transkription nur mit Ersatzprogramm getestet), Agenten mit echtem Ollama.
 
 ### Phase 5 – Workflow Center
 - Engine in Rust: Ereignis-Outbox per SQLite-Trigger, Zeitpläne (verpasste Läufe am selben Tag nachgeholt), persistente Läufe mit Graph-Momentaufnahme, Wiederaufnahme nach Neustart, Abbruch, Freigabe-Knoten, KI-Knoten über die bestehende Warteschlange, „bei Fehler fortfahren“.

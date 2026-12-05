@@ -37,6 +37,9 @@ export const AGENT_LABEL: Record<string, string> = {
   profile_matcher: "Profil-Matching",
   text_editor: "Dokument-Assistent",
   cv_import: "Lebenslauf-Import",
+  email: "E-Mail-Assistent",
+  research: "Research",
+  interview_coach: "Interview Coach",
 };
 
 let started = false;

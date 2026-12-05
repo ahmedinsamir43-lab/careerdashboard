@@ -29,6 +29,8 @@ interface AppState {
   detailId: number | null;
   /** Im Document Studio geöffnetes Dokument */
   documentId: number | null;
+  /** Im Interview Center gewählte Bewerbung */
+  interviewAppId: number | null;
   newApplicationOpen: boolean;
   newApplicationStatus: Status;
   /** Zähler, der nach jeder Datenänderung erhöht wird, damit Ansichten neu laden. */
@@ -41,6 +43,7 @@ interface AppState {
   navigate: (p: Page) => void;
   openDetail: (id: number | null) => void;
   openDocument: (id: number | null) => void;
+  openInterview: (applicationId: number | null) => void;
   setNewApplicationOpen: (o: boolean, status?: Status) => void;
   invalidate: () => void;
   toast: (kind: Toast["kind"], message: string) => void;
@@ -62,6 +65,7 @@ export const useApp = create<AppState>((set, get) => ({
   page: "dashboard",
   detailId: null,
   documentId: null,
+  interviewAppId: null,
   newApplicationOpen: false,
   newApplicationStatus: "draft",
   dataVersion: 0,
@@ -73,6 +77,7 @@ export const useApp = create<AppState>((set, get) => ({
   navigate: (page) => set({ page }),
   openDetail: (detailId) => set({ detailId }),
   openDocument: (documentId) => set({ documentId, page: "documents", detailId: null }),
+  openInterview: (interviewAppId) => set({ interviewAppId, page: "interview", detailId: null }),
   setNewApplicationOpen: (newApplicationOpen, status = "draft") => set({ newApplicationOpen, newApplicationStatus: status }),
   invalidate: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
   toast: (kind, message) => {
