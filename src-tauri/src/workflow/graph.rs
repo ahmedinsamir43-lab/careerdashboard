@@ -327,9 +327,11 @@ mod tests {
     }
 
     #[test]
-    fn planned_nodes_warn() {
+    fn all_node_types_are_executable() {
+        // Seit Phase 7 ist kein Knotentyp mehr gesperrt; der Mechanismus für geplante Knoten bleibt erhalten.
+        assert!(crate::workflow::catalog::NODES.iter().all(|t| t.phase.is_none()));
         let c = validate(&g(json!({"nodes": [{"id": "t", "type": "trigger.manual"}, {"id": "r", "type": "agent.cover_letter"}], "edges": [{"source": "t", "target": "r"}]}))).unwrap();
-        assert!(c.warnings.iter().any(|w| w.contains("Phase 7")));
+        assert!(c.warnings.iter().all(|w| !w.contains("Phase")));
     }
     #[test]
     fn defaults_fill_missing_but_not_explicit_empty() {

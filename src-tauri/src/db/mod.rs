@@ -12,7 +12,7 @@ use std::sync::{Mutex, MutexGuard};
 /// mit kurzen Transaktionen ist das ausreichend und spart RAM gegenüber einem Pool.
 pub struct Db {
     conn: Mutex<Connection>,
-    path: Option<PathBuf>,
+    path: Mutex<Option<PathBuf>>,
 }
 
 impl Db {
@@ -20,22 +20,33 @@ impl Db {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let conn = Connection::open(path)?;
-        let db = Self { conn: Mutex::new(conn), path: Some(path.to_path_buf()) };
-        db.init()?;
-        Ok(db)
+        let mut conn = Connection::open(path)?;
+        Self::prepare(&mut conn)?;
+        Ok(Self { conn: Mutex::new(conn), path: Mutex::new(Some(path.to_path_buf())) })
     }
 
     /// In-Memory-Datenbank für Tests.
     pub fn open_in_memory() -> AppResult<Self> {
-        let conn = Connection::open_in_memory()?;
-        let db = Self { conn: Mutex::new(conn), path: None };
-        db.init()?;
-        Ok(db)
+        let mut conn = Connection::open_in_memory()?;
+        Self::prepare(&mut conn)?;
+        Ok(Self { conn: Mutex::new(conn), path: Mutex::new(None) })
     }
 
-    fn init(&self) -> AppResult<()> {
-        let mut conn = self.conn();
+    /// Wechselt auf eine andere Datenbankdatei (Demo-Modus). Die neue Datei wird vollständig
+    /// geöffnet und migriert, bevor die alte Verbindung ersetzt (und damit geschlossen) wird.
+    pub fn swap(&self, path: &Path) -> AppResult<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let mut next = Connection::open(path)?;
+        Self::prepare(&mut next)?;
+        let mut guard = self.conn();
+        *guard = next;
+        *self.path.lock().unwrap_or_else(|p| p.into_inner()) = Some(path.to_path_buf());
+        Ok(())
+    }
+
+    fn prepare(conn: &mut Connection) -> AppResult<()> {
         conn.execute_batch(
             "PRAGMA foreign_keys = ON;
              PRAGMA journal_mode = WAL;
@@ -43,7 +54,7 @@ impl Db {
              PRAGMA busy_timeout = 5000;
              PRAGMA cache_size = -4000;",
         )?;
-        migrations::migrate(&mut conn)?;
+        migrations::migrate(conn)?;
         Ok(())
     }
 
@@ -53,8 +64,8 @@ impl Db {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    pub fn path(&self) -> Option<&Path> {
-        self.path.as_deref()
+    pub fn path(&self) -> Option<PathBuf> {
+        self.path.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 
     /// Konsistente Sicherung über `VACUUM INTO` (funktioniert auch im WAL-Modus).

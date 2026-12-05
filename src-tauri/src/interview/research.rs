@@ -82,6 +82,7 @@ fn delay() -> Duration {
 
 /// GET über den SSRF-geschützten Client (bzw. die Loopback-Attrappe im Test).
 fn fetch(url: &str) -> AppResult<net::Fetched> {
+    crate::demo::guard()?;
     let u = net::check_url(url)?;
     let Some(base) = mock_base() else { return net::get(u.as_str(), &[("Accept", "text/html,application/json;q=0.9,*/*;q=0.5")]) };
     let target = format!("{base}/__h/{}{}{}", u.host_str().unwrap_or(""), u.path(), u.query().map(|q| format!("?{q}")).unwrap_or_default());

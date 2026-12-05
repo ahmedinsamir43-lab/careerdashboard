@@ -1,7 +1,9 @@
 pub mod ai;
+pub mod analytics;
 pub mod calendar;
 pub mod commands;
 pub mod db;
+pub mod demo;
 pub mod discovery;
 pub mod error;
 pub mod google;
@@ -17,7 +19,7 @@ pub mod workflow;
 use commands::AppState;
 use tauri::Manager;
 
-pub const DB_FILE: &str = "careeros.db";
+pub const DB_FILE: &str = demo::MAIN_DB;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -27,7 +29,13 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let db = db::Db::open(&data_dir.join(DB_FILE))?;
+            // Demo-Modus (O1): eigene Datenbank, Schalter als Datei im Datenverzeichnis
+            let demo_on = demo::flag_set(&data_dir);
+            demo::set_enabled(demo_on);
+            let db = db::Db::open(&demo::db_path(&data_dir, demo_on))?;
+            if demo_on && !analytics::is_demo(&db.conn()) {
+                demo::seed(&mut db.conn())?;
+            }
             // Reste abgebrochener Kompilierungen aufräumen
             let _ = std::fs::remove_dir_all(data_dir.join("compile"));
             app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), mail: Default::default(), workflows: Default::default(), data_dir });
@@ -49,6 +57,15 @@ pub fn run() {
             commands::application_move,
             commands::application_archive,
             commands::application_delete,
+            commands::analytics::analytics_report,
+            commands::analytics::analytics_impact,
+            commands::analytics::analytics_costs,
+            commands::analytics::analytics_dashboard,
+            commands::analytics::activity_track,
+            commands::analytics::impact_settings_set,
+            commands::analytics::activity_clear,
+            commands::demo_status,
+            commands::demo_set,
             commands::settings_get_all,
             commands::settings_set,
             commands::system_stats,
@@ -94,6 +111,8 @@ pub fn run() {
             commands::ai::ai_cancel,
             commands::ai::ai_retry,
             commands::ai::ai_clear,
+            commands::ai::cover_letter_enqueue,
+            commands::ai::cover_letter_latest,
             commands::ai::match_weights,
             commands::ai::match_weights_set,
             commands::ai::match_analyze,

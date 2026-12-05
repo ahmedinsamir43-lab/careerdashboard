@@ -2,6 +2,7 @@
 //! Alles optional – Kernfunktionen laufen ohne KI. Cloud-Provider sind deaktiviert (Budget 0 €).
 
 pub mod agents;
+pub mod letter;
 pub mod ollama;
 pub mod queue;
 pub mod schema;

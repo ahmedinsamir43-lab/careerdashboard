@@ -20,11 +20,11 @@ pub const AGENTS: &[AgentInfo] = &[
     AgentInfo { key: "text_editor", name: "Dokument-Assistent", description: "Umformulieren, kürzen, übersetzen, korrigieren, stellenbezogen optimieren – als prüfbarer Vorschlag.", phase: None },
     AgentInfo { key: "cv_import", name: "Lebenslauf-Import", description: "Überführt einen vorhandenen Lebenslauf in Profilfelder (Vorschau vor Übernahme).", phase: None },
     AgentInfo { key: "research", name: "Research", description: "Fasst die belegten Zitate einer Unternehmensrecherche zusammen – jede Aussage mit Quellenverweis.", phase: None },
-    AgentInfo { key: "cover_letter", name: "Cover Letter", description: "Anschreiben-Entwurf", phase: Some(7) },
-    AgentInfo { key: "quality_assurance", name: "Quality Assurance", description: "KI-Prüfung von Unterlagen (regelbasierte Prüfung bereits im Workflow Center)", phase: Some(7) },
+    AgentInfo { key: "cover_letter", name: "Cover Letter", description: "Anschreiben-Entwurf aus belegten Profilfakten und Recherche – Sätze ohne Beleg werden entfernt, Einfügen nur nach Prüfung.", phase: None },
+    AgentInfo { key: "quality_assurance", name: "Quality Assurance", description: "KI-Prüfung von Unterlagen (regelbasierte Prüfung bereits im Workflow Center)", phase: Some(8) },
     AgentInfo { key: "email", name: "E-Mail-Assistent", description: "Formuliert Antwortentwürfe auf Bewerbungs-E-Mails (Versand nur nach Freigabe).", phase: None },
     AgentInfo { key: "interview_coach", name: "Interview Coach", description: "Ergänzendes Feedback zu Antworten im Interview-Simulator (Stärken, Verbesserungen, Gliederung).", phase: None },
-    AgentInfo { key: "analytics", name: "Analytics", description: "Berichte", phase: Some(7) },
+    AgentInfo { key: "analytics", name: "Analytics", description: "Textberichte zu Kennzahlen (Kennzahlen selbst werden regelbasiert berechnet)", phase: Some(8) },
 ];
 
 pub fn info(key: &str) -> Option<&'static AgentInfo> {
@@ -114,6 +114,7 @@ pub fn schema(agent: &str) -> Value {
             "type": "object", "required": ["strengths", "improvements", "outline"],
             "properties": {"strengths": s_arr(4), "improvements": s_arr(4), "outline": s_arr(5)}
         }),
+        "cover_letter" => super::letter::schema(),
         _ => json!({}),
     }
 }
@@ -239,6 +240,10 @@ pub fn prepare(agent: &str, input: &Value, ctx_chars: usize) -> Result<Prepared,
                 700,
             )
         }
+        "cover_letter" => {
+            let (system, user) = super::letter::messages(input, ctx_chars, wrap, DATA_RULE)?;
+            (system, user, 0.4, 1100)
+        }
         _ => return Err("Agent ist nicht ausführbar".into()),
     };
     Ok(Prepared { messages: vec![json!({"role": "system", "content": system}), json!({"role": "user", "content": user})], schema: schema(agent), temperature, num_predict })
@@ -264,6 +269,9 @@ fn numbers(s: &str) -> std::collections::HashSet<String> {
 
 /// Nachprüfung der Antwort: entfernt nicht belegte Angaben und ergänzt Warnungen (`_warnings`).
 pub fn postprocess(agent: &str, input: &Value, mut out: Value) -> Value {
+    if agent == "cover_letter" {
+        return super::letter::postprocess(input, out);
+    }
     let mut warn: Vec<String> = Vec::new();
     match agent {
         "job_analyst" => {

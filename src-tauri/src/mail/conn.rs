@@ -57,6 +57,7 @@ pub fn wrap_tls(host: &'static str, sock: TcpStream) -> AppResult<Box<dyn Stream
 }
 
 pub fn open(ep: &Endpoint) -> AppResult<Box<dyn Stream>> {
+    crate::demo::guard()?;
     match ep {
         Endpoint::Tls { host, port } => wrap_tls(host, tcp(host, *port)?),
         Endpoint::StartTls { host, port } => Ok(Box::new(tcp(host, *port)?)),

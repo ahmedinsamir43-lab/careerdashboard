@@ -6,6 +6,7 @@ use crate::ai::{self, agents, queue};
 use crate::db::{entities, Db};
 use crate::error::{validation, AppError, AppResult};
 use crate::matching;
+use rusqlite::OptionalExtension;
 use serde_json::{json, Map, Value};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -74,7 +75,7 @@ pub async fn ai_status(app: AppHandle) -> AppResult<Value> {
             "mode": ai::mode(&st.db).key, "modes": ai::MODES, "paused": ai::paused(&st.db),
             "current": st.ai.current(), "waiting": st.ai.waiting_reason(), "free_memory_mb": ai::free_memory_mb(),
             "queue": stats, "agents": agents::AGENTS,
-            "budget": {"limit_eur": 0.0, "spent_eur": 0.0, "note": "Nur lokale Modelle – Kosten 0 €. Cloud-Provider sind deaktiviert (Budget 0 €)."},
+            "budget": {"limit_eur": crate::analytics::BUDGET_EUR, "spent_eur": crate::analytics::spent_this_month(&st.db.conn()), "note": "Nur lokale Modelle – Kosten 0 €. Cloud-Provider sind deaktiviert (Budget 0 €)."},
             "providers": [
                 {"key": "ollama", "name": "Ollama (lokal)", "enabled": true, "cost": "0 €"},
                 {"key": "openai", "name": "OpenAI", "enabled": false, "cost": "kostenpflichtig", "reason": "Budget 0 € – Cloud-KI deaktiviert"},
@@ -422,4 +423,30 @@ mod tests {
         let n: i64 = db.conn().query_row("SELECT COUNT(*) FROM profile_experience", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1);
     }
+}
+
+// ----------------------------------------------------------------------------- Anschreiben (Phase 7)
+
+/// Cover-Letter-Agent für eine Bewerbung einreihen (Eingabe wird in Rust aus Profil/Matching/Recherche gebaut).
+#[tauri::command]
+pub async fn cover_letter_enqueue(app: AppHandle, application_id: i64, language: String, fresh: Option<bool>) -> AppResult<Value> {
+    blocking(&app, move |st| {
+        let input = crate::ai::letter::build_input(&st.db.conn(), application_id, &language)?;
+        st.ai.enqueue(&st.db, queue::EnqueueRequest { agent: "cover_letter".into(), input, priority: 1, ref_type: "application".into(), ref_id: Some(application_id), fresh: fresh.unwrap_or(false) })
+    })
+    .await
+}
+
+/// Neuester Anschreiben-Auftrag einer Bewerbung (auch aus Workflows).
+#[tauri::command]
+pub async fn cover_letter_latest(app: AppHandle, application_id: i64) -> AppResult<Option<Value>> {
+    blocking(&app, move |st| {
+        let id: Option<i64> = st
+            .db
+            .conn()
+            .query_row("SELECT id FROM ai_jobs WHERE agent = 'cover_letter' AND ref_type = 'application' AND ref_id = ?1 ORDER BY id DESC LIMIT 1", [application_id], |r| r.get(0))
+            .optional()?;
+        id.map(|id| queue::get(&st.db, id)).transpose()
+    })
+    .await
 }

@@ -683,6 +683,12 @@ fn ai_result(ctx: &Ctx, rc: &RunCtx, n: &GNode, job_id: i64, partial: &Value) ->
                     out["analysis"] = job["output"].clone();
                     format!("{} Muss-, {} Kann-Anforderungen erkannt", job["output"]["must_have"].as_array().map_or(0, Vec::len), job["output"]["nice_to_have"].as_array().map_or(0, Vec::len))
                 }
+                "agent.cover_letter" => {
+                    out["proposal"] = job["output"].clone();
+                    let n = job["output"]["paragraphs"].as_array().map_or(0, Vec::len);
+                    let removed = job["output"]["_removed"].as_array().map_or(0, Vec::len);
+                    format!("Anschreiben-Entwurf: {n} Absätze{} – Einfügen nur im Document Studio (KI-Panel)", if removed > 0 { format!(", {removed} unbelegte Sätze entfernt") } else { String::new() })
+                }
                 _ => {
                     out["proposal"] = job["output"].clone();
                     "Vorschlag liegt vor (nicht übernommen – im Workflow Center prüfen)".into()
@@ -825,6 +831,17 @@ fn exec(ctx: &Ctx, rc: &mut RunCtx, n: &GNode) -> AppResult<Out> {
             )?;
             let placeholders = d["pitch"].as_str().unwrap_or("").matches("[Platzhalter").count();
             Ok(Out::Ok(json!({"created": true, "seconds": saved["seconds"]["pitch"], "placeholders": placeholders}), format!("Entwurf angelegt (ca. {} s Sprechzeit, {placeholders} Platzhalter zu füllen)", saved["seconds"]["pitch"])))
+        }
+
+        "agent.cover_letter" => {
+            let app = rc.subject.application.unwrap_or_default();
+            let lang = if cfg(n, "language") == "en" { "en" } else { "de" };
+            let input = match crate::ai::letter::build_input(&ctx.db.conn(), app, lang) {
+                Ok(i) => i,
+                Err(e) => return Ok(Out::Err(e.to_string())),
+            };
+            let job = enqueue(ctx, "cover_letter", input, "application", app)?;
+            ai_wait(ctx, rc, n, job, json!({}))
         }
 
         "agent.email_reply" => {

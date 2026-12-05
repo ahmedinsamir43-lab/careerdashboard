@@ -237,6 +237,7 @@ impl Google {
 
     /// POST an den Token-Endpunkt (Formular).
     pub(crate) fn token_request(&self, form: &[(&str, &str)]) -> AppResult<Value> {
+        crate::demo::guard()?;
         let resp = self.agent.post(&self.ep.token).send_form(form).map_err(Self::net_err)?;
         Ok(serde_json::from_str(&Self::read_body(resp)?)?)
     }
@@ -281,6 +282,7 @@ impl Google {
 
     /// Authentifizierte JSON-Anfrage an eine Google-API (nur Allowlist). Bei 401 einmal erneuern.
     pub fn api(&self, email: &str, method: &str, url: &str, body: Option<&Value>) -> AppResult<Value> {
+        crate::demo::guard()?;
         if !self.ep.allowed(url) {
             return Err(AppError::Internal("Ziel-URL nicht erlaubt".into()));
         }

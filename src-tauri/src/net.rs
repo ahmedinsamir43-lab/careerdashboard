@@ -94,6 +94,7 @@ pub struct Fetched {
 
 /// GET mit optionalen Headern; Antwort als UTF-8-Text (verlustbehaftet), max. `MAX_BODY`.
 pub fn get(url: &str, headers: &[(&str, &str)]) -> AppResult<Fetched> {
+    crate::demo::guard()?;
     let u = check_url(url)?;
     let mut req = agent().get(u.as_str());
     for (k, v) in headers {
@@ -119,6 +120,7 @@ pub fn get(url: &str, headers: &[(&str, &str)]) -> AppResult<Fetched> {
 
 /// POST mit JSON-Body (z. B. MCP JSON-RPC).
 pub fn post_json(url: &str, headers: &[(&str, &str)], body: &serde_json::Value) -> AppResult<Fetched> {
+    crate::demo::guard()?;
     let u = check_url(url)?;
     if u.scheme() != "https" {
         return validation("Nur HTTPS ist für Connectoren erlaubt");

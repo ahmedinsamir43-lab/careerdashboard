@@ -111,6 +111,7 @@ impl Browser {
     }
 
     fn spawn(data_dir: &Path, path_setting: &str) -> AppResult<Proc> {
+        crate::demo::guard()?;
         let d = dir(data_dir);
         std::fs::create_dir_all(&d)?;
         let script = d.join("sidecar.mjs");

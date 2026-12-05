@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use tauri::State;
 
 pub mod ai;
+pub mod analytics;
 pub mod discovery;
 pub mod inbox;
 pub mod interview;
@@ -135,6 +136,9 @@ pub async fn settings_set(state: State<'_, AppState>, key: String, value: Value)
     if !valid_key(&key) {
         return validation("Ungültiger Einstellungsschlüssel");
     }
+    if key == "impact" || key.starts_with("demo.") {
+        return validation("Diese Einstellung wird über einen eigenen Dialog geändert");
+    }
     if key.starts_with("discovery.portal_") {
         return validation("Die Portalsuche wird nur über den Einwilligungsdialog geschaltet");
     }
@@ -154,7 +158,7 @@ pub async fn settings_set(state: State<'_, AppState>, key: String, value: Value)
 
 #[tauri::command]
 pub async fn system_stats(state: State<'_, AppState>) -> AppResult<system::SystemStats> {
-    Ok(state.monitor.stats(&state.data_dir, state.db.path()))
+    Ok(state.monitor.stats(&state.data_dir, state.db.path().as_deref()))
 }
 
 #[tauri::command]
@@ -166,10 +170,10 @@ pub async fn ollama_status() -> AppResult<system::OllamaStatus> {
 
 #[tauri::command]
 pub async fn environment_check(state: State<'_, AppState>) -> AppResult<system::EnvironmentReport> {
-    let stats = state.monitor.stats(&state.data_dir, state.db.path());
+    let stats = state.monitor.stats(&state.data_dir, state.db.path().as_deref());
     let version = migrations::schema_version(&state.db.conn())?;
     let data_dir = state.data_dir.clone();
-    let db_path = state.db.path().map(PathBuf::from);
+    let db_path = state.db.path();
     tauri::async_runtime::spawn_blocking(move || {
         system::environment_report(&data_dir, db_path.as_deref(), version, &stats)
     })
@@ -185,9 +189,48 @@ pub async fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
         .query_row("SELECT strftime('%Y%m%d-%H%M%S','now','localtime')", [], |r| r.get(0))?;
     let dir = state.data_dir.join("backups");
     std::fs::create_dir_all(&dir)?;
-    let target = dir.join(format!("careeros-{stamp}.db"));
+    let prefix = if crate::demo::enabled() { "careeros-demo" } else { "careeros" };
+    let target = dir.join(format!("{prefix}-{stamp}.db"));
     state.db.backup_to(&target)?;
     Ok(target.display().to_string())
+}
+
+// ----------------------------------------------------------------------------- Demo-Modus (O1)
+
+#[tauri::command]
+pub async fn demo_status(state: State<'_, AppState>) -> AppResult<Value> {
+    let seeded: Option<String> = state
+        .db
+        .conn()
+        .query_row("SELECT value FROM settings WHERE key = 'demo.seeded'", [], |r| r.get(0))
+        .ok();
+    Ok(serde_json::json!({
+        "enabled": crate::demo::enabled(),
+        "seeded_at": seeded.and_then(|s| serde_json::from_str::<Value>(&s).ok()),
+        "demo_db_exists": crate::demo::db_path(&state.data_dir, true).exists(),
+    }))
+}
+
+/// Demo-Modus ein-/ausschalten bzw. Demo-Daten zurücksetzen. Nur ohne laufende Hintergrundarbeit,
+/// damit kein Auftrag in die falsche Datenbank schreibt. Das Frontend lädt danach neu.
+#[tauri::command]
+pub async fn demo_set(state: State<'_, AppState>, enabled: bool, reset: Option<bool>) -> AppResult<Value> {
+    if state.ai.current().is_some() {
+        return validation("Ein KI-Auftrag läuft gerade – bitte warten oder abbrechen");
+    }
+    if state.discovery.is_running() {
+        return validation("Ein Suchlauf ist aktiv – bitte warten oder abbrechen");
+    }
+    let running: i64 = state.db.conn().query_row("SELECT COUNT(*) FROM workflow_runs WHERE status = 'running'", [], |r| r.get(0))?;
+    if running > 0 {
+        return validation("Ein Workflow-Lauf ist aktiv – bitte warten");
+    }
+    if reset == Some(true) && !enabled {
+        return validation("Zurücksetzen nur im Demo-Modus");
+    }
+    crate::demo::switch(&state.db, &state.data_dir, enabled, reset.unwrap_or(false))?;
+    state.ai.notify();
+    demo_status(state).await
 }
 
 // ----------------------------------------------------------------------------- Dokumente
