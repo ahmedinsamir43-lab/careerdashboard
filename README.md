@@ -1,15 +1,15 @@
 # CAREER OS
 
 Persönliches, local-first KI-Karriere-Betriebssystem für Windows: Bewerbungsmanagement (Kanban), Master-Profil, Dashboard,
-Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/GMX-/Google-Kalender-Anbindung, ein grafisches Workflow Center, ein Interview Center, Analytics mit Business Impact, Bewerbungsmappe als PDF sowie Demo-Modus und Projektpräsentation – als Nächstes Tests (Phase 8) und Installer (Phase 9).
+Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/GMX-/Google-Kalender-Anbindung, ein grafisches Workflow Center, ein Interview Center, Analytics mit Business Impact, Bewerbungsmappe als PDF sowie Demo-Modus und Projektpräsentation.
 
-> **Stand:** Phasen 0–6 und Job Discovery umgesetzt (siehe `PROGRESS.md`). Ausgegraute Navigationspunkte sind noch nicht implementiert.
+> **Stand:** Version 0.9.0, Phasen 0–9 umgesetzt (siehe `PROGRESS.md`, Änderungen in `CHANGELOG.md`). Unter Windows noch nicht auf einem echten Rechner installiert getestet.
 
 ## Funktionen (aktueller Stand)
 - **Applications:** Kanban (Entwurf → … → Zusage/Absage/Zurückgezogen) mit Drag-and-drop (Maus und Tastatur), Listenansicht,
   Suche, Filter, Sortierung, Archiv, Detailansicht mit Stellenanzeige, Aufgaben, Terminen, Notizen und Statusverlauf.
 - **Dashboard:** Funnel, Einladungs-/Angebotsquote, Ø Rückmeldezeit, Wochenverlauf, Termine, Aufgaben, gemessene KI-Kosten, Workflows, Automatisierungsgrad und Zeitersparnis – ausschließlich aus eigenen Daten berechnet.
-- **Document Studio:** Lebenslauf/Anschreiben visuell bearbeiten, lokal mit LaTeX kompilieren; KI-Anschreiben-Entwurf aus belegten Profilangaben (unbelegte Sätze werden entfernt); **Bewerbungsmappe:** Anschreiben, Lebenslauf und Zeugnisse (PDF) in beliebiger Reihenfolge zu einer PDF mit Lesezeichen zusammenfügen. **An Anzeige anpassen:** Master-Lebenslauf und -Anschreiben dienen als Muster; Platzhalter wie `{{Firma}}`, `{{Position}}`, `{{Ansprechpartner}}`, `{{Anrede}}` werden je Bewerbung gefüllt, Stichpunkte und Kenntnisse nach der Anzeige geordnet – ohne erfundene Inhalte.
+- **Document Studio:** Lebenslauf/Anschreiben visuell bearbeiten, lokal mit LaTeX kompilieren; KI-Anschreiben-Entwurf aus belegten Profilangaben (unbelegte Sätze werden entfernt); **Bewerbungsmappe:** Anschreiben, Lebenslauf und Zeugnisse (PDF) in beliebiger Reihenfolge zu einer PDF mit Lesezeichen zusammenfügen. **An Anzeige anpassen:** Master-Lebenslauf und -Anschreiben dienen als Muster; Platzhalter wie `{{Firma}}`, `{{Position}}`, `{{Ansprechpartner}}`, `{{Anrede}}` werden je Bewerbung gefüllt, Stichpunkte und Kenntnisse nach der Anzeige geordnet – ohne erfundene Inhalte. **Eigene LaTeX-Muster:** „LaTeX-Datei / Projekt (.tex, ZIP)“ importiert eine frühere Bewerbung als Master (Art wird erkannt, Foto per „Bild hochladen“ oder im ZIP). Beim Anschreiben (auch KOMA `scrlttr2`) werden Datum, Betreff, Empfänger, Anrede („Liebes …-Team,“) und der Firmenname der Musterbewerbung umgestellt; stellenbezogene Absätze werden nur gemeldet.
 - **Analytics:** Funnel, Quoten, Prozesszeiten, Branchen, Positionen, Quellen, Matching-Bänder, Skill-Gaps, Automatisierung; Business Impact (eigene Referenzzeiten vs. gemessene aktive Zeit, Stundensatz, Betriebskosten); Kosten je Monat/Agent/Modell. Jeder Wert ist als gemessen, manuell, berechnet oder simuliert gekennzeichnet.
 - **Portfolio:** Demo-Modus mit fiktiven Daten in eigener Datenbank (externe Aktionen gesperrt) und interaktive Projektpräsentation.
 - **My Profile:** Personendaten, Ausbildung, Berufserfahrung mit Experience Library, Projekte, Zertifikate, Skills, Sprachen; Lebenslauf-Import (PDF/DOCX/TEX/TXT, mit lokaler KI, Vorschau vor Übernahme).
@@ -20,7 +20,7 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 - **Calendar:** Monat/Woche/Tag/Liste mit Interviews, Fristen, Aufgaben, Vorbereitungszeiten, Konfliktprüfung, Erinnerungen, ICS-Import/-Export, optional Google-Kalender-Abgleich.
 - **Interview Center:** quellenbasierte Unternehmensrecherche (nur Zitate mit Link und Datum), Fragen mit STAR-Antworten, Selbstpräsentation DE/EN mit Sprechzeit, Motivation, Rückfragen, Simulator DE/EN mit Nachfragen und regelbasierter Auswertung; optional lokale Sprachaufnahme (whisper.cpp) und KI-Coach.
 - **Workflow Center:** grafischer Editor (Auslöser, KI-Agenten, Bedingungen, Freigaben, Integrationen, Aktionen), vier Vorlagen (Bewerbung vorbereiten, E-Mail → Antwortentwurf, Interviewvorbereitung, Daily Briefing), Lauf-Monitoring mit Schritten/Zwischenergebnissen, Freigaben; läuft lokal und nur bei geöffneter App, versendet nichts selbst.
-- **Settings:** Dark/Light, Schriftgröße, Sprache Deutsch/Englisch (gesamte Oberfläche; Dokumente, E-Mails, KI-Ergebnisse und Meldungen des App-Kerns behalten ihre Sprache), Demo-Modus, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.
+- **Settings:** Dark/Light, Schriftgröße, Sprache Deutsch/Englisch (gesamte Oberfläche; Dokumente, E-Mails, KI-Ergebnisse und Meldungen des App-Kerns behalten ihre Sprache), Demo-Modus, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup, „Über CAREER OS“ (Version, lokales Fehlerprotokoll, Sicherungen).
 - **Shell:** Ressourcenmonitor (RAM/CPU/App/DB/Speicher), KI-Verbindungsstatus, Benachrichtigungen (fällige Aufgaben, Termine, Fristen).
 
 ## Installation (Windows)
@@ -29,6 +29,12 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
    *Weitere Informationen* → *Trotzdem ausführen*. Prüfe vorher, dass die Datei aus deinem eigenen Build stammt.
 3. Daten liegen in `%APPDATA%\de.careeros.app\` und bleiben bei Updates erhalten. Beim Deinstallieren werden sie nur gelöscht,
    wenn die entsprechende Option angehakt wird.
+4. **Prüfsumme** (Release-Downloads): `Get-FileHash '.\CAREER OS_0.9.0_x64-setup.exe'` in PowerShell muss mit `SHA256SUMS.txt` übereinstimmen.
+
+**Updates:** neuen Installer über die alte Version installieren. Vor einer Änderung des Datenbankschemas legt die App automatisch
+`backups\careeros-vor-update-v…-….db` an (die drei neuesten bleiben). **Probleme:** Startet die App nicht, zeigt sie den Grund und den
+Datenordner an; Details stehen in `logs\career-os.log` (nur lokal) bzw. unter *Settings → Über CAREER OS*. Die App läuft nur einmal –
+ein zweiter Start holt das vorhandene Fenster nach vorn.
 
 Optionale Komponenten (die App startet ohne sie):
 - **Ollama** (lokale KI): https://ollama.com/download, danach `ollama pull qwen2.5:1.5b` – ohne Ollama bleiben Matching (regelbasiert) und alle Kernfunktionen nutzbar
@@ -74,6 +80,7 @@ npx tauri build --target x86_64-pc-windows-gnu --bundles nsis
 ```
 
 Alternativ baut der GitHub-Workflow **Windows build** (manuell startbar unter *Actions*) Installer als Artefakt.
+**Release:** Version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` und `CHANGELOG.md` anheben (ein Test prüft den Gleichstand), dann Tag `vX.Y.Z` pushen → Installer + `SHA256SUMS.txt` als Release-Entwurf.
 
 `npm run dev` startet nur die Browser-Vorschau mit localStorage-Daten (Entwicklung/UI-Tests, gelb markiert).
 

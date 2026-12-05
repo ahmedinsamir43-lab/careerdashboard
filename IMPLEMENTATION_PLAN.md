@@ -94,7 +94,14 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 4. ✅ Agent Cover Letter (Belegprüfung: Zahlen, fehlende Anforderungen) + Workflow-Knoten `agent.cover_letter`; Einfügen nur per Klick im Document Studio
 5. ✅ Bewerbungsmappe (Nutzerwunsch 2026-12-05): Migration 0010, PDF-Anlagen (Zeugnisse), Zusammenfügen von Anschreiben/Lebenslauf/Anlagen zu einer PDF mit Lesezeichen
 6. Verschoben auf Phase 8: Agenten Quality Assurance und Analytics; vollständige EN-Übersetzung aller Bereiche
-## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ✅ · Phase 9 – Installer & Release (X) ⬜
+## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ✅
 1. ✅ Unterlagen nach Muster an die Anzeige anpassen (Nutzerwunsch 2026-12-05): `tailor.rs`, Reiter „Anzeige“, Ein-Klick in der Bewerbung, Workflow-Baustein
 2. ✅ Agenten Quality Assurance (Reiter „Prüfen“, Workflow-Knoten `agent.quality_assurance`) und Analytics (KI-Bericht); Regelprüfung als Modul `qa.rs`
 3. ✅ vollständige EN-Übersetzung der Oberfläche (Rust-Meldungen bleiben Deutsch) · 4. ✅ Sicherheitsaudit, Performance- und Integrationstest als `cargo test`, EN-Desktop-Test
+
+## Phase 9 – Installer & Release (X) ✅ (Installation auf echtem Windows nicht verifiziert ⬜)
+1. ✅ Einzelinstanz, lokales Fehlerprotokoll (Panics, Startfehler), Startfehler-Dialog ohne Datenänderung, Sicherung vor Schema-Update
+2. ✅ Version 0.9.0 einheitlich (Audit-Test inkl. MSI-Format und CHANGELOG), „Über CAREER OS“ in den Einstellungen
+3. ✅ Release-Workflow: Tag `v*` → Versionsprüfung, Tests, NSIS + MSI, `SHA256SUMS.txt`, Release-Entwurf mit CHANGELOG-Abschnitt
+4. ✅ Eigene LaTeX-Muster (Nutzerwunsch): `.tex`/ZIP-Import als Master, KOMA-Brief und Kenntniszeilen in `tailor.rs`, fiktive Testmuster gleicher Struktur
+5. ⬜ Signierter Installer (Zertifikat nötig) · ⬜ Installation/Update/Deinstallation auf echtem Windows 10/11 prüfen

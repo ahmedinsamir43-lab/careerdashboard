@@ -1,6 +1,16 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert), Phase 5 ✅ (KI-Knoten nur mit Mock-Daten getestet), Phase 6 ✅ (echte Websites/whisper.cpp/Ollama nicht verifiziert), Phase 7 ✅ (Anschreiben-Agent nur gegen Mock-Ollama getestet), Phase 8 ✅: „An Anzeige anpassen“, Agenten QA und Analytics (nur gegen Mock-Ollama getestet), EN-Oberfläche, Sicherheits-/Performance-/Integrationstests
+## Stand 2026-12-05 – Version 0.9.0 · Phasen 0–9 ✅
+Nicht live verifiziert: Installation unter Windows, echte Job-Quellen, Portale, Google-/GMX-Konten, Websites, whisper.cpp und Agentenqualität mit echtem Ollama (siehe jeweilige Phase).
+
+### Phase 9 – Installer & Release, eigene LaTeX-Muster
+- Betrieb: Einzelinstanz (zweiter Start holt das Fenster nach vorn), lokales Fehlerprotokoll `logs/career-os.log` (Panics, Startfehler; Rotation 512 KB), Startfehler-Dialog mit Datenordner und Protokollpfad – Daten bleiben unverändert, Sicherung `backups/…-vor-update-v{alt}-….db` vor jeder Schemamigration (3 behalten).
+- Release: Version 0.9.0 in allen Manifesten (Audit-Test: Gleichstand, MSI-Format, CHANGELOG-Abschnitt); `CHANGELOG.md`; Workflow *Windows build*: Tag `v*` → Versionsprüfung, Tests, NSIS + MSI, `SHA256SUMS.txt`, Release-Entwurf. Einstellungen → „Über CAREER OS“ (Version, Protokoll, Sicherungen).
+- Behoben (durch Cross-Build gefunden): Bibliothek wurde zusätzlich als DLL gebaut, MinGW-Linker scheiterte an > 65 535 Exporten → nur `rlib`. Installer 5,1 MB, Importe nur System-DLLs + `WebView2Loader.dll`.
+- Eigene Vorlagen (Nutzerwunsch): LaTeX-CV im `article`-Layout mit Foto und KOMA-Brief `scrlttr2` (Du-Form) sind konkrete frühere Bewerbungen ohne Platzhalter. Neu in `tailor.rs`: Datum in der Schreibweise des Musters, Betreff „Bewerbung als …“, Empfängerblock (Straße/PLZ zum Ergänzen gemeldet), Anrede „Liebes …-Team,“, Firmenname der Musterbewerbung im Text (vorausgewählt) mit Hinweis auf stellenbezogene Absätze; Kenntniszeilen `\item \textbf{Systeme:} SAP (SD, MM), …` klammerbewusst sortiert/ergänzt, Sprachen/Interessen unverändert; Stichpunkte lesbar in der Vorschau. Import einer einzelnen `.tex` oder eines ZIP als Master mit erkannter Art; im Studio Art und Master-Schalter.
+- Mit den echten Dateien lokal geprüft (nicht eingecheckt): alle Kopfänderungen korrekt, Kenntnisse/Stichpunkte sortiert, beide Dateien kompilieren mit pdflatex und bleiben einseitig. Eingecheckt sind nur fiktive Muster gleicher Struktur.
+- Tests: `cargo test` 160/160 (+3 zuschaltbar) · Clippy sauber · Vitest 55/55 · Typecheck/Build OK · alle 13 Desktop-E2E (neu `desktop-release.mjs` 11/11) und beide Browser-E2E bestanden · Windows-Cross-Build (NSIS) erfolgreich.
+- Nicht verifiziert: Installation, Update, Deinstallation und Einzelinstanz auf echtem Windows; Release-Teil des Workflows (noch kein Tag gesetzt); Installer unsigniert.
 
 ### Phase 8 – EN-Oberfläche, Sicherheits-, Performance- und Integrationstests
 - EN: alle Bereiche übersetzt (≈ 2 000 Texte in 6 Bereichsdateien `src/lib/i18n/en/*.ts`); `tc(kontext, text)` für Wörter mit mehreren Bedeutungen („Wiederholen“ = Redo/Retry, „Fehler“ = Errors/Error); Konstanten werden zur Renderzeit übersetzt; Datums-/Zahlenformate nach Sprache. Deutsch bleiben Inhalte und Meldungen des Rust-Kerns (Regelprüfung, Anpassungsvorschläge, Workflow-Vorlagen, Systemprüfung), im UI mit `data-i18n="core"` markiert.
@@ -151,4 +161,5 @@
 4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen).
 5. Google-Client anlegen (README) und Verbindung mit echtem Konto testen; unter Windows `cargo test keyring_roundtrip_real -- --ignored`.
 6. GMX-Konto verbinden (README: „POP3/IMAP Abruf“ erlauben, ggf. Anwendungspasswort) und ersten Abruf/Versand mit echtem Konto prüfen.
-7. Nächstes Paket: Phase 9 (Installer und Release); eigene Lebenslauf-/Anschreiben-Vorlagen gegen „An Anzeige anpassen“ testen, sobald sie vorliegen.
+7. Installer unter Windows 10/11 installieren, Update über 0.9.0 und Deinstallation prüfen; danach Tag `v0.9.0` setzen (Release-Entwurf).
+8. Eigene Vorlagen in der App: Lebenslauf- und Anschreiben-`.tex` über „LaTeX-Datei / Projekt“ importieren, Foto hochladen, freigeben, dann bei einer Bewerbung „Aus Muster erstellen & anpassen“.
