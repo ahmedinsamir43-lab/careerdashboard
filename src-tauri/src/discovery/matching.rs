@@ -129,8 +129,7 @@ fn contains_term(haystack_lower: &str, term: &str) -> bool {
         return false;
     }
     // Wortgrenzen auch für Begriffe mit Sonderzeichen (C#, Node.js, S/4HANA)
-    let re = format!(r"(?:^|[^\p{{L}}\p{{N}}]){}(?:$|[^\p{{L}}\p{{N}}])", regex::escape(&t));
-    regex::Regex::new(&re).map(|r| r.is_match(haystack_lower)).unwrap_or(false)
+    crate::matching::contains_word(haystack_lower, &t)
 }
 
 /// Erkennt die Karrierestufe am Titel.

@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1–7, Job Discovery)
+## Umgesetzt (Phase 1–8, Job Discovery)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -35,6 +35,7 @@
 | Anschreiben-Agent | Eingabe nur belegte Profilfakten/Recherchezitate; Sätze mit fremden Zahlen oder nicht erfüllten Anforderungen werden entfernt und angezeigt; Einfügen ins Dokument nur per Klick |
 | Anpassung an die Anzeige | Werte aus der Bewerbung werden in LaTeX-Projekten maskiert (`\& \% \$ \# \_ \{ \}` …), nur bekannte Platzhalternamen ersetzt (LaTeX-Optionen wie `[utf8]` bleiben); Version vor jeder Übernahme in derselben Transaktion; nur Umordnen/Ergänzen aus dem Profil, keine neuen Inhalte; Auswahl-IDs begrenzt und gegen den berechneten Plan geprüft |
 | Prüf-/Berichtsagenten | Dokument- und Profiltext als markierte Daten (Injection-Schutz wie übrige Agenten); QA verändert das Dokument nie, Hinweise nur mit verifiziertem Zitat; Analytics erhält nur aggregierte Kennzahlen (keine Namen außer Branchen/Quellen/Positionen), Zahlen gegen Kennzahlen geprüft |
+| Audit als Test | `audit.rs` prüft CSP, Berechtigungen, Plugins, IPC-Oberfläche (registriert, keine Pfad-/SQL-/Befehlsparameter), Link-Öffnen und Frontend-Regeln bei jedem `cargo test` – eine Aufweichung bricht den Build |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)

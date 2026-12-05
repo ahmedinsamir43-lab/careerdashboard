@@ -279,7 +279,8 @@ struct Run<'a> {
     changes: BTreeMap<String, Change>,
     order: Vec<String>,
     /// Kenntnislisten (Pfad, erkannte Kategorie) – Ziel für ergänzte Profil-Skills
-    targets: Vec<(String, Option<String>)>,
+    /// Ziele für Ergänzungen: (Pfad, Kategorie, Aufzählung statt Komma-Liste)
+    targets: Vec<(String, Option<String>, bool)>,
 }
 
 impl Run<'_> {
@@ -335,6 +336,7 @@ impl Run<'_> {
             return None;
         }
         let mut cur = s.to_string();
+        let mut cur_lower = cur.to_lowercase();
         let mut changed = false;
         let pairs: Vec<(String, String, &str)> = self
             .inp
@@ -347,10 +349,11 @@ impl Run<'_> {
             if old.trim().is_empty() || new.trim().is_empty() || old.eq_ignore_ascii_case(&new) {
                 continue;
             }
-            let re = regex::Regex::new(&format!(r"(?i)(^|[^\p{{L}}\p{{N}}]){}($|[^\p{{L}}\p{{N}}])", regex::escape(&old))).unwrap();
-            if !re.is_match(&cur) {
+            // Schneller Vorfilter ohne Regex (viele frühere Bewerbungen, meist kein Treffer)
+            if !crate::matching::contains_word(&cur_lower, &old.trim().to_lowercase()) {
                 continue;
             }
+            let re = regex::Regex::new(&format!(r"(?i)(^|[^\p{{L}}\p{{N}}]){}($|[^\p{{L}}\p{{N}}])", regex::escape(&old))).unwrap();
             let what = if kind == "old_company" { "Unternehmen" } else { "Position" };
             let c = Change {
                 id: format!("{kind}:{}", old.to_lowercase()),
@@ -363,6 +366,7 @@ impl Run<'_> {
             if self.push(c) {
                 let rep = if latex { latex_escape(&new) } else { new.clone() };
                 cur = re.replace_all(&cur, |c: &regex::Captures| format!("{}{}{}", &c[1], rep, &c[2])).into_owned();
+                cur_lower = cur.to_lowercase();
                 changed = true;
             }
         }
@@ -457,6 +461,13 @@ fn walk_node(run: &mut Run, node: &mut Value, path: &str, section: &str, entry: 
             }
         }
     }
+    // Aufzählung mit einer Kenntnis je Punkt („• SQL“, „• Python“) – Ziel für Ergänzungen
+    if ty == "bulletList" && is_skills_heading(section) {
+        let items: Vec<String> = node.get("content").and_then(Value::as_array).map(|c| c.iter().map(plain).collect()).unwrap_or_default();
+        if !items.is_empty() && items.iter().all(|t| t.chars().count() <= 40 && split_list(t).is_none() && !t.contains(':')) {
+            run.targets.push((path.to_string(), None, true));
+        }
+    }
     // Kenntnislisten im Abschnitt „Kenntnisse“ o. Ä.
     if ty == "paragraph" && is_skills_heading(section) {
         skills_paragraph(run, node, path);
@@ -488,7 +499,7 @@ fn skills_paragraph(run: &mut Run, node: &mut Value, path: &str) {
     }
     // Merken, wohin ergänzt werden kann
     let cat = CATEGORY_LABELS.iter().find(|(_, ls)| ls.iter().any(|l| label.to_lowercase() == *l || label.to_lowercase().starts_with(&format!("{l} ")))).map(|(c, _)| *c);
-    run.targets.push((path.to_string(), cat.map(String::from)));
+    run.targets.push((path.to_string(), cat.map(String::from), false));
 }
 
 fn node_at<'v>(root: &'v mut Value, path: &str) -> Option<&'v mut Value> {
@@ -516,8 +527,25 @@ fn add_skills(run: &mut Run, content: &mut Value, doc_lower: &str) {
         .take(8)
         .collect();
     for (name, cat) in wanted {
-        let target = targets.iter().find(|(_, c)| c.as_deref() == Some(cat.as_str())).or(targets.first()).map(|t| t.0.clone()).unwrap();
+        let (target, _, list) = targets.iter().find(|(_, c, _)| c.as_deref() == Some(cat.as_str())).or(targets.first()).cloned().unwrap();
         let Some(node) = node_at(content, &target) else { continue };
+        if list {
+            let items: Vec<String> = node["content"].as_array().map(|c| c.iter().map(plain).collect()).unwrap_or_default();
+            let c = Change {
+                id: format!("add:{}", name.to_lowercase()),
+                kind: "add_skill".into(),
+                label: format!("„{name}“ aus deinem Profil ergänzen (in der Anzeige gefordert)"),
+                before: vec![items.join(" · ")],
+                after: vec![format!("{} · {name}", items.join(" · "))],
+                default: true,
+            };
+            if run.push(c) {
+                if let Some(arr) = node["content"].as_array_mut() {
+                    arr.push(json!({"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": name}]}]}));
+                }
+            }
+            continue;
+        }
         let Some(last) = node.get("content").and_then(Value::as_array).map(|c| c.len() - 1) else { continue };
         let Some(t) = node["content"][last].get("text").and_then(Value::as_str).map(String::from) else { continue };
         let Some((prefix, sep, items, trail)) = split_list(&t) else { continue };
@@ -917,6 +945,25 @@ mod tests {
         // Tableau steht weder im Profil noch im Dokument → nur gemeldet
         assert!(cov.missing.iter().any(|t| t == "Tableau"));
         assert!(!plain(&m["content"]).contains("Tableau"));
+    }
+
+    #[test]
+    fn skills_as_bullet_points_are_sorted_and_extended() {
+        let mut inp = base();
+        inp.kind = "cv".into();
+        inp.mode = "visual".into();
+        inp.model = json!({"version": 1, "meta": {}, "content": {"type": "doc", "content": [
+            {"type": "heading", "content": [{"type": "text", "text": "IT-Kenntnisse"}]},
+            bullets(&["Excel", "Python", "SQL"])
+        ]}});
+        let (m, _, changes, _, _) = run(&inp, &|_| true);
+        assert!(changes.iter().any(|c| c.id == "add:power bi"), "{changes:?}");
+        let items: Vec<String> = m["content"]["content"][1]["content"].as_array().unwrap().iter().map(plain).collect();
+        assert_eq!(items, ["SQL", "Excel", "Python", "Power BI"]);
+        // Erfahrungs-Stichpunkte (lange Sätze) sind kein Ergänzungsziel
+        inp.model["content"]["content"][1] = bullets(&["Aufbau von Dashboards für den Vertrieb mit wöchentlichem Reporting", "Datenbereinigung"]);
+        let (_, _, changes, _, _) = run(&inp, &|_| true);
+        assert!(!changes.iter().any(|c| c.kind == "add_skill"), "{changes:?}");
     }
 
     #[test]

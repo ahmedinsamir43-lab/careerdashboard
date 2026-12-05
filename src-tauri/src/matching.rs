@@ -238,8 +238,19 @@ pub fn contains_term(haystack_lower: &str, term: &str) -> bool {
     if t.chars().count() < 2 {
         return false;
     }
-    let p = format!(r"(?:^|[^\p{{L}}\p{{N}}]){}(?:$|[^\p{{L}}\p{{N}}])", regex::escape(&t));
-    regex::Regex::new(&p).map(|r| r.is_match(haystack_lower)).unwrap_or(false)
+    contains_word(haystack_lower, &t)
+}
+
+/// `needle` (kleingeschrieben, nicht leer) kommt als ganzes Wort/ganze Phrase in `hay` (kleingeschrieben) vor:
+/// davor und danach kein Buchstabe und keine Ziffer. Ohne Regex – wird je Begriff und Bewerbung hundertfach
+/// aufgerufen; eine Unicode-Regex pro Aufruf kostete im Performancetest über eine Sekunde.
+pub fn contains_word(hay: &str, needle: &str) -> bool {
+    !needle.is_empty()
+        && hay.match_indices(needle).any(|(i, m)| {
+            let before = hay[..i].chars().next_back();
+            let after = hay[i + m.len()..].chars().next();
+            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+        })
 }
 
 const STOP: &[&str] = &[

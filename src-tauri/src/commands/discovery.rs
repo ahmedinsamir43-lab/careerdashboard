@@ -206,7 +206,11 @@ pub struct FeedFilter {
 
 #[tauri::command]
 pub async fn discovery_feed(state: State<'_, AppState>, filter: Option<FeedFilter>) -> AppResult<Vec<Value>> {
-    let f = filter.unwrap_or_default();
+    feed(&state.db.conn(), filter.unwrap_or_default())
+}
+
+/// Job-Feed ohne Dubletten, nach Status/Score sortiert (auch für den Performancetest).
+pub fn feed(conn: &rusqlite::Connection, f: FeedFilter) -> AppResult<Vec<Value>> {
     let mut sql = String::from(
         "SELECT j.id, j.source, j.url, j.title, j.company, j.location, j.remote_type, j.employment_type, j.salary_min, j.salary_max, j.salary_text,
                 j.published_at, j.valid_through, j.completeness, j.state, j.score, j.score_details, j.application_id, j.profile_id, j.first_seen_at, j.last_seen_at,
@@ -250,7 +254,7 @@ pub async fn discovery_feed(state: State<'_, AppState>, filter: Option<FeedFilte
     sql.push_str(" ORDER BY CASE j.state WHEN 'favorite' THEN 0 WHEN 'new' THEN 1 ELSE 2 END, j.score IS NULL, j.score DESC, j.first_seen_at DESC, j.id DESC LIMIT ?");
     p.push(Box::new(f.limit.unwrap_or(300).clamp(1, 1000)));
     let refs: Vec<&dyn rusqlite::ToSql> = p.iter().map(|b| b.as_ref()).collect();
-    let mut v = query(&state.db.conn(), &sql, &refs)?;
+    let mut v = query(conn, &sql, &refs)?;
     for j in &mut v {
         let d = j["score_details"].as_str().unwrap_or("{}").to_string();
         j["score_details"] = serde_json::from_str(&d).unwrap_or(json!({}));

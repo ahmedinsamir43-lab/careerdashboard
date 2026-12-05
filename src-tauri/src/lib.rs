@@ -1,4 +1,10 @@
 pub mod ai;
+#[cfg(test)]
+mod audit;
+#[cfg(test)]
+mod perf;
+#[cfg(test)]
+mod integration;
 pub mod analytics;
 pub mod bundle;
 pub mod tailor;

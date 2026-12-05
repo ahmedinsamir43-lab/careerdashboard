@@ -53,8 +53,10 @@ fn is_generic(domain: &str) -> bool {
 
 /// Firmenname ohne Rechtsform, in Kleinbuchstaben.
 pub fn company_key(name: &str) -> String {
-    let re = regex::Regex::new(r"(?i)\b(gmbh|ag|se|kg|kgaa|ug|mbh|co\.?|& co\.?|inc\.?|ltd\.?|llc|plc|e\.\s?v\.|holding|group|gruppe|deutschland|germany)\b").unwrap();
-    let s = re.replace_all(name, " ");
+    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)\b(gmbh|ag|se|kg|kgaa|ug|mbh|co\.?|& co\.?|inc\.?|ltd\.?|llc|plc|e\.\s?v\.|holding|group|gruppe|deutschland|germany)\b").unwrap()
+    });
+    let s = RE.replace_all(name, " ");
     s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
@@ -83,12 +85,9 @@ fn load_apps(conn: &Connection) -> AppResult<Vec<AppRow>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// `hay` ist bereits kleingeschrieben.
 fn contains_phrase(hay: &str, needle: &str) -> bool {
-    if needle.chars().count() < 3 {
-        return false;
-    }
-    let re = regex::Regex::new(&format!(r"(?i)(^|[^\p{{L}}\p{{N}}]){}($|[^\p{{L}}\p{{N}}])", regex::escape(needle))).unwrap();
-    re.is_match(hay)
+    needle.chars().count() >= 3 && crate::matching::contains_word(hay, &needle.to_lowercase())
 }
 
 /// Ordnet eine E-Mail eindeutig einer Bewerbung zu (Schwelle 0,6; mehrdeutige Treffer bleiben offen).
@@ -98,6 +97,7 @@ pub fn assign(conn: &Connection, from_addr: &str, from_name: &str, subject: &str
     let from_dom = base_domain(from.rsplit('@').next().unwrap_or(""));
     let text: String = format!("{from_name}\n{subject}\n{}", body.chars().take(8000).collect::<String>());
     let text_l = company_key(&text);
+    let text_lower = text.to_lowercase();
     let mut scored: Vec<Assignment> = Vec::new();
     for a in &apps {
         let mut best: (f64, String) = (0.0, String::new());
@@ -120,12 +120,12 @@ pub fn assign(conn: &Connection, from_addr: &str, from_name: &str, subject: &str
         if contains_phrase(&text_l, &key) {
             let mut s = 0.7;
             let mut why = format!("Firmenname „{}“ erwähnt", a.company);
-            if !a.position.trim().is_empty() && text.to_lowercase().contains(&a.position.trim().to_lowercase()) {
+            if !a.position.trim().is_empty() && text_lower.contains(&a.position.trim().to_lowercase()) {
                 s += 0.1;
                 why.push_str(&format!(" und Stelle „{}“", a.position));
             }
             bump(&mut best, s, why);
-        } else if best.0 > 0.0 && !a.position.trim().is_empty() && text.to_lowercase().contains(&a.position.trim().to_lowercase()) {
+        } else if best.0 > 0.0 && !a.position.trim().is_empty() && text_lower.contains(&a.position.trim().to_lowercase()) {
             let (s, why) = best.clone();
             bump(&mut best, (s + 0.05).min(1.0), format!("{why}; Stelle „{}“ erwähnt", a.position));
         }

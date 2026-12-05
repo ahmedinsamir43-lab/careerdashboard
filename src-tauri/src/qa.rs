@@ -153,9 +153,19 @@ fn check(row: &DocRow, app: Option<&(String, String, Vec<String>)>, today: chron
             if !position.trim().is_empty() && !lower.contains(&position.to_lowercase()) {
                 push("warning", format!("Position „{position}“ wird nicht genannt"), None);
             }
+            let own_key = key.clone();
             for o in others {
                 if crate::matching::contains_term(&lower, o) {
                     push("error", format!("Nennt „{o}“ aus einer anderen Bewerbung – Muster nicht angepasst?"), Some(o.clone()));
+                    continue;
+                }
+                // Kurzform ohne Rechtsform („Beispielwerk“ statt „Beispielwerk AG“) – nur Warnung, da allgemeiner
+                let k = crate::inbox::company_key(o);
+                if k.chars().count() >= 5 && k != own_key && !own_key.contains(&k) && crate::matching::contains_word(&lower, &k) {
+                    let i = lower.find(&k).unwrap_or(0);
+                    // Zitat in Originalschreibweise, sofern die Position im Original passt
+                    let quote = text.get(i..i + k.len()).filter(|q| q.to_lowercase() == k).map_or_else(|| k.clone(), String::from);
+                    push("warning", format!("Nennt „{quote}“ – Name aus einer anderen Bewerbung ({o})?"), Some(quote));
                 }
             }
         }
