@@ -12,10 +12,13 @@ const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m)
 const DocumentsPage = lazy(() => import("./features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
 const DiscoveryPage = lazy(() => import("./features/discovery/DiscoveryPage").then((m) => ({ default: m.DiscoveryPage })));
 const WorkflowCenter = lazy(() => import("./features/workflows/WorkflowCenter").then((m) => ({ default: m.WorkflowCenter })));
+const InboxPage = lazy(() => import("./features/inbox/InboxPage").then((m) => ({ default: m.InboxPage })));
+const CalendarPage = lazy(() => import("./features/calendar/CalendarPage").then((m) => ({ default: m.CalendarPage })));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 import { useApp } from "./store";
 import { startMonitor } from "./features/discovery/monitor";
 import { startAi } from "./features/ai/store";
+import { startInbox } from "./features/inbox/sync";
 
 export default function App() {
   const page = useApp((s) => s.page);
@@ -26,6 +29,7 @@ export default function App() {
     void loadSettings();
     startMonitor();
     startAi();
+    startInbox();
   }, [loadSettings]);
 
   // Tastenkürzel: Strg+N = neue Bewerbung
@@ -53,6 +57,8 @@ export default function App() {
               {page === "profile" && <ProfilePage />}
               {page === "documents" && <DocumentsPage />}
               {page === "discovery" && <DiscoveryPage />}
+              {page === "inbox" && <InboxPage />}
+              {page === "calendar" && <CalendarPage />}
               {page === "workflows" && <WorkflowCenter />}
               {page === "settings" && <SettingsPage />}
             </Suspense>

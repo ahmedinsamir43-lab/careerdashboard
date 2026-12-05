@@ -1,9 +1,9 @@
 # CAREER OS
 
 Persönliches, local-first KI-Karriere-Betriebssystem für Windows: Bewerbungsmanagement (Kanban), Master-Profil, Dashboard,
-Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten – in den nächsten Phasen Inbox, Kalender und Workflows.
+Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und lokale KI-Agenten, Inbox und Kalender mit optionaler Gmail-/Google-Kalender-Anbindung – als Nächstes Workflows.
 
-> **Stand:** Phasen 0–3 und Job Discovery umgesetzt (siehe `PROGRESS.md`). Ausgegraute Navigationspunkte sind noch nicht implementiert.
+> **Stand:** Phasen 0–4 und Job Discovery umgesetzt (siehe `PROGRESS.md`). Ausgegraute Navigationspunkte sind noch nicht implementiert.
 
 ## Funktionen (aktueller Stand)
 - **Applications:** Kanban (Entwurf → … → Zusage/Absage/Zurückgezogen) mit Drag-and-drop (Maus und Tastatur), Listenansicht,
@@ -12,6 +12,8 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 - **My Profile:** Personendaten, Ausbildung, Berufserfahrung mit Experience Library, Projekte, Zertifikate, Skills, Sprachen; Lebenslauf-Import (PDF/DOCX/TEX/TXT, mit lokaler KI, Vorschau vor Übernahme).
 - **Matching:** regelbasierte Kompetenzmatrix je Bewerbung (ohne KI), editierbare Gewichte, optional KI-Einschätzung mit Belegprüfung (Hybrid 60/40) – kein „ATS-Score“.
 - **Lokale KI (optional, 0 €):** Ollama mit sequenzieller Warteschlange (Workflow Center), Job Analyst, Dokument-Assistent im Editor als annehm-/verwerfbare Vorschläge, Modi Eco/Balanced/Performance.
+- **Inbox:** E-Mails einfügen/.eml importieren oder (optional) aus Gmail abrufen; regelbasierte Klassifikation mit Begründung, Zuordnung zur Bewerbung, Statusvorschläge (automatisch nur per Regel), erkannte Termine, Antwortentwürfe mit Freigabe vor dem Versand, Sync-Verlauf.
+- **Calendar:** Monat/Woche/Tag/Liste mit Interviews, Fristen, Aufgaben, Vorbereitungszeiten, Konfliktprüfung, Erinnerungen, ICS-Import/-Export, optional Google-Kalender-Abgleich.
 - **Settings:** Dark/Light, Schriftgröße, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.
 - **Shell:** Ressourcenmonitor (RAM/CPU/App/DB/Speicher), KI-Verbindungsstatus, Benachrichtigungen (fällige Aufgaben, Termine, Fristen).
 
@@ -25,6 +27,19 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 Optionale Komponenten (die App startet ohne sie):
 - **Ollama** (lokale KI): https://ollama.com/download, danach `ollama pull qwen2.5:1.5b` – ohne Ollama bleiben Matching (regelbasiert) und alle Kernfunktionen nutzbar
 - **MiKTeX** (PDF-Export ab Phase 2): https://miktex.org/download
+
+## Gmail & Google Kalender verbinden (optional, kostenlos)
+Ohne Konto funktioniert alles lokal (E-Mails einfügen/.eml, Termine lokal, ICS, Antworten über „Im Mailprogramm öffnen“).
+1. [Google Cloud Console](https://console.cloud.google.com/): Projekt anlegen, **Gmail API** und **Google Calendar API** aktivieren.
+2. OAuth-Zustimmungsbildschirm: „Extern“, eigene Adresse als Testnutzer eintragen.
+3. Anmeldedaten → OAuth-Client-ID → Typ **Desktop-App**; Client-ID und -Secret in *Settings → Integrationen* eintragen
+   (gespeichert im Windows-Anmeldeinformationsspeicher, nicht in der Datenbank).
+4. „Mit Google verbinden“ → Anmeldung im Browser, Rückleitung an `127.0.0.1`.
+
+Berechtigungen: `gmail.readonly` (nur bewerbungsbezogene Suche, keine Job-Alerts, max. 200 je Abruf), `gmail.send` (nur freigegebene Entwürfe),
+`calendar.events` (eigene Termine hochladen, fremde 60 Tage schreibgeschützt). Grenzen: Im Modus „Testing“ läuft der Zugriff laut Google nach
+7 Tagen ab (dann neu verbinden); Anhänge werden nicht heruntergeladen. **Bei geschlossener App** findet kein Abruf und keine Erinnerung statt –
+Termine im Google Kalender erinnern weiter über Google. Trennen widerruft den Zugriff und entfernt die Google-Kopien fremder Termine; lokale Daten bleiben.
 
 ## Aus dem Quellcode bauen
 Voraussetzungen: Node.js ≥ 20, Rust (stable), unter Windows die [Tauri-Voraussetzungen](https://v2.tauri.app/start/prerequisites/)

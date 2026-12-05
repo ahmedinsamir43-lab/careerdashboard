@@ -10,6 +10,7 @@ import { useData, usePolling } from "@/lib/useData";
 import { useApp, type Page } from "@/store";
 import { useMonitor } from "@/features/discovery/monitor";
 import { useAi } from "@/features/ai/store";
+import { useInbox } from "@/features/inbox/sync";
 import { Button, Menu, MenuContent, MenuTrigger, Tooltip, cn } from "./ui";
 import * as RMenu from "@radix-ui/react-dropdown-menu";
 
@@ -27,9 +28,9 @@ export const NAV: NavItem[] = [
   { id: "discovery", label: "Job Discovery", icon: <Compass /> },
   { id: "profile", label: "My Profile", icon: <UserRound /> },
   { id: "documents", label: "Document Studio", icon: <FileText /> },
-  { id: "inbox", label: "Inbox", icon: <Inbox />, phase: 4 },
+  { id: "inbox", label: "Inbox", icon: <Inbox /> },
   { id: "interview", label: "Interview Center", icon: <MessagesSquare />, phase: 6 },
-  { id: "calendar", label: "Calendar", icon: <CalendarDays />, phase: 4 },
+  { id: "calendar", label: "Calendar", icon: <CalendarDays /> },
   { id: "workflows", label: "Workflow Center", icon: <Workflow /> },
   { id: "analytics", label: "Analytics", icon: <ChartColumn />, phase: 7 },
   { id: "settings", label: "Settings", icon: <Settings /> },
@@ -40,6 +41,8 @@ export function Sidebar() {
   const navigate = useApp((s) => s.navigate);
   const newJobs = useMonitor((s) => s.newJobs);
   const searching = useMonitor((s) => s.running);
+  const unread = useInbox((s) => s.unread);
+  const suggestions = useInbox((s) => s.suggestions);
   return (
     <aside className="flex w-[232px] shrink-0 flex-col border-r border-line bg-nav">
       <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
@@ -69,6 +72,11 @@ export function Sidebar() {
               {item.icon}
               <span className="flex-1 truncate">{item.label}</span>
               {item.id === "discovery" && newJobs > 0 && <span className="rounded-full bg-primary px-1.5 text-[0.643rem] font-semibold text-white" aria-label={`${newJobs} neue Stellen`}>{newJobs > 99 ? "99+" : newJobs}</span>}
+              {item.id === "inbox" && (unread > 0 || suggestions > 0) && (
+                <span className={cn("rounded-full px-1.5 text-[0.643rem] font-semibold text-white", suggestions > 0 ? "bg-warning" : "bg-primary")} aria-label={`${unread} ungelesen, ${suggestions} Vorschläge`} data-testid="inbox-badge">
+                  {Math.min(99, suggestions > 0 ? suggestions : unread)}
+                </span>
+              )}
               {item.id === "workflows" && searching && <span className="size-2 animate-pulse rounded-full bg-primary" aria-label="Suchlauf aktiv" />}
               {disabled && <span className="rounded bg-hover px-1.5 py-0.5 text-[0.643rem] text-subtle">P{item.phase}</span>}
             </button>

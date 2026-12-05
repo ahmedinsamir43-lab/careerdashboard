@@ -434,6 +434,96 @@ export function createPreviewBackend(): Backend {
     async cvImportApply() {
       throw desktopOnly("Lebenslauf-Importe");
     },
+    // Posteingang & Google: nur Desktop (Rust); Kalender zeigt lokale Termine der Vorschau
+    async googleStatus() {
+      return { client_configured: false, client_id_hint: null, keyring_available: false, connecting: false, mock: false, scopes: [], accounts: [] };
+    },
+    async googleSetClient() {
+      throw desktopOnly("Google-Einstellungen");
+    },
+    async googleClearClient() {},
+    async googleConnect() {
+      throw desktopOnly("Kontoverbindungen");
+    },
+    async googleCancelConnect() {},
+    async googleDisconnect() {},
+    async mailSync() {
+      throw desktopOnly("E-Mail-Abgleiche");
+    },
+    async mailImportText() {
+      throw desktopOnly("E-Mail-Importe");
+    },
+    async mailImportFiles() {
+      throw desktopOnly("E-Mail-Importe");
+    },
+    async inboxList() {
+      return [];
+    },
+    async inboxCounts() {
+      return { unread: 0, suggestions: 0 };
+    },
+    async inboxGet() {
+      throw { code: "not_found", message: "E-Mail nicht gefunden" };
+    },
+    async inboxUpdate() {
+      throw desktopOnly("E-Mail-Funktionen");
+    },
+    async inboxApplyStatus() {
+      throw desktopOnly("E-Mail-Funktionen");
+    },
+    async inboxCreateAppointment() {
+      throw desktopOnly("E-Mail-Funktionen");
+    },
+    async onInbox() {
+      return () => {};
+    },
+    async draftTemplate() {
+      throw desktopOnly("Antwortentwürfe");
+    },
+    async draftsList() {
+      return [];
+    },
+    async draftCreate() {
+      throw desktopOnly("Antwortentwürfe");
+    },
+    async draftUpdate() {
+      throw desktopOnly("Antwortentwürfe");
+    },
+    async draftApprove() {
+      throw desktopOnly("Antwortentwürfe");
+    },
+    async draftSend() {
+      throw desktopOnly("Antwortentwürfe");
+    },
+    async draftDelete() {},
+    async draftMailto() {
+      throw desktopOnly("Antwortentwürfe");
+    },
+    async syncRuns() {
+      return [];
+    },
+    async calendarEvents(from, to) {
+      const rows = (db.tables.appointment ?? []) as unknown as { id: number; title: string; kind: string; starts_at: string; ends_at: string | null; location: string; application_id: number | null }[];
+      return rows
+        .filter((a) => a.starts_at < `${to}T00:00` && (a.ends_at ?? a.starts_at) >= `${from}T00:00`)
+        .map((a) => ({ key: `a${a.id}`, entry: "appointment" as const, kind: a.kind, title: a.title, start: a.starts_at, end: a.ends_at, all_day: false, location: a.location, application_id: a.application_id, ref_id: a.id, source: "local", read_only: false, prep_minutes: null, reminder_minutes: null, done: false }))
+        .sort((a, b) => a.start.localeCompare(b.start));
+    },
+    async calendarConflicts() {
+      return [];
+    },
+    async calendarExportIcs() {
+      throw desktopOnly("ICS-Exporte");
+    },
+    async calendarImportIcs() {
+      throw desktopOnly("ICS-Importe");
+    },
+    async calendarImportIcsText() {
+      throw desktopOnly("ICS-Importe");
+    },
+    async googleCalendarSync() {
+      throw desktopOnly("Kalender-Abgleiche");
+    },
   };
   // Zum Zurücksetzen in Tests
   (backend as unknown as { __reset: () => void }).__reset = () => {

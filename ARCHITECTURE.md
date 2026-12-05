@@ -5,7 +5,7 @@
 ```
 ┌──────────────────────────── WebView (React 19 + TS) ───────────────────────────┐
 │ features/  dashboard · applications · profile · documents · discovery ·        │
-│            workflows (Suchmonitor) · settings                                  │
+│            inbox · calendar · workflows (Suchmonitor) · settings               │
 │ lib/domain  KPIs, Status, Filter, Formatierung   (rein, getestet mit Vitest)   │
 │ lib/api     Backend-Schnittstelle ── Tauri invoke ──┐                          │
 │             (Browser-Vorschau: localStorage-Impl.)  │                          │
@@ -21,7 +21,10 @@
 │ discovery/    sources (Register + Zulässigkeit) · adapters (BA, ATS, JSON-LD,   │
 │               RSS, Job-Alerts, MCP-Export) · matching · runner (Läufe, Cache,   │
 │               Zeitplan) · browser (Playwright-Sidecar, Node, optional)         │
-│ später:       ai/ (Provider, Queue) · sync/ (OAuth)                            │
+│ ai/           Ollama-Provider · Agenten · Warteschlange · matching.rs          │
+│ google/       OAuth PKCE · Schlüsselspeicher · Gmail · Kalender-Abgleich       │
+│ inbox/        MIME · Klassifikation · Zuordnung · Entwürfe · Sync-Läufe        │
+│ calendar.rs   Ereignisse · Konflikte · ICS                                     │
 └────────────────────────────────────────────────────────────────────────────────┘
         │ SQLite-Datei: %APPDATA%\de.careeros.app\careeros.db (WAL)
         │ Backups:      …\backups\careeros-YYYYMMDD-HHMMSS.db
@@ -51,6 +54,14 @@
 | 18 | **Agenten ohne Werkzeuge**, externe Inhalte in `<<<DATEN … DATEN>>>` (Marker im Inhalt neutralisiert) | Prompt-Injection kann keine Aktion auslösen; Ergebnisse sind nur Vorschläge | Tool-Calling-Agenten |
 | 19 | **Hybrid-Score 60/40**, KI-Teil aus Einzelbewertungen (gleiche Gewichtung wie Regeln) | Erklärbar und reproduzierbar; Gesamturteil des Modells nur Information | Modell-Gesamtzahl als Score |
 | 20 | **Lebenslauf-Import über KI mit Vorschau** (Text lokal: PDF.js, DOCX in Rust, TEX/TXT) | Lebensläufe sind zu heterogen für Regeln; Übernahme nur nach Bestätigung, transaktional, Dubletten (Skills/Sprachen) übersprungen | Regelparser mit falscher Sicherheit |
+| 21 | **Google nur per Desktop-OAuth (PKCE, Loopback 127.0.0.1)** mit eigenem Client des Nutzers | Kein Server, keine Kosten, kein geteiltes Client-Secret; Nutzer behält Kontrolle (Testnutzer im eigenen Projekt) | Eigener Backend-Proxy; App-Passwörter/IMAP |
+| 22 | **Tokens und Client-Secret nur im OS-Schlüsselspeicher** (`keyring`, Dienst `career-os`), in SQLite nur Konto/Status | Geheimnisse nie in DB, Backups oder Frontend; Trennen widerruft bei Google und löscht lokal | Verschlüsselte Spalte (Schlüsselverwaltung ungelöst) |
+| 23 | **Feste Host-Allowlist** (`Endpoints`): nur Google-Hosts bzw. Loopback-Attrappe (`CAREER_OS_GOOGLE_MOCK`, nur 127.0.0.1); keine Weiterleitungen; in der Attrappe In-Memory-Schlüsselspeicher | Bearer-Token kann nicht an fremde Hosts gelangen; E2E ohne echten Dienst | Freie Basis-URL |
+| 24 | **Eingeschränkte Gmail-Suche** (Bewerbungsbegriffe + Firmen/Domains eigener Bewerbungen, ohne Gesendet/Werbung/Soziales, ≤ 200 je Abruf), **keine Job-Alerts** (Nutzerentscheidung) | Datensparsamkeit trotz `gmail.readonly`; Stellen kommen aus Job Discovery, nicht aus Alert-Mails | Ganzes Postfach synchronisieren |
+| 25 | **Deterministische Klassifikation/Zuordnung**, KI nur zum Überarbeiten von Entwürfen | Funktioniert ohne Ollama, Begründungen sichtbar; mehrdeutige Zuordnung bleibt offen statt falsch | KI-Klassifikation |
+| 26 | **Freigabe-Zustandsautomat für Versand** (draft → approved → sent/failed; Änderung hebt Freigabe auf; Platzhalter sperren; Backend prüft erneut) | „Kein Versand ohne ausdrückliche Freigabe“ technisch erzwungen, nicht nur in der UI | Senden-Knopf ohne Zwischenschritt |
+| 27 | **Kalender lokal führend**, Google-Abgleich: eigene Termine hochladen (markiert per `extendedProperties.private.careerOsId`), fremde 60 Tage schreibgeschützt; beim Trennen werden nur fremde Kopien entfernt | Ohne Konto vollständig nutzbar; keine Fremdtermine verändert | Zwei-Wege-Sync aller Termine |
+| 28 | **Hintergrundaufgaben nur bei sichtbarem Fenster** (Abgleich-Intervall, Erinnerungen, Zähler; 60-s-Takt im Frontend) | 8-GB-Regel; Verhalten bei geschlossener App ehrlich: nichts läuft | Windows-Dienst/Autostart |
 
 ## Geplante Bausteine (ab Phase 2)
 
@@ -60,4 +71,4 @@
 - **KI (umgesetzt):** `ai/ollama.rs` (Provider) → `ai/agents.rs` (Prompt, Schema, Nachprüfung) → `ai/queue.rs` (Warteschlange, Worker, Events `ai-job`/`ai-token`) → `matching.rs` (Regeln, Berichte, Hybrid). Cloud-Provider nur als gesperrte Einträge (Budget 0 €).
 - **Job Discovery (umgesetzt):** Adapter liefern `JobPosting` → Vorfilter → `upsert_postings` (Transaktion; bekannt/Dublette per Fingerabdruck Firma+Titel+Ort bzw. Titelähnlichkeit; vollständigere Fassung wird kanonisch; Abgleich mit Bewerbungen) → Score. Läufe in Hintergrundthread, Fortschritt per Tauri-Event, Zeitplan-Thread (5 min) nur bei laufender App.
 - **Workflows:** Graph (React Flow) als JSON; Engine in Rust auf der Job-Queue, idempotente externe Aktionen (Dedup-Schlüssel), Schrittlimit gegen Endlosschleifen.
-- **Integrationen:** OAuth 2.0 PKCE mit Loopback-Redirect, Tokens im Windows Credential Manager (`keyring`).
+- **Integrationen (umgesetzt):** `google/oauth.rs` (PKCE, Loopback) → `google/mod.rs` (Schlüsselspeicher, Refresh, Allowlist) → `google/gmail.rs` / `google/calendar.rs`; `inbox/` speichert, klassifiziert, ordnet zu und protokolliert Läufe in `sync_runs`; Ereignis `inbox-changed`.

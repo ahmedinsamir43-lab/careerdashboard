@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1–3, Job Discovery)
+## Umgesetzt (Phase 1–4, Job Discovery)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -19,10 +19,14 @@
 | KI / Prompt-Injection | Nur lokales Ollama über Loopback (Testadresse `CAREER_OS_OLLAMA_ADDR` ebenfalls nur Loopback), keine Weiterleitungen, Antwort ≤ 16 MB, Timeout; Agenten haben keine Werkzeuge; externe Inhalte als markierte Daten (Marker im Inhalt neutralisiert); Antwort muss JSON-Schema erfüllen; Belegprüfung entfernt unbelegte Angaben; KI-Text wird im Editor nur als ProseMirror-Text (nie als HTML) und nur nach Bestätigung eingefügt |
 | Kosten | Budget 0 €: nur lokaler Provider aktiv, Cloud-Provider gesperrt; Kosten je Auftrag gemessen (0 €) |
 | Lebenslauf-Import | Datei wird lokal gelesen (PDF.js im WebView, DOCX in Rust mit Größenlimits 10 MB/20 MB entpackt, nur `word/document.xml`); Übernahme erst nach Vorschau, in einer Transaktion über die Whitelist |
+| Google OAuth | Desktop-Ablauf mit PKCE (S256) und zufälligem `state`, Rückleitung nur an 127.0.0.1 (zufälliger Port, 5 min, abbrechbar, nur ein Ablauf gleichzeitig); Scopes minimal (`gmail.readonly`, `gmail.send`, `calendar.events`); Client-Secret und Tokens nur im OS-Schlüsselspeicher (`keyring`), nie in SQLite, Backups, Logs oder Frontend; Trennen widerruft bei Google |
+| Google-Netzwerk | Feste Host-Allowlist (`accounts.google.com`, `oauth2.googleapis.com`, `gmail.googleapis.com`, `www.googleapis.com`), keine Weiterleitungen, Timeouts; Testattrappe nur über Loopback (`CAREER_OS_GOOGLE_MOCK`); Nachrichten-IDs nur alphanumerisch; Token-Refresh einmalig bei 401, `invalid_grant` → „neu verbinden“ |
+| E-Mail-Inhalte | Externe Daten: nur als Text angezeigt (`<pre>`, kein HTML-Rendering, keine Remote-Bilder), Anhänge nicht geladen (nur Name/Typ/Größe), Längenlimits; KI erhält Mailinhalt nur als markierte Daten und liefert nur einen Vorschlag |
+| Versand | Nur freigegebene Entwürfe (Zustand im Backend geprüft, Änderung hebt Freigabe auf, Platzhalter sperren), Empfänger validiert, Header-Injection (CR/LF) abgewiesen, einzeln per Klick; kein automatischer Versand; Alternative `mailto:` öffnet nur das Mailprogramm |
+| Automatik | Statusänderung aus E-Mails nur bei aktivierter Regel, Erkennung ≥ 80 % und eindeutiger Zuordnung, über `move_to` mit Quelle „rule“ (Historie); Abgleich nur bei sichtbarem Fenster |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)
-- Zugangsdaten/OAuth-Tokens im Windows Credential Manager (`keyring`), nie in SQLite/Frontend.
 - Agenten mit Werkzeugen (Phase 5): nur whitelisted Tools, externe Aktionen nur nach Freigabe.
 - Datenlöschung und verschlüsselbarer Backup-Export.
 

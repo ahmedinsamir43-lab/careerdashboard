@@ -110,7 +110,7 @@ export function DashboardPage() {
               sub={kpis.responsesMeasured ? `Gemessen an ${kpis.responsesMeasured} Rückmeldung(en): Versand → erster Statuswechsel` : "Wird gemessen, sobald Unternehmen reagieren"} />
             <Kpi className="col-span-5" label="Ø Profil-Matching" icon={<Sparkles />} accent="var(--c-ai)"
               value={kpis.avgMatchScore != null ? `${Math.round(kpis.avgMatchScore)} %` : "–"}
-              sub={kpis.matchScored ? `${kpis.matchScored} Bewerbung(en) bewertet` : "Matching-Engine folgt in Phase 3 – keine Werte erfunden"} />
+              sub={kpis.matchScored ? `${kpis.matchScored} Bewerbung(en) bewertet` : "Noch keine Bewerbung bewertet (Reiter „Matching“)"} />
 
             <Card className="col-span-7">
               <CardHeader title="Versendete Bewerbungen pro Woche" icon={<Send className="size-4" />} subtitle="Letzte 12 Wochen, nach Bewerbungsdatum" />

@@ -26,6 +26,18 @@ import type {
   OllamaStatus,
   Status,
   SystemStats,
+  CalConflict,
+  CalEvent,
+  CalSyncResult,
+  DraftIntent,
+  DraftTemplate,
+  EmailDetail,
+  EmailDraft,
+  EmailRow,
+  GoogleStatus,
+  InboxFilter,
+  MailSyncResult,
+  SyncRunRow,
 } from "../types";
 import { createPreviewBackend } from "./preview";
 
@@ -118,6 +130,39 @@ export interface Backend {
   matchAi(subjectType: "application" | "job", id: number): Promise<MatchResult>;
   cvDocxText(data: Uint8Array): Promise<string>;
   cvImportApply(data: unknown): Promise<Record<string, number>>;
+
+  // Google (optional), Posteingang, Entwürfe, Kalender
+  googleStatus(): Promise<GoogleStatus>;
+  googleSetClient(clientId: string, clientSecret: string): Promise<void>;
+  googleClearClient(): Promise<void>;
+  googleConnect(): Promise<{ id: number; email: string }>;
+  googleCancelConnect(): Promise<void>;
+  googleDisconnect(accountId: number): Promise<void>;
+  mailSync(trigger?: "manual" | "auto"): Promise<MailSyncResult>;
+  mailImportText(raw: string): Promise<{ stored: { id: number; category: string; application_id: number | null; auto_status: string | null } | null }>;
+  mailImportFiles(): Promise<{ files: number; new: number; duplicates: number; errors: string[] }>;
+  inboxList(filter?: InboxFilter): Promise<EmailRow[]>;
+  inboxCounts(): Promise<{ unread: number; suggestions: number }>;
+  inboxGet(id: number): Promise<EmailDetail>;
+  inboxUpdate(id: number, patch: Partial<Pick<EmailRow, "category" | "application_id" | "is_read" | "archived" | "handled">>): Promise<EmailDetail>;
+  inboxApplyStatus(id: number): Promise<ApplicationDetail>;
+  inboxCreateAppointment(emailId: number, data: Record<string, unknown>): Promise<{ id: number; conflicts: CalConflict[] }>;
+  onInbox(changed: () => void): Promise<() => void>;
+  draftTemplate(opts: { emailId?: number | null; applicationId?: number | null; intent: DraftIntent }): Promise<DraftTemplate>;
+  draftsList(opts?: { emailId?: number; applicationId?: number }): Promise<EmailDraft[]>;
+  draftCreate(d: { emailId?: number | null; applicationId?: number | null; to: string; subject: string; body: string }): Promise<EmailDraft>;
+  draftUpdate(id: number, d: { to: string; subject: string; body: string }): Promise<EmailDraft>;
+  draftApprove(id: number, approved: boolean): Promise<EmailDraft>;
+  draftSend(id: number): Promise<EmailDraft>;
+  draftDelete(id: number): Promise<void>;
+  draftMailto(id: number): Promise<void>;
+  syncRuns(limit?: number): Promise<SyncRunRow[]>;
+  calendarEvents(from: string, to: string): Promise<CalEvent[]>;
+  calendarConflicts(startsAt: string, endsAt?: string | null, prepMinutes?: number | null, excludeId?: number | null): Promise<CalConflict[]>;
+  calendarExportIcs(ids?: number[] | null): Promise<number | null>;
+  calendarImportIcs(): Promise<{ new: number; updated: number } | null>;
+  calendarImportIcsText(text: string): Promise<{ new: number; updated: number }>;
+  googleCalendarSync(trigger?: "manual" | "auto"): Promise<CalSyncResult>;
 }
 
 function toBase64(data: Uint8Array): string {
@@ -219,6 +264,41 @@ function createTauriBackend(): Backend {
     matchAi: (subjectType, id) => call("match_ai", { subjectType, id }),
     cvDocxText: (data) => call("cv_docx_text", { data: toBase64(data) }),
     cvImportApply: (data) => call("cv_import_apply", { data }),
+    googleStatus: () => call("google_status"),
+    googleSetClient: (clientId, clientSecret) => call("google_set_client", { clientId, clientSecret }),
+    googleClearClient: () => call("google_clear_client"),
+    googleConnect: () => call("google_connect"),
+    googleCancelConnect: () => call("google_cancel_connect"),
+    googleDisconnect: (accountId) => call("google_disconnect", { accountId }),
+    mailSync: (trigger) => call("mail_sync", { trigger: trigger ?? null }),
+    mailImportText: (raw) => call("mail_import_text", { raw }),
+    mailImportFiles: () => call("mail_import_files"),
+    inboxList: (filter) => call("inbox_list", { filter: filter ?? null }),
+    inboxCounts: () => call("inbox_counts"),
+    inboxGet: (id) => call("inbox_get", { id }),
+    inboxUpdate: (id, patch) => call("inbox_update", { id, patch }),
+    inboxApplyStatus: (id) => call("inbox_apply_status", { id }),
+    inboxCreateAppointment: (emailId, data) => call("inbox_create_appointment", { emailId, data }),
+    onInbox: async (changed) => {
+      const { listen } = await import("@tauri-apps/api/event");
+      return listen("inbox-changed", () => changed());
+    },
+    draftTemplate: (o) => call("draft_template", { emailId: o.emailId ?? null, applicationId: o.applicationId ?? null, intent: o.intent }),
+    draftsList: (o) => call("drafts_list", { emailId: o?.emailId ?? null, applicationId: o?.applicationId ?? null }),
+    draftCreate: (d) => call("draft_create", { emailId: d.emailId ?? null, applicationId: d.applicationId ?? null, to: d.to, subject: d.subject, body: d.body }),
+    draftUpdate: (id, d) => call("draft_update", { id, ...d }),
+    draftApprove: (id, approved) => call("draft_approve", { id, approved }),
+    draftSend: (id) => call("draft_send", { id }),
+    draftDelete: (id) => call("draft_delete", { id }),
+    draftMailto: (id) => call("draft_mailto", { id }),
+    syncRuns: (limit) => call("sync_runs", { limit: limit ?? null }),
+    calendarEvents: (from, to) => call("calendar_events", { from, to }),
+    calendarConflicts: (startsAt, endsAt, prepMinutes, excludeId) =>
+      call("calendar_conflicts", { startsAt, endsAt: endsAt ?? null, prepMinutes: prepMinutes ?? null, excludeId: excludeId ?? null }),
+    calendarExportIcs: (ids) => call("calendar_export_ics", { ids: ids ?? null }),
+    calendarImportIcs: () => call("calendar_import_ics"),
+    calendarImportIcsText: (text) => call("calendar_import_ics_text", { text }),
+    googleCalendarSync: (trigger) => call("google_calendar_sync", { trigger: trigger ?? null }),
     onDiscovery: async (progress, finished) => {
       const { listen } = await import("@tauri-apps/api/event");
       const u1 = await listen<import("../types").DiscoveryProgress>("discovery-progress", (e) => progress(e.payload));

@@ -110,6 +110,14 @@ export interface Appointment {
   ends_at: string | null;
   location: string;
   notes: string;
+  /** Herkunft: lokal, aus E-Mail, ICS-Import oder Google Kalender (dann schreibgeschützt) */
+  source?: "local" | "email" | "ics" | "google";
+  all_day?: boolean;
+  prep_minutes?: number | null;
+  reminder_minutes?: number | null;
+  email_id?: number | null;
+  read_only?: boolean;
+  google_event_id?: string;
   created_at: string;
   updated_at: string;
 }
@@ -704,4 +712,156 @@ export interface CvImportData {
   languages: { language: string; level?: string }[];
   certificates?: { name: string; issuer?: string }[];
   _warnings?: string[];
+}
+
+// ----------------------------------------------------------------------------- Phase 4: Inbox & Kalender
+
+export type MailCategory = "invitation" | "rejection" | "confirmation" | "request" | "offer" | "job_alert" | "other";
+
+export interface EmailRow {
+  id: number;
+  source: "gmail" | "import";
+  from_addr: string;
+  from_name: string;
+  subject: string;
+  snippet: string;
+  received_at: string;
+  category: MailCategory;
+  category_source: "rule" | "manual";
+  confidence: number | null;
+  application_id: number | null;
+  application: { position: string; company: string; status: Status } | null;
+  is_read: boolean;
+  archived: boolean;
+  handled: boolean;
+  attachment_count: number;
+  suggested_status: Status | null;
+}
+
+export interface DateCandidate {
+  starts_at: string;
+  ends_at: string | null;
+  all_day: boolean;
+  snippet: string;
+}
+
+export interface EmailDraft {
+  id: number;
+  application_id: number | null;
+  reply_to_email_id: number | null;
+  to_addr: string;
+  subject: string;
+  body: string;
+  status: "draft" | "approved" | "sent" | "failed";
+  error: string;
+  approved_at: string | null;
+  sent_at: string | null;
+  updated_at: string;
+}
+
+export interface EmailDetail extends EmailRow {
+  body: string;
+  to_addr: string;
+  thread_id: string;
+  attachments: { name: string; mime: string; size: number }[];
+  reasons: string[];
+  date_candidates: DateCandidate[];
+  appointments: { id: number; title: string; starts_at: string }[];
+  drafts: EmailDraft[];
+}
+
+export interface InboxFilter {
+  category?: MailCategory | "";
+  application_id?: number;
+  archived?: boolean;
+  unassigned?: boolean;
+  open_suggestions?: boolean;
+  query?: string;
+  limit?: number;
+}
+
+export interface SyncRunRow {
+  id: number;
+  kind: "mail" | "calendar" | "import";
+  trigger: "manual" | "auto" | "import";
+  status: "running" | "ok" | "error";
+  fetched: number;
+  new_count: number;
+  message: string;
+  started_at: string;
+  finished_at: string | null;
+  account: string;
+}
+
+export interface MailAccount {
+  id: number;
+  email: string;
+  status: "connected" | "error";
+  last_error: string;
+  last_sync_at: string | null;
+  last_calendar_sync_at: string | null;
+  created_at: string;
+}
+
+export interface GoogleStatus {
+  client_configured: boolean;
+  client_id_hint: string | null;
+  keyring_available: boolean;
+  connecting: boolean;
+  mock: boolean;
+  scopes: string[];
+  accounts: MailAccount[];
+}
+
+export type DraftIntent = "accept" | "reschedule" | "decline" | "thanks" | "reply" | "followup";
+
+export interface DraftTemplate {
+  to: string;
+  subject: string;
+  body: string;
+  language: "de" | "en";
+  application_id: number | null;
+}
+
+export interface MailSyncResult {
+  fetched: number;
+  new: number;
+  auto_status: number;
+  run_id: number;
+}
+
+export interface CalSyncResult {
+  pushed: number;
+  pulled: number;
+  removed_local: number;
+  removed_remote: number;
+}
+
+export interface CalEvent {
+  key: string;
+  entry: "appointment" | "task" | "deadline";
+  kind: string;
+  title: string;
+  start: string;
+  end: string | null;
+  all_day: boolean;
+  location: string;
+  application_id: number | null;
+  ref_id: number;
+  source: string;
+  read_only: boolean;
+  prep_minutes: number | null;
+  reminder_minutes: number | null;
+  done: boolean;
+}
+
+export interface CalConflict {
+  id: number;
+  title: string;
+  kind: string;
+  starts_at: string;
+  ends_at: string | null;
+  source: string;
+  read_only: boolean;
+  reason: string;
 }

@@ -52,8 +52,17 @@ Status: ✅ erledigt & getestet · 🟡 teilweise · ⬜ offen. Spezifikations-I
 7. ✅ UI: Feed, Detail mit Score-Erklärung, Suchprofile (DE/EN-Titel), Watchlist, Quellen, Import, assistierte Suche; Workflow Center mit Suchmonitor; Übernahme als Bewerbungsentwurf + Dokumente aus Master
 - ⬜ Live-Verifikation der BA-/ATS-Endpunkte (im Entwicklungscontainer blockiert) · ⬜ native OS-Benachrichtigungen · ⬜ PDF/DOCX-Import von Stellenanzeigen
 
-## Phase 4 – Gmail, Kalender (I) ⬜
-OAuth PKCE + Keyring · Gmail-Sync/Klassifikation/Entwürfe (inkl. automatischer Job-Alert-Import) · Kalenderansichten, ICS, Konfliktprüfung, Google-Kalender.
+## Phase 4 – Gmail, Kalender (I) ✅ (echtes Google-Konto/Windows-Keyring ⬜)
+1. ✅ Migration 0005 (`mail_accounts`, `emails`, `email_drafts`, `sync_runs`; Termine mit Quelle, ganztägig, Vorbereitung, Erinnerung, Google-ID, schreibgeschützt)
+2. ✅ OAuth 2.0 Desktop (PKCE S256, `state`, Loopback 127.0.0.1, 5 min, abbrechbar), Tokens + Client-Secret im OS-Schlüsselspeicher (`keyring`), Refresh mit Sperre, Widerruf beim Trennen, Host-Allowlist
+3. ✅ Gmail: eingeschränkte Suche (Bewerbungsbegriffe + Firmen/Domains, ohne Job-Alerts), MIME-Parser (RFC 2047, Charsets, Anhänge nur Metadaten), Versand nur freigegebener Entwürfe (RFC 5322, Header-Injection-Schutz)
+4. ✅ Inbox-Logik: Klassifikation DE/EN mit Begründung, Zuordnung (Kontakt/Domain/Firmenname, mehrdeutig = keine), Statusvorschläge, Auto-Status nur per Regel (≥ 80 %, eindeutig, über `move_to`), Terminerkennung, Entwürfe aus Vorlagen + optional KI-Überarbeitung, Freigabe-Workflow, mailto-Alternative, Sync-Historie
+5. ✅ Kalender: Monat/Woche/Tag/Liste, Termine/Aufgaben/Fristen, Vorbereitungsblöcke, Konfliktprüfung (inkl. Vorbereitung), ICS-Import/-Export, Google-Abgleich (eigene hochladen, fremde 60 Tage schreibgeschützt, Löschungen beidseitig), In-App-Erinnerungen
+6. ✅ UI: Inbox (Filter, Detail, Vorschläge, Termine, Entwürfe), Kalender, Einstellungen → Integrationen (Einrichtung, Grenzen, Regeln, Intervall), Reiter „E-Mails“ je Bewerbung; Job-Alert-Import standardmäßig ausgeblendet
+- ⬜ Test mit echtem Google-Konto und Windows-Anmeldeinformationsspeicher (`cargo test keyring_roundtrip_real -- --ignored` unter Windows) · ⬜ Anhänge herunterladen · ⬜ native OS-Benachrichtigungen
+
+## Portal-Suche (Nutzerentscheidung, nach Phase 4) ⬜
+Öffentliche Suchergebnisse StepStone/Indeed/LinkedIn über den vorhandenen Browser-Sidecar: ohne Login, gedrosselt, standardmäßig aus, Risikohinweis (AGB), Abbruch bei Captcha/Sperre.
 
 ## Phase 5 – Workflow Center (W) ⬜ · Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

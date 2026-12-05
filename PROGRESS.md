@@ -1,6 +1,19 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert)
+
+### Phase 4 – Inbox & Kalender
+- Optionale Google-Anbindung: Desktop-OAuth (PKCE S256, Loopback, 5 min, abbrechbar), eigener Client des Nutzers, Tokens/Secret im OS-Schlüsselspeicher, Refresh, Widerruf beim Trennen, Host-Allowlist.
+- Inbox: Einfügen/.eml-Import ohne Konto, Gmail-Abruf mit eingeschränkter Suche (keine Job-Alerts – Nutzerentscheidung), MIME-Parser, regelbasierte Klassifikation DE/EN mit Begründung,
+  Zuordnung (Kontakt/Domain/Firma, mehrdeutig = offen), Statusvorschläge, Auto-Status nur per Regel (≥ 80 %, eindeutig, Historie), Terminerkennung, Sync-Historie, Zähler in der Navigation.
+- Antworten: regelbasierte Vorlagen (Zusagen, anderer Termin, Antworten, Danke/Feedback, Absagen, Nachfassen), optional KI-Überarbeitung (Agent „E-Mail-Assistent“, Vorschlag),
+  Freigabe mit Häkchen, Platzhaltersperre, Versand über Gmail nur freigegeben (im Backend geprüft) oder „Im Mailprogramm öffnen“ (mailto).
+- Kalender: Monat/Woche/Tag/Liste, Termine/Aufgaben/Fristen, Vorbereitungsblöcke, Konfliktprüfung, ICS-Import/-Export, Google-Abgleich (eigene hochladen, fremde schreibgeschützt), In-App-Erinnerungen;
+  Hintergrundabgleich nur bei sichtbarem Fenster. Reiter „E-Mails“ in der Bewerbung; manueller Job-Alert-Import standardmäßig ausgeblendet (Einstellung).
+- Tests: `cargo test` 79/79 (+2 zuschaltbar: Modellqualität, echter Schlüsselspeicher) · Clippy sauber · Vitest 40/40 · Typecheck/Build OK (Inbox/Kalender lazy) ·
+  Desktop-E2E `e2e/desktop-inbox.mjs` gegen Google-Attrappe 31/31 Prüfungen, 2 Läufe stabil; `desktop-discovery.mjs` und `desktop-ai.mjs` weiterhin bestanden.
+- Behoben: Zeitspannen „14 - 15 Uhr“ wurden nicht als Uhrzeit erkannt; veraltete Hinweise „folgt in Phase 3“ (Dashboard, Job Discovery).
+- Nicht verifiziert: echtes Google-Konto (Zustimmung, Token-Ablauf „Testing“ nach 7 Tagen laut Doku), Windows-Anmeldeinformationsspeicher (im Container nicht verfügbar), `mailto:` unter Windows.
 
 ### Phase 3 – KI, Matching, Ressourcen
 - Ollama-Provider (Loopback, Streaming, JSON-Schema-Ausgabe, Token/Laufzeit gemessen), Modellwahl (Standard `qwen2.5:1.5b`, falls installiert), Eco/Balanced/Performance (Standard Balanced).
@@ -68,4 +81,6 @@
 1. Installer unter Windows testen (oder Workflow *Windows build* ausführen, sobald er auf dem Standard-Branch liegt).
 2. `design-reference.png` und eigene LaTeX-Vorlagen ins Repository legen.
 3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed).
-4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen); danach Phase 4 (Gmail, Kalender).
+4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen).
+5. Google-Client anlegen (README) und Verbindung mit echtem Konto testen; unter Windows `cargo test keyring_roundtrip_real -- --ignored`.
+6. Nächstes Paket: optionale Portal-Suche (öffentliche Ergebnisse StepStone/Indeed/LinkedIn, standardmäßig aus, Risikohinweis), danach Phase 5.

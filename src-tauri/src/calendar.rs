@@ -56,6 +56,7 @@ pub struct CalEvent {
     pub source: String,
     pub read_only: bool,
     pub prep_minutes: Option<i64>,
+    pub reminder_minutes: Option<i64>,
     pub done: bool,
 }
 
@@ -70,7 +71,7 @@ pub fn events(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<CalEvent
     let mut out = Vec::new();
     let mut st = conn.prepare(
         "SELECT a.id, a.kind, a.title, a.starts_at, a.ends_at, a.all_day, a.location, a.application_id, a.source, a.read_only, a.prep_minutes,
-                COALESCE(c.name, '')
+                COALESCE(c.name, ''), a.reminder_minutes
          FROM appointments a LEFT JOIN applications ap ON ap.id = a.application_id LEFT JOIN companies c ON c.id = ap.company_id
          WHERE a.starts_at < ?2 AND COALESCE(a.ends_at, a.starts_at) >= ?1 ORDER BY a.starts_at",
     )?;
@@ -91,6 +92,7 @@ pub fn events(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<CalEvent
             source: r.get(8)?,
             read_only: r.get(9)?,
             prep_minutes: r.get(10)?,
+            reminder_minutes: r.get(12)?,
             done: false,
         })
     })? {
@@ -112,6 +114,7 @@ pub fn events(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<CalEvent
             source: "local".into(),
             read_only: false,
             prep_minutes: None,
+            reminder_minutes: None,
             done: r.get(4)?,
         })
     })? {
@@ -136,6 +139,7 @@ pub fn events(conn: &Connection, from: &str, to: &str) -> AppResult<Vec<CalEvent
             source: "local".into(),
             read_only: true,
             prep_minutes: None,
+            reminder_minutes: None,
             done: false,
         })
     })? {

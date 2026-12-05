@@ -5,6 +5,8 @@ import type { JobPostingInput, JobSource, SearchProfile } from "@/lib/types";
 import { mutate, useApp } from "@/store";
 import { Badge, Button, Dialog, Field, Input, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { parseList } from "./titles";
+import { useData } from "@/lib/useData";
+import { SETTING_SHOW_ALERT_IMPORT } from "@/features/inbox/sync";
 
 type Kind = "email" | "mcp" | "feed" | "url" | "manual";
 
@@ -18,7 +20,9 @@ function summaryText(r: { found: number; new: number; duplicates: number }) {
 }
 
 export function ImportDialog({ open, onOpenChange, profiles }: { open: boolean; onOpenChange: (o: boolean) => void; profiles: SearchProfile[] }) {
-  const [kind, setKind] = useState<Kind>("email");
+  const settings = useData(() => api.settingsGetAll(), [open]);
+  const showAlert = settings.data?.[SETTING_SHOW_ALERT_IMPORT] === true;
+  const [kind, setKind] = useState<Kind>("url");
   const [text, setText] = useState("");
   const [manual, setManual] = useState<JobPostingInput>(EMPTY);
   const [profileId, setProfileId] = useState("");
@@ -70,7 +74,7 @@ export function ImportDialog({ open, onOpenChange, profiles }: { open: boolean; 
         onChange={setKind}
         className="mb-4"
         items={[
-          { id: "email", label: "Job-Alert" },
+          ...(showAlert ? [{ id: "email" as const, label: "Job-Alert" }] : []),
           { id: "mcp", label: "MCP-Export" },
           { id: "feed", label: "Feed" },
           { id: "url", label: "URL" },

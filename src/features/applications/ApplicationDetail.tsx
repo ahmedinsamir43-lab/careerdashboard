@@ -1,5 +1,5 @@
 import {
-  Archive, ArchiveRestore, Files, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2, Target,
+  Archive, ArchiveRestore, Files, CalendarClock, Mail, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2, Target,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Company, Status, Task } from "@/lib/types";
@@ -15,8 +15,11 @@ import { ApplicationFields, EMPTY_FORM, formToInput, validateForm, type FormStat
 import { CompanyAvatar, MatchBadge } from "./ApplicationCard";
 import { ApplicationDocuments } from "../documents/ApplicationDocuments";
 import { JobAnalyst, MatchingPanel } from "../ai/MatchingPanel";
+import { AppointmentDialog, emptyAppointment, fromAppointment, type AppointmentDraft } from "../calendar/AppointmentDialog";
+import { DraftEditor, createFromTemplate } from "../inbox/DraftEditor";
+import { CATEGORY } from "../inbox/categories";
 
-type Tab = "overview" | "job" | "matching" | "documents" | "tasks" | "appointments" | "notes" | "history";
+type Tab = "overview" | "job" | "matching" | "documents" | "tasks" | "appointments" | "mails" | "notes" | "history";
 
 function toForm(d: Detail): FormState {
   return {
@@ -76,6 +79,7 @@ export function ApplicationDetailDrawer() {
         { id: "documents", label: <><Files className="size-3.5" />Dokumente {app.documents_count > 0 && <span className="text-muted">{app.documents_count}</span>}</> },
         { id: "tasks", label: <><ListTodo className="size-3.5" />Aufgaben {app.open_tasks > 0 && <span className="text-primary">{app.open_tasks}</span>}</> },
         { id: "appointments", label: <><CalendarClock className="size-3.5" />Termine</> },
+        { id: "mails", label: <><Mail className="size-3.5" />E-Mails</> },
         { id: "notes", label: <><StickyNote className="size-3.5" />Notizen {app.notes_count > 0 && <span className="text-muted">{app.notes_count}</span>}</> },
         { id: "history", label: <><History className="size-3.5" />Verlauf</> },
       ]} />
@@ -94,6 +98,7 @@ export function ApplicationDetailDrawer() {
           {tab === "documents" && <ApplicationDocuments app={app} />}
           {tab === "tasks" && <TasksTab appId={app.id} />}
           {tab === "appointments" && <AppointmentsTab appId={app.id} />}
+          {tab === "mails" && <MailsTab appId={app.id} />}
           {tab === "notes" && <NotesTab appId={app.id} />}
           {tab === "history" && <HistoryTab appId={app.id} />}
         </div>
@@ -320,43 +325,47 @@ export function AppointmentRow({ a, sub }: { a: Appointment; sub?: string | null
 
 function AppointmentsTab({ appId }: { appId: number }) {
   const { data: appts } = useData(() => api.list("appointment", { application_id: appId }), [appId]);
-  const [draft, setDraft] = useState({ title: "", kind: "interview" as AppointmentKind, starts_at: "", ends_at: "", location: "" });
-  const valid = draft.title.trim() && draft.starts_at && (!draft.ends_at || draft.ends_at > draft.starts_at);
-  const add = async () => {
-    if (!valid) return;
-    const r = await mutate(() => api.create("appointment", { ...draft, application_id: appId, title: draft.title.trim(), ends_at: draft.ends_at || null }), "Termin gespeichert");
-    if (r) setDraft({ title: "", kind: "interview", starts_at: "", ends_at: "", location: "" });
-  };
+  const [dialog, setDialog] = useState<AppointmentDraft | null>(null);
   return (
     <div className="space-y-4">
-      <form className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-card p-4" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <Field label="Titel">{(id) => <Input id={id} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="z. B. Erstgespräch mit HR" />}</Field>
-        <Field label="Art">
-          {(id) => (
-            <Select id={id} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as AppointmentKind })}>
-              {Object.entries(KIND_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>
-          )}
-        </Field>
-        <Field label="Beginn">{(id) => <Input id={id} type="datetime-local" value={draft.starts_at} onChange={(e) => setDraft({ ...draft, starts_at: e.target.value })} />}</Field>
-        <Field label="Ende (optional)" hint={draft.ends_at && draft.starts_at && draft.ends_at <= draft.starts_at ? <span className="text-danger">Ende muss nach Beginn liegen</span> : undefined}>
-          {(id) => <Input id={id} type="datetime-local" value={draft.ends_at} onChange={(e) => setDraft({ ...draft, ends_at: e.target.value })} />}
-        </Field>
-        <Field label="Ort / Link" className="col-span-2">{(id) => <Input id={id} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder="Adresse oder Videokonferenz" />}</Field>
-        <div className="col-span-2 flex justify-end"><Button type="submit" variant="primary" disabled={!valid}><Plus className="size-4" /> Termin hinzufügen</Button></div>
-      </form>
+      <div className="flex justify-end"><Button variant="primary" onClick={() => setDialog(emptyAppointment({ application_id: appId }))}><Plus className="size-4" /> Termin hinzufügen</Button></div>
       {appts && appts.length === 0 && <EmptyState icon={<CalendarClock className="size-5" />} title="Keine Termine" />}
       <div className="divide-y divide-line">
         {appts?.map((a) => (
-          <div key={a.id} className="group flex items-center">
-            <div className="flex-1"><AppointmentRow a={a} /></div>
-            <button type="button" aria-label="Termin löschen" onClick={() => void mutate(() => api.remove("appointment", a.id))} className="rounded p-1 text-subtle opacity-0 group-hover:opacity-100 hover:text-danger focus:opacity-100">
-              <Trash2 className="size-3.5" />
-            </button>
-          </div>
+          <button key={a.id} type="button" className="block w-full rounded-lg text-left hover:bg-hover/50" onClick={() => !a.read_only && setDialog(fromAppointment(a))}>
+            <AppointmentRow a={a} sub={a.prep_minutes ? `${a.prep_minutes} Min. Vorbereitung` : a.source === "email" ? "aus E-Mail" : null} />
+          </button>
         ))}
       </div>
-      <p className="text-[0.75rem] text-subtle">Termine werden lokal gespeichert. Kalenderansichten, ICS-Import/-Export und Google-Kalender folgen in Phase 4.</p>
+      <p className="text-[0.75rem] text-subtle">Alle Termine erscheinen auch im Kalender (Monat/Woche/Tag/Liste) mit Konfliktprüfung und ICS-Export.</p>
+      {dialog && <AppointmentDialog open initial={dialog} onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+function MailsTab({ appId }: { appId: number }) {
+  const mails = useData(() => api.inboxList({ application_id: appId, limit: 100 }), [appId]);
+  const drafts = useData(() => api.draftsList({ applicationId: appId }), [appId]);
+  const google = useData(() => api.googleStatus(), []);
+  const navigate = useApp((s) => s.navigate);
+  const followups = drafts.data?.filter((d) => d.reply_to_email_id == null) ?? [];
+  return (
+    <div className="space-y-4" data-testid="application-mails">
+      <div className="flex items-center gap-2">
+        <p className="flex-1 text-[0.786rem] text-muted">Zugeordnete E-Mails (Gmail oder Import). Zuordnung und Antworten in der Inbox.</p>
+        <Button size="sm" onClick={() => void createFromTemplate("followup", null, appId)}><Mail className="size-4" />Nachfass-E-Mail entwerfen</Button>
+      </div>
+      {mails.data?.length === 0 && <EmptyState icon={<Mail className="size-5" />} title="Keine E-Mails zugeordnet" />}
+      <div className="divide-y divide-line">
+        {mails.data?.map((m) => (
+          <button key={m.id} type="button" onClick={() => navigate("inbox")} className="flex w-full items-center gap-3 py-2 text-left text-[0.857rem] hover:bg-hover/50">
+            <span className="w-20 shrink-0 text-[0.75rem] text-subtle">{fmtDate(m.received_at)}</span>
+            <span className="flex-1 truncate">{m.subject}</span>
+            <Badge color={CATEGORY[m.category].color}>{CATEGORY[m.category].label}</Badge>
+          </button>
+        ))}
+      </div>
+      {followups.map((d) => <DraftEditor key={d.id} draft={d} connected={!!google.data?.accounts.length} intent="followup" />)}
     </div>
   );
 }

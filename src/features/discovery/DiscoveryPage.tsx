@@ -16,6 +16,7 @@ import {
 import { copyForApplication } from "@/features/documents/DocumentsPage";
 import { useMonitor } from "./monitor";
 import { ImportDialog, AssistDialog } from "./ImportDialogs";
+import { SETTING_SHOW_ALERT_IMPORT } from "@/features/inbox/sync";
 import { deriveTitles, parseList, splitInput } from "./titles";
 
 type Tab = "feed" | "profiles" | "watchlist" | "sources";
@@ -166,7 +167,7 @@ function FeedView({ profiles }: { profiles: SearchProfile[] }) {
       ) : jobs.length === 0 ? (
         <Card>
           <EmptyState icon={<Compass className="size-6" />} title="Keine Stellen">
-            Lege ein Suchprofil an und starte einen Suchlauf, oder importiere Job-Alerts, MCP-Ergebnisse oder einzelne Anzeigen.
+            Lege ein Suchprofil an und starte einen Suchlauf, oder importiere MCP-Ergebnisse oder einzelne Anzeigen.
             {api.kind === "preview" && " In der Browser-Vorschau gibt es keine Suche und keine Beispieltreffer."}
           </EmptyState>
         </Card>
@@ -331,7 +332,7 @@ function JobDrawer({ id, onClose }: { id: number | null; onClose: () => void }) 
               {(d?.matched_skills ?? []).map((s) => <Badge key={s} color="var(--c-success)">{s}</Badge>)}
               {(d?.gaps ?? []).map((s) => <Badge key={s} color="var(--c-warning)" title="In der Anzeige gefordert, nicht im Profil">Lücke: {s}</Badge>)}
             </div>
-            <p className="mt-2 text-[0.714rem] text-subtle">KI-gestütztes Matching (lokal, Ollama) folgt in Phase 3.</p>
+            <p className="mt-2 text-[0.714rem] text-subtle">Regelbasierter Feed-Score. KI-Einschätzung (lokal) nach Übernahme als Bewerbung im Reiter „Matching“.</p>
           </Card>
 
           {job.completeness === "partial" && (
@@ -638,11 +639,13 @@ const ACCESS: Record<string, { label: string; color: string }> = {
 
 export function SourcesView() {
   const sources = useData(() => api.discoverySources(), []);
+  const settings = useData(() => api.settingsGetAll(), []);
+  const showAlert = settings.data?.[SETTING_SHOW_ALERT_IMPORT] === true;
   const [feedsFor, setFeedsFor] = useState<JobSource | null>(null);
   return (
     <div className="space-y-4">
       <div className="grid gap-3 lg:grid-cols-2">
-        {(sources.data ?? []).map((s) => (
+        {(sources.data ?? []).filter((s) => s.key !== "mail" || showAlert).map((s) => (
           <Card key={s.key} className="p-4">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">

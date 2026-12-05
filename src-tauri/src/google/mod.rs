@@ -149,8 +149,12 @@ pub struct Google {
 }
 
 impl Default for Google {
+    /// Produktiv: Schlüsselspeicher des Betriebssystems. Nur im Testmodus (`CAREER_OS_GOOGLE_MOCK`,
+    /// Loopback) ein flüchtiger Speicher, damit E2E-Tests ohne Systemschlüsselbund laufen.
     fn default() -> Self {
-        Self::new(Endpoints::from_env(), Arc::new(KeyringStore))
+        let ep = Endpoints::from_env();
+        let store: Arc<dyn SecretStore> = if ep.mock { Arc::new(MemStore::default()) } else { Arc::new(KeyringStore) };
+        Self::new(ep, store)
     }
 }
 
@@ -415,6 +419,18 @@ mod tests {
         assert_eq!(log.lock().unwrap().len(), 3);
         // Nicht erlaubte Ziele werden abgelehnt, bevor ein Token verwendet wird
         assert!(g.api("ich@gmail.com", "GET", "http://127.0.0.1:9/evil", None).is_err());
+    }
+
+    /// Echter Betriebssystem-Schlüsselspeicher (unter Windows: Credential Manager). Zuschaltbar.
+    #[test]
+    #[ignore]
+    fn keyring_roundtrip_real() {
+        let k = KeyringStore;
+        let key = format!("test-{}", oauth::random_token(6));
+        k.set(&key, "wert").unwrap();
+        assert_eq!(k.get(&key).unwrap().as_deref(), Some("wert"));
+        k.delete(&key).unwrap();
+        assert_eq!(k.get(&key).unwrap(), None);
     }
 
     #[test]

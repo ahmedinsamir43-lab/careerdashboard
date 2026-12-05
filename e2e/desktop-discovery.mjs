@@ -75,6 +75,8 @@ try {
   await click("//div[@role='dialog']//button[normalize-space()='Importieren']");
   await waitFor("return document.body.innerText.includes('2 erkannt, 2 neu')", 'MCP-Import');
 
+  // Job-Alert-Import ist standardmäßig ausgeblendet → für den Test einschalten
+  await js("return window.__TAURI_INTERNALS__.invoke('settings_set', { key: 'discovery.show_alert_import', value: true }).then(() => true)");
   // Job-Alert-E-Mail mit derselben Indeed-Stelle (bekannt) + LinkedIn-Link (neu, Teildaten)
   await click("//button[normalize-space()='Importieren']");
   await sleep(300);

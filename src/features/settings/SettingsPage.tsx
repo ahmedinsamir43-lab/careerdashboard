@@ -7,6 +7,7 @@ import { useApp } from "@/store";
 import { Topbar } from "@/components/layout";
 import { Button, Card, CardHeader, Dialog, Spinner, cn } from "@/components/ui";
 import { AiSettingsCard, WeightsCard } from "@/features/ai/components";
+import { IntegrationsCard } from "@/features/inbox/IntegrationsCard";
 
 export function EnvironmentList({ report }: { report: EnvironmentReport }) {
   return (
@@ -115,6 +116,7 @@ export function SettingsPage() {
 
           <AiSettingsCard />
           <WeightsCard />
+          <IntegrationsCard />
 
           <Card className="col-span-2">
             <CardHeader title="Systemprüfung" icon={<RefreshCw className="size-4" />}
