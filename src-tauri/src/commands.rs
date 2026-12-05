@@ -11,6 +11,7 @@ use tauri::State;
 pub mod ai;
 pub mod discovery;
 pub mod inbox;
+pub mod workflow;
 
 pub struct AppState {
     pub db: Db,
@@ -20,6 +21,7 @@ pub struct AppState {
     pub ai: crate::ai::queue::Queue,
     pub google: crate::google::Google,
     pub mail: crate::mail::Mail,
+    pub workflows: crate::workflow::engine::Engine,
     pub data_dir: PathBuf,
 }
 

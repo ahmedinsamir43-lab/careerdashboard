@@ -11,6 +11,7 @@ pub mod mail;
 pub mod matching;
 pub mod net;
 pub mod system;
+pub mod workflow;
 
 use commands::AppState;
 use tauri::Manager;
@@ -28,9 +29,10 @@ pub fn run() {
             let db = db::Db::open(&data_dir.join(DB_FILE))?;
             // Reste abgebrochener Kompilierungen aufräumen
             let _ = std::fs::remove_dir_all(data_dir.join("compile"));
-            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), mail: Default::default(), data_dir });
+            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), mail: Default::default(), workflows: Default::default(), data_dir });
             commands::discovery::start_scheduler(app.handle().clone());
             commands::ai::start_worker(app.handle().clone());
+            commands::workflow::start_engine(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -131,6 +133,23 @@ pub fn run() {
             commands::inbox::calendar_import_ics,
             commands::inbox::calendar_import_ics_text,
             commands::inbox::google_calendar_sync,
+            commands::workflow::workflow_catalog,
+            commands::workflow::workflow_list,
+            commands::workflow::workflow_get,
+            commands::workflow::workflow_validate,
+            commands::workflow::workflow_save,
+            commands::workflow::workflow_set_enabled,
+            commands::workflow::workflow_delete,
+            commands::workflow::workflow_duplicate,
+            commands::workflow::workflow_reset,
+            commands::workflow::workflow_run,
+            commands::workflow::workflow_runs,
+            commands::workflow::workflow_run_detail,
+            commands::workflow::workflow_cancel,
+            commands::workflow::workflow_decide,
+            commands::workflow::workflow_approvals,
+            commands::workflow::workflow_stats,
+            commands::workflow::workflow_report_latest,
         ])
         .run(tauri::generate_context!())
         .expect("CAREER OS konnte nicht gestartet werden");

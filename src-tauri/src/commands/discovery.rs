@@ -397,8 +397,12 @@ pub async fn discovery_import(app: AppHandle, state: State<'_, AppState>, kind: 
 /// Übernimmt eine Stelle als Bewerbungsentwurf (kein Versand, keine Formularbefüllung).
 #[tauri::command]
 pub async fn discovery_take_over(state: State<'_, AppState>, id: i64, company: Option<String>) -> AppResult<Value> {
-    let mut conn = state.db.conn();
-    let j = query(&conn, "SELECT * FROM jobs WHERE id = ?1", &[&id])?.pop().ok_or_else(|| AppError::NotFound("Stelle".into()))?;
+    take_over_job(&mut state.db.conn(), id, company)
+}
+
+/// Übernimmt eine Stelle als Bewerbung (Entwurf) bzw. liefert die bestehende (auch für Workflows).
+pub fn take_over_job(conn: &mut rusqlite::Connection, id: i64, company: Option<String>) -> AppResult<Value> {
+    let j = query(conn, "SELECT * FROM jobs WHERE id = ?1", &[&id])?.pop().ok_or_else(|| AppError::NotFound("Stelle".into()))?;
     if let Some(app_id) = j["application_id"].as_i64() {
         if conn.query_row("SELECT 1 FROM applications WHERE id = ?1", [app_id], |_| Ok(())).optional()?.is_some() {
             return Ok(json!({ "application_id": app_id, "existing": true }));
@@ -432,7 +436,7 @@ pub async fn discovery_take_over(state: State<'_, AppState>, id: i64, company: O
     }
     d.insert("notes".into(), json!(format!("Aus Job Discovery übernommen ({}). Score regelbasiert.", s("source"))));
     d.insert("history_source".into(), json!("import"));
-    let app = applications::create(&mut conn, d)?;
+    let app = applications::create(conn, d)?;
     let app_id = app["id"].as_i64().unwrap_or_default();
     conn.execute("UPDATE jobs SET application_id = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?1 OR duplicate_of = ?1", params![id, app_id])?;
     Ok(json!({ "application_id": app_id, "existing": false }))
