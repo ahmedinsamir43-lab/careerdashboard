@@ -10,8 +10,11 @@ const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").th
 const ApplicationsPage = lazy(() => import("./features/applications/ApplicationsPage").then((m) => ({ default: m.ApplicationsPage })));
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
 const DocumentsPage = lazy(() => import("./features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
+const DiscoveryPage = lazy(() => import("./features/discovery/DiscoveryPage").then((m) => ({ default: m.DiscoveryPage })));
+const WorkflowCenter = lazy(() => import("./features/workflows/WorkflowCenter").then((m) => ({ default: m.WorkflowCenter })));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 import { useApp } from "./store";
+import { startMonitor } from "./features/discovery/monitor";
 
 export default function App() {
   const page = useApp((s) => s.page);
@@ -20,6 +23,7 @@ export default function App() {
 
   useEffect(() => {
     void loadSettings();
+    startMonitor();
   }, [loadSettings]);
 
   // Tastenkürzel: Strg+N = neue Bewerbung
@@ -46,6 +50,8 @@ export default function App() {
               {page === "applications" && <ApplicationsPage />}
               {page === "profile" && <ProfilePage />}
               {page === "documents" && <DocumentsPage />}
+              {page === "discovery" && <DiscoveryPage />}
+              {page === "workflows" && <WorkflowCenter />}
               {page === "settings" && <SettingsPage />}
             </Suspense>
           </div>

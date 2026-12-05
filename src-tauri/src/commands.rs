@@ -8,10 +8,13 @@ use serde_json::{Map, Value};
 use std::path::PathBuf;
 use tauri::State;
 
+pub mod discovery;
+
 pub struct AppState {
     pub db: Db,
     pub monitor: Monitor,
     pub compiler: crate::latex::Compiler,
+    pub discovery: crate::discovery::runner::Discovery,
     pub data_dir: PathBuf,
 }
 

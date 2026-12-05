@@ -5,6 +5,7 @@ use rusqlite::Connection;
 pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (1, "init", include_str!("../../migrations/0001_init.sql")),
     (2, "documents", include_str!("../../migrations/0002_documents.sql")),
+    (3, "discovery", include_str!("../../migrations/0003_discovery.sql")),
 ];
 
 pub fn migrate(conn: &mut Connection) -> AppResult<()> {

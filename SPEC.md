@@ -43,9 +43,11 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - J1 Import Stellenanzeige per URL, PDF, DOCX, TXT, E-Mail, Text.
 - J2 Strukturierte Extraktion: Unternehmen, Stelle, Standort/Region, Aufgaben, Muss-/Kann-Anforderungen, Kompetenzen, Erfahrung, Sprache, Gehalt, Fristen, Ansprechpartner, Keywords.
 - J3 Workflow: Anzeige → Analyse → Matching → Recherche → CV/Anschreiben → visuelle Bearbeitung → Freigabe → PDF → Tracking.
-- J4 Job Discovery: Suchprofile, Regionen, Radius, Branchen, Karrierestufen, Gehalt, Remote/Hybrid, Favoriten, Dubletten, Auto-Matching.
-- J5 Nur zulässige kostenlose Quellen (öffentliche APIs, RSS); sonst manueller Import. Keine Umgehung von Zugriffsbeschränkungen.
-- J6 Niemals Versand ohne ausdrückliche Freigabe.
+- J4 Job Discovery: Suchprofile (DE/EN-Titel aus Master-Profil, Regionen, Radius, Gehalt, Branche, Karrierestufe, Remote/Hybrid, Ausschlüsse, Quellen, Zeitplan), Watchlist, Feed mit Favoriten/Ausblenden, quellenübergreifende Dubletten, Erkennung bekannter/abgelaufener/bereits beworbener Stellen, Benachrichtigungen.
+- J5 Modulare Source-Adapter mit Zulässigkeitsregel je Quelle: **automatisch** nur offizielle Schnittstellen (Jobsuche-API der Bundesagentur, ATS-APIs Greenhouse/Lever/Personio/SmartRecruiters), Feeds und Karriereseiten mit erlaubender robots.txt; **Import/assistiert** für Portale mit Automatisierungsverbot (Indeed, StepStone, LinkedIn, XING, stellenanzeigen.de): Job-Alert-E-Mails, MCP-Connector-Export, URL/Text, assistierter Browsermodus (Nutzer navigiert, App liest nur die geöffnete Seite). Keine Umgehung von Captchas, Zugriffsbeschränkungen oder Bot-Schutz; blockierte Abrufe werden gemeldet, nicht wiederholt.
+- J6 Niemals Versand ohne ausdrückliche Freigabe; keine automatische Bewerbung, keine Formularbefüllung, kein Dokumentenupload.
+- J7 Pipeline: Extraktion (Titel, Unternehmen, Ort, Aufgaben, Anforderungen, Gehalt, Datum, Original-URL) → Normalisierung → Dedupe → regelbasierter Vorfilter → erklärbarer Score + Skill-Lücken (KI-Matching ab Phase 3) → Feed → Übernahme als Bewerbungsentwurf (+ Dokumente aus Master).
+- J8 Ressourcen: sequenzielle Läufe, höchstens ein Browser (Playwright-Sidecar, optional, Leerlauf-Ende), Antwort-Cache, Höflichkeitspause, SQLite. Indeed-MCP: in Claude nutzbar, für eigenständige Apps Authentifizierung/Nutzungsbedingungen ungeprüft → nur Import, keine Abhängigkeit.
 
 ## 5 Master-Profil & Matching (P)
 
@@ -102,6 +104,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - W2 Trigger: neue Bewerbung, Stellenanzeige, E-Mail, Termin, Statusänderung, Zeitplan, manuell.
 - W3 Aktionen: Analyse, Matching, Recherche, Dokumentengenerierung, QA, LaTeX-Kompilierung, E-Mail-Klassifizierung, Antwortentwurf, Statusänderung, Aufgabe, Termin, Bericht.
 - W4 Vordefiniert: (1) Anzeige → … → Tracker, (2) E-Mail → Zuordnung → Klassifikation → Vorschlag → Entwurf → Prüfung, (3) Interviewtermin → Recherche → Fragen → Selbstpräsentation → Vorbereitung, (4) Daily Briefing.
+- W6 Suchmonitor (umgesetzt mit Job Discovery): Quellenstatus, Fortschritt, Treffer, Fehler, Laufhistorie, Abbruch, Zeitpläne.
 - W5 Monitoring (Status, Schritt, Agent, Modell, Laufzeit, Kosten, Logs, Zwischenergebnisse, Historie); persistente Ausführung, Wiederaufnahme nach Neustart, Fehlerbehandlung, Schutz vor Endlosschleifen und doppelten externen Aktionen.
 
 ## 11 Analytics & Business Impact (B)

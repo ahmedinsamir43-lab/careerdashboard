@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1–2)
+## Umgesetzt (Phase 1–2, Job Discovery)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -8,7 +8,10 @@
 | SQL-Injection | Frontend sendet nie SQL. Tabellen-/Spaltennamen ausschließlich aus statischer Whitelist (`db/entities.rs`), Werte als gebundene Parameter, Typ- und Formatprüfung (Datum, Zahl, Länge ≤ 500 kB), zusätzlich CHECK-Constraints |
 | Integrität | Fremdschlüssel aktiv, kaskadierendes Löschen abhängiger Daten, Transaktionen für Mehrschritt-Änderungen, Migrationsversion wird gegen App-Version geprüft (kein Start mit neuerem Schema) |
 | Prozesse | Nur fest definierte Programme (`pdflatex`/`xelatex`/`lualatex --version`) mit Timeout und ohne Konsolenfenster; keine Argumente aus Eingaben |
-| Netzwerk | Einzige Verbindung: Ollama-Probe auf `127.0.0.1:11434` (Loopback erzwungen, Antwort auf 4 MB begrenzt, Timeout) |
+| Netzwerk | Ollama-Probe nur Loopback. Job Discovery (`net.rs`): nur http(s), Ports 80/443, keine Zugangsdaten in URLs, DNS-Auflösung gefiltert (privat/Loopback/Link-Local/CGNAT/ULA/IPv4-mapped gesperrt, auch bei Weiterleitungen, max. 5), Antwort ≤ 6 MB, Timeouts, keine Cookies, generischer User-Agent ohne Personendaten |
+| Quellen/AGB | Zulässigkeit je Quelle im Code: Portale mit Automatisierungsverbot werden nie automatisch abgerufen (auch nicht per URL-Import); Karriereseiten nur bei erlaubender robots.txt (401/403 = gesperrt); 403/429/Captcha → „blockiert“, keine Wiederholung; Höflichkeitspause, 30-min-Cache |
+| Browser-Sidecar | Optional; fester Node-Befehl, Skript aus dem Programm, temporäres leeres Profil (keine Logins/Cookies), Downloads aus, Pop-ups geschlossen, ein Browser, Leerlauf-Ende; keine Klicks/Formulare/Uploads; Installation nur per Klick mit fester Paketversion und `--ignore-scripts` |
+| Importe (Jobs) | Externe Inhalte sind Daten: HTML → Text ohne Rendering, Längenlimits, URLs geprüft; Übernahme erzeugt nur einen Entwurf (kein Versand) |
 | XSS | React-Escaping, kein `dangerouslySetInnerHTML`; externe Links mit `rel="noreferrer noopener"`, nur http(s)-URLs werden gespeichert |
 | LaTeX-Compiler | Feste Programme (pdf/xe/lualatex), `-no-shell-escape` bzw. MiKTeX `--disable-write18`, Umgebung `openin_any=p`, `openout_any=p`, `shell_escape=f`; je Lauf eigenes Temp-Verzeichnis (danach gelöscht), Timeout + Kill, Abbruch, max. ein Prozess; Dateinamen nur sichere relative Pfade |
 | Importe | ZIP: nur sichere relative Pfade (ZIP-Slip), ≤ 300 Dateien, ≤ 15 MB je Datei, ≤ 60 MB gesamt (tatsächlich gelesene Bytes, ZIP-Bomben); importierte Projekte/Vorlagen werden erst nach Freigabe kompiliert; Bilder per Magic Bytes geprüft (PNG/JPEG) |
@@ -17,7 +20,6 @@
 
 ## Geplant (mit den jeweiligen Phasen)
 - Zugangsdaten/OAuth-Tokens im Windows Credential Manager (`keyring`), nie in SQLite/Frontend.
-- URL-Import: nur http(s), Auflösung + Blockade privater/Loopback-Adressen (SSRF), Größen- und Zeitlimits, kein Redirect auf private Ziele.
 - KI/Prompt-Injection: externe Inhalte als Daten markiert, Agenten ohne Systembefehle, nur whitelisted Tools, JSON-Schema-Validierung, externe Aktionen nur nach Freigabe.
 - Datenlöschung und verschlüsselbarer Backup-Export.
 

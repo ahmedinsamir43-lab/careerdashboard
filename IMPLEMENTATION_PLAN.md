@@ -38,9 +38,18 @@ Provider-Abstraktion (Ollama), Modellerkennung, Streaming, JSON-Schema-Validieru
 regelbasiertes Matching (Gewichte editierbar) + semantische Ergänzung · Agenten-Definitionen · KI-Patches im Editor ·
 Eco/Balanced/Performance · Budget-/Kostenkontrolle · Lebenslauf-Import · Qualitätstests DE/EN mit qwen2.5:1.5b.
 
-## Phase 4 – Job Discovery, Gmail, Kalender (J, I) ⬜
-Quick-Apply-Import (URL mit SSRF-Schutz, PDF, DOCX, TXT) · Suchprofile, RSS/öffentliche APIs, Dubletten · OAuth PKCE + Keyring ·
-Gmail-Sync/Klassifikation/Entwürfe · Kalenderansichten, ICS, Konfliktprüfung, Google-Kalender.
+## Job Discovery (vorgezogen aus Phase 4) ✅
+1. ✅ Migration 0003 (`job_sources`, `search_profiles`, `company_watchlist`, `jobs`, `search_runs`), Whitelist
+2. ✅ SSRF-sicherer Client, robots.txt, Quellenregister mit Zulässigkeit (Portale nur Import/assistiert)
+3. ✅ Adapter: BA-Jobsuche-API, Greenhouse, Lever, Personio (XML), SmartRecruiters, schema.org-JobPosting, Detailseiten-Links, RSS/Atom, Job-Alert-E-Mails (.eml, QP/Base64), Indeed-MCP-Export – Fixture-Tests
+4. ✅ Normalisierung, Dedupe, bekannte/abgelaufene/beworbene Stellen, regelbasierter Vorfilter + Score + Skill-Lücken
+5. ✅ Läufe (sequenziell, Cache, Abbruch, Events), Zeitplan, Laufhistorie, Benachrichtigungen
+6. ✅ Playwright-Sidecar (assistierter Modus, Rendering von JS-Karriereseiten), Einrichtung per festem npm-Befehl
+7. ✅ UI: Feed, Detail mit Score-Erklärung, Suchprofile (DE/EN-Titel), Watchlist, Quellen, Import, assistierte Suche; Workflow Center mit Suchmonitor; Übernahme als Bewerbungsentwurf + Dokumente aus Master
+- ⬜ Live-Verifikation der BA-/ATS-Endpunkte (im Entwicklungscontainer blockiert) · ⬜ KI-Matching (Phase 3) · ⬜ native OS-Benachrichtigungen · ⬜ PDF/DOCX-Import
+
+## Phase 4 – Gmail, Kalender (I) ⬜
+OAuth PKCE + Keyring · Gmail-Sync/Klassifikation/Entwürfe (inkl. automatischer Job-Alert-Import) · Kalenderansichten, ICS, Konfliktprüfung, Google-Kalender.
 
 ## Phase 5 – Workflow Center (W) ⬜ · Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

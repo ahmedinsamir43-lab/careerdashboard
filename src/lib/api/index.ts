@@ -3,6 +3,14 @@ import type {
   ApplicationInput,
   ApplicationOverview,
   AssetInfo,
+  BrowserStatus,
+  FeedFilter,
+  JobDetail,
+  JobPostingInput,
+  JobRow,
+  JobSource,
+  RunSummary,
+  SearchRun,
   CompileResult,
   DocumentRow,
   BackendError,
@@ -62,6 +70,28 @@ export interface Backend {
   documentExportLatex(documentId: number, fileName: string, source: string): Promise<string | null>;
   documentOpenTex(): Promise<{ name: string; content: string } | null>;
   documentImportZip(kind: string): Promise<DocumentRow | null>;
+
+  // Job Discovery
+  discoverySources(): Promise<JobSource[]>;
+  discoverySourceSet(key: string, enabled: boolean, config?: { feeds: string[] }): Promise<void>;
+  discoveryRun(profileId: number): Promise<void>;
+  discoveryCancel(): Promise<void>;
+  discoveryStatus(): Promise<{ running: boolean; new_jobs: number }>;
+  discoveryRuns(limit?: number): Promise<SearchRun[]>;
+  discoveryFeed(filter: FeedFilter): Promise<JobRow[]>;
+  discoveryJob(id: number): Promise<JobDetail>;
+  discoveryRescore(): Promise<number>;
+  /** kind: email | mcp | feed | url | postings */
+  discoveryImport(kind: string, payload: string | JobPostingInput[], profileId?: number | null): Promise<RunSummary>;
+  discoveryTakeOver(id: number, company?: string): Promise<{ application_id: number; existing: boolean }>;
+  browserStatus(): Promise<BrowserStatus>;
+  browserSetup(): Promise<string>;
+  browserOpen(source: string, query: string, location: string, radius: number): Promise<string>;
+  browserCapture(): Promise<{ url: string; structured: boolean; postings: JobPostingInput[] }>;
+  browserClose(): Promise<void>;
+  openExternal(url: string): Promise<void>;
+  /** Ereignisse des Suchmonitors (nur Desktop); gibt eine Abmeldefunktion zurück */
+  onDiscovery(progress: (p: import("../types").DiscoveryProgress) => void, finished: (s: RunSummary) => void): Promise<() => void>;
 }
 
 function toBase64(data: Uint8Array): string {
@@ -120,6 +150,32 @@ function createTauriBackend(): Backend {
     documentExportLatex: (documentId, fileName, source) => call("document_export_latex", { documentId, fileName, source }),
     documentOpenTex: () => call("document_open_tex"),
     documentImportZip: (kind) => call("document_import_zip", { kind }),
+    discoverySources: () => call("discovery_sources"),
+    discoverySourceSet: (key, enabled, config) => call("discovery_source_set", { key, enabled, config: config ?? null }),
+    discoveryRun: (profileId) => call("discovery_run", { profileId }),
+    discoveryCancel: () => call("discovery_cancel"),
+    discoveryStatus: () => call("discovery_status"),
+    discoveryRuns: (limit) => call("discovery_runs", { limit: limit ?? null }),
+    discoveryFeed: (filter) => call("discovery_feed", { filter }),
+    discoveryJob: (id) => call("discovery_job", { id }),
+    discoveryRescore: () => call("discovery_rescore"),
+    discoveryImport: (kind, payload, profileId) => call("discovery_import", { kind, payload, profileId: profileId ?? null }),
+    discoveryTakeOver: (id, company) => call("discovery_take_over", { id, company: company ?? null }),
+    browserStatus: () => call("discovery_browser_status"),
+    browserSetup: () => call("discovery_browser_setup"),
+    browserOpen: (source, query, location, radius) => call("discovery_browser_open", { source, query, location, radius }),
+    browserCapture: () => call("discovery_browser_capture"),
+    browserClose: () => call("discovery_browser_close"),
+    openExternal: (url) => call("open_external", { url }),
+    onDiscovery: async (progress, finished) => {
+      const { listen } = await import("@tauri-apps/api/event");
+      const u1 = await listen<import("../types").DiscoveryProgress>("discovery-progress", (e) => progress(e.payload));
+      const u2 = await listen<RunSummary>("discovery-finished", (e) => finished(e.payload));
+      return () => {
+        u1();
+        u2();
+      };
+    },
   };
 }
 

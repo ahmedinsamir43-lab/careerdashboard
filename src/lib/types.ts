@@ -313,6 +313,9 @@ export interface EntityMap {
   note: Note;
   task: Task;
   appointment: Appointment;
+  search_profile: SearchProfile;
+  watchlist: WatchEntry;
+  job: JobRow;
 }
 
 export type EntityName = keyof EntityMap;
@@ -357,4 +360,200 @@ export interface EnvironmentReport {
 export interface BackendError {
   code: string;
   message: string;
+}
+
+// ----------------------------------------------------------------------------- Job Discovery
+
+export type RemotePref = "any" | "onsite" | "hybrid" | "remote";
+export type JobState = "new" | "seen" | "favorite" | "dismissed" | "applied" | "expired";
+export type SourceAccess = "automated" | "import_only" | "import";
+
+export interface SearchProfile {
+  id: number;
+  name: string;
+  /** JSON-Liste */
+  titles: string;
+  keywords: string;
+  /** JSON-Liste */
+  regions: string;
+  radius_km: number;
+  remote: RemotePref;
+  salary_min: number | null;
+  industries: string;
+  career_level: "" | "student" | "entry" | "professional" | "senior" | "lead";
+  /** JSON-Liste */
+  employment_types: string;
+  exclude_keywords: string;
+  exclude_companies: string;
+  /** JSON-Liste von Quellen-Keys */
+  sources: string;
+  schedule: "manual" | "daily" | "weekly";
+  enabled: boolean;
+  last_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WatchEntry {
+  id: number;
+  name: string;
+  company_id: number | null;
+  ats: "url" | "greenhouse" | "lever" | "personio" | "smartrecruiters";
+  ats_token: string;
+  careers_url: string;
+  notes: string;
+  enabled: boolean;
+  last_checked_at: string | null;
+  last_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScoreComponent {
+  key: string;
+  label: string;
+  points: number;
+  max: number;
+  evaluated: boolean;
+  reason: string;
+}
+
+export interface ScoreDetails {
+  total?: number | null;
+  components?: ScoreComponent[];
+  matched_skills?: string[];
+  gaps?: string[];
+  method?: string;
+}
+
+export interface JobRow {
+  id: number;
+  source: string;
+  url: string;
+  title: string;
+  company: string;
+  location: string;
+  remote_type: "" | RemoteType;
+  employment_type: string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_text: string;
+  published_at: string | null;
+  valid_through: string | null;
+  completeness: "full" | "partial";
+  state: JobState;
+  score: number | null;
+  score_details: ScoreDetails;
+  application_id: number | null;
+  profile_id: number | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  /** "quelle|url" je Zeile (Dubletten aus anderen Quellen) */
+  also_on?: string | null;
+}
+
+export interface JobDetail extends JobRow {
+  external_id: string;
+  description: string;
+  tasks: string;
+  requirements: string;
+  duplicates: { id: number; source: string; url: string; title: string; company: string; location: string; first_seen_at: string }[];
+}
+
+export interface JobSource {
+  key: string;
+  name: string;
+  kind: string;
+  access: SourceAccess;
+  verified: boolean;
+  note: string;
+  assist_url: string | null;
+  enabled: boolean;
+  config: { feeds?: string[] };
+  last_status: "idle" | "ok" | "error" | "blocked" | "skipped";
+  last_error: string;
+  last_run_at: string | null;
+}
+
+export interface SourceResult {
+  source: string;
+  status: string;
+  found: number;
+  new: number;
+  filtered: number;
+  error: string;
+  duration_ms: number;
+}
+
+export interface RunSummary {
+  run_id: number;
+  status: string;
+  found: number;
+  new: number;
+  duplicates: number;
+  filtered: number;
+  sources: SourceResult[];
+  highlights: { id: number; title: string; company: string; score: number }[];
+}
+
+export interface SearchRun {
+  id: number;
+  profile_id: number | null;
+  profile_name: string | null;
+  trigger: "manual" | "schedule" | "import";
+  status: "running" | "ok" | "partial" | "error" | "cancelled";
+  found: number;
+  new_count: number;
+  duplicates: number;
+  filtered: number;
+  sources: SourceResult[];
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface DiscoveryProgress {
+  run_id: number;
+  phase: "start" | "source" | "source_done" | "done" | "error";
+  source: string;
+  message: string;
+  step: number;
+  total: number;
+}
+
+export interface BrowserStatus {
+  node: string | null;
+  playwright: boolean;
+  running: boolean;
+  channel: string;
+  dir: string;
+  package: string;
+}
+
+export interface JobPostingInput {
+  source: string;
+  external_id: string;
+  url: string;
+  title: string;
+  company: string;
+  location: string;
+  remote_type: string;
+  employment_type: string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_text: string;
+  published_at: string | null;
+  valid_through: string | null;
+  description: string;
+  tasks: string;
+  requirements: string;
+}
+
+export interface FeedFilter {
+  state?: "active" | "all" | JobState;
+  min_score?: number | null;
+  source?: string;
+  profile_id?: number | null;
+  q?: string;
+  remote?: string;
+  limit?: number;
 }

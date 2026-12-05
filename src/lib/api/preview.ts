@@ -36,6 +36,8 @@ const DEFAULTS: Record<string, Data> = {
   document: { application_id: null, is_master: false, parent_id: null, mode: "visual", model: "{}", latex_source: "", trusted: true, last_compiled_at: null, last_compile_ok: null },
   document_version: { label: "", latex: "" },
   template: { kind: "cv", engine: "pdflatex", mapping: "{}", notes: "" },
+  search_profile: { titles: "[]", keywords: "", regions: "[]", radius_km: 25, remote: "any", salary_min: null, industries: "", career_level: "", employment_types: "[]", exclude_keywords: "", exclude_companies: "", sources: "[]", schedule: "manual", enabled: true, last_run_at: null },
+  watchlist: { company_id: null, ats: "url", ats_token: "", careers_url: "", notes: "", enabled: true, last_checked_at: null, last_status: "" },
   appointment: { application_id: null, kind: "interview", ends_at: null, location: "", notes: "" },
   application: {
     location: "", remote_type: "onsite", employment_type: "", career_level: "", source: "", job_url: "",
@@ -51,6 +53,19 @@ const PROFILE: Data = {
   career_goals: "", interests: "", salary_min: null, salary_max: null, salary_currency: "EUR",
   preferred_regions: "", remote_preference: "any",
 };
+
+const desktopOnly = (what: string) => ({ code: "validation", message: `${what} sind nur in der Desktop-App verfügbar` });
+
+/** Spiegel des Rust-Quellenregisters für die Vorschau (nur Anzeige). */
+const PREVIEW_SOURCES = [
+  { key: "ba", name: "Bundesagentur für Arbeit (Jobsuche-API)", kind: "api", access: "automated", verified: false, note: "Nur in der Desktop-App.", assist_url: null },
+  { key: "watchlist", name: "Unternehmens-Karriereseiten (Watchlist)", kind: "ats", access: "automated", verified: false, note: "Nur in der Desktop-App.", assist_url: null },
+  { key: "rss", name: "RSS-/Atom-Feeds", kind: "rss", access: "automated", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
+  { key: "mail", name: "Job-Alert-E-Mails", kind: "mail", access: "import", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
+  { key: "indeed", name: "Indeed", kind: "portal", access: "import_only", verified: false, note: "Nur in der Desktop-App.", assist_url: "https://de.indeed.com/jobs?q={q}&l={l}&radius={r}" },
+  { key: "mcp", name: "MCP-Connector (Import)", kind: "mcp", access: "import", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
+  { key: "manual", name: "Manuell (URL/Text)", kind: "manual", access: "import", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
+] as const;
 
 const TABLE: Partial<Record<EntityName | "application", string>> = {};
 
@@ -305,6 +320,57 @@ export function createPreviewBackend(): Backend {
     },
     async documentImportZip() {
       throw { code: "validation", message: "ZIP-Import ist nur in der Desktop-App verfügbar" };
+    },
+    // Job Discovery: Suchläufe, Abrufe und Importe nur in der Desktop-App (keine simulierten Treffer)
+    async discoverySources() {
+      return PREVIEW_SOURCES.map((s) => ({ ...s, config: {}, enabled: true, last_status: "idle" as const, last_error: "", last_run_at: null }));
+    },
+    async discoverySourceSet() {
+      throw desktopOnly("Quelleneinstellungen");
+    },
+    async discoveryRun() {
+      throw desktopOnly("Suchläufe");
+    },
+    async discoveryCancel() {},
+    async discoveryStatus() {
+      return { running: false, new_jobs: 0 };
+    },
+    async discoveryRuns() {
+      return [];
+    },
+    async discoveryFeed() {
+      return [];
+    },
+    async discoveryJob() {
+      throw { code: "not_found", message: "Stelle nicht gefunden" };
+    },
+    async discoveryRescore() {
+      return 0;
+    },
+    async discoveryImport() {
+      throw desktopOnly("Importe");
+    },
+    async discoveryTakeOver() {
+      throw desktopOnly("Die Übernahme");
+    },
+    async browserStatus() {
+      return { node: null, playwright: false, running: false, channel: "", dir: "", package: "" };
+    },
+    async browserSetup() {
+      throw desktopOnly("Die Browser-Einrichtung");
+    },
+    async browserOpen() {
+      throw desktopOnly("Der assistierte Modus");
+    },
+    async browserCapture() {
+      throw desktopOnly("Der assistierte Modus");
+    },
+    async browserClose() {},
+    async openExternal(url) {
+      window.open(url, "_blank", "noopener,noreferrer");
+    },
+    async onDiscovery() {
+      return () => {};
     },
   };
   // Zum Zurücksetzen in Tests

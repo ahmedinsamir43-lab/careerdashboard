@@ -1,6 +1,17 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅ (ohne KI-Assistent)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅ (ohne KI-Assistent), Job Discovery ✅ (Quellen nicht live verifiziert)
+
+### Job Discovery + Suchmonitor
+- Source-Adapter mit Zulässigkeit je Quelle: automatisch BA-Jobsuche-API, ATS (Greenhouse, Lever, Personio, SmartRecruiters), Karriereseiten (schema.org JobPosting, robots.txt), RSS/Atom;
+  Indeed/StepStone/LinkedIn/XING/stellenanzeigen.de nur über Job-Alert-E-Mails, Indeed-MCP-Export, URL/Text oder assistierten Browsermodus.
+- Indeed-MCP geprüft: in Claude Code nutzbar (DE-Suche, Markdown-Ausgabe); Doku nicht erreichbar, Auth/AGB für die eigenständige App ungeprüft → nur Import.
+- Pipeline: Normalisierung, quellenübergreifende Dubletten (vollständigere Fassung kanonisch), bekannte/abgelaufene/bereits beworbene Stellen, Vorfilter, erklärbarer Score + Skill-Lücken.
+- Suchprofile (DE/EN-Titel aus Master-Profil), Watchlist, Feed (Favoriten, Ausblenden, Filter), Übernahme als Bewerbungsentwurf + Dokumente aus Master; Zeitplan (nur bei offener App), Benachrichtigungen in der App.
+- Playwright-Sidecar (optional, Node + `playwright-core`, Edge/Chrome, ein Browser, Leerlauf-Ende); Workflow Center mit Suchmonitor (Fortschritt, Quellenstatus, Historie, Abbruch).
+- Tests: `cargo test` 42/42 (+ Sidecar-Test mit echtem Chromium) · Clippy sauber · Vitest 30/30 · Build OK · Desktop-E2E `e2e/desktop-discovery.mjs` bestanden
+  (3 Importwege, Dublette „auch Indeed“, Score-Erklärung, Übernahme → Bewerbung mit Historie `import`, Suchlauf-Fehler in Historie) · Browser-Vorschau ohne Konsolenfehler.
+- Nicht verifiziert: echte Abrufe (Netzwerk im Container gesperrt; Parser nur mit Fixtures nach dokumentierten Formaten), assistierter Modus mit Edge unter Windows, native OS-Benachrichtigungen (nur In-App).
 
 ### Phase 2 – Document Studio
 - Visueller A4-Editor (Tiptap) mit Toolbar, Stationen, Abschnittsoperationen, Tabellen, Bildern, Foto, Suchen/Ersetzen, Zoom, Seitenaufteilung.
@@ -47,4 +58,4 @@
 ### Nächste Schritte
 1. Installer unter Windows testen (oder Workflow *Windows build* ausführen, sobald er auf dem Standard-Branch liegt).
 2. `design-reference.png` und eigene LaTeX-Vorlagen ins Repository legen.
-3. Job Discovery (Source-Adapter, siehe `IMPLEMENTATION_PLAN.md`), danach Phase 3 (KI/Matching).
+3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed), danach Phase 3 (KI/Matching, Ollama).

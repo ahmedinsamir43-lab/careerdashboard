@@ -4,7 +4,8 @@
 
 ```
 ┌──────────────────────────── WebView (React 19 + TS) ───────────────────────────┐
-│ features/  dashboard · applications · profile · settings · (documents …)       │
+│ features/  dashboard · applications · profile · documents · discovery ·        │
+│            workflows (Suchmonitor) · settings                                  │
 │ lib/domain  KPIs, Status, Filter, Formatierung   (rein, getestet mit Vitest)   │
 │ lib/api     Backend-Schnittstelle ── Tauri invoke ──┐                          │
 │             (Browser-Vorschau: localStorage-Impl.)  │                          │
@@ -15,7 +16,12 @@
 │ db/           SQLite (rusqlite, bundled) · Migrationen · Whitelist-CRUD ·      │
 │               applications.rs (Transaktionen, Statushistorie)                  │
 │ system.rs     Ressourcenmonitor (sysinfo) · Umgebungsprüfung · Ollama-Probe    │
-│ später:       latex/ (Compiler-Sandbox) · ai/ (Provider, Queue) · sync/ (OAuth)│
+│ latex.rs      Compiler-Runner (eine Instanz, Timeout, kein Shell-Escape)       │
+│ net.rs        SSRF-sicherer HTTP-Client (ureq, DNS-Filter) · robots.txt         │
+│ discovery/    sources (Register + Zulässigkeit) · adapters (BA, ATS, JSON-LD,   │
+│               RSS, Job-Alerts, MCP-Export) · matching · runner (Läufe, Cache,   │
+│               Zeitplan) · browser (Playwright-Sidecar, Node, optional)         │
+│ später:       ai/ (Provider, Queue) · sync/ (OAuth)                            │
 └────────────────────────────────────────────────────────────────────────────────┘
         │ SQLite-Datei: %APPDATA%\de.careeros.app\careeros.db (WAL)
         │ Backups:      …\backups\careeros-YYYYMMDD-HHMMSS.db
@@ -36,6 +42,10 @@
 | 9 | **Ollama-Probe ohne HTTP-Bibliothek**, nur Loopback | Keine zusätzliche Abhängigkeit in Phase 1; SSRF ausgeschlossen | reqwest (kommt mit Phase 3 für Streaming) |
 | 10 | **Browser-Vorschau-Backend** (localStorage) | UI-Entwicklung/E2E im Browser ohne Desktop-Build; klar als Vorschau gekennzeichnet | Mock-Daten im UI (verboten) |
 | 11 | **NSIS (currentUser) + MSI** | Installation ohne Adminrechte; Daten in `%APPDATA%` bleiben bei Update/Deinstallation | Nur MSI |
+| 12 | **Job Discovery: Zulässigkeit je Quelle im Code** (`Access::Automated/ImportOnly/Import`) | Portale mit Automatisierungsverbot technisch ausgeschlossen statt per Konvention | Generischer Scraper für alle Portale |
+| 13 | **Playwright als optionaler Node-Sidecar** (JSON-Zeilen über stdin/stdout, installierter Edge/Chrome, `playwright-core` ohne Browser-Download) | Nur bei Bedarf, ein Prozess, kein Chromium im Installer (8 GB RAM, Größe) | Browser im Installer bündeln; KI-Browsersteuerung |
+| 14 | **Indeed-MCP nur als Import** | Connector funktioniert in Claude; Auth/AGB für eigenständige Apps ungeprüft, keine Abhängigkeit von Drittanbieter-Verfügbarkeit | Direkter MCP-Client in der App |
+| 15 | **Score nur über bewertbare Kriterien** | Fehlende Angaben (Teildaten aus Job-Alerts) senken den Score nicht künstlich; Erklärung je Komponente | Fehlendes = 0 Punkte |
 
 ## Geplante Bausteine (ab Phase 2)
 
@@ -44,5 +54,6 @@
   isoliertes Temp-Verzeichnis) → PDF.js-Vorschau der echten Ausgabe.
 - **KI:** Provider-Trait (Ollama zuerst, Cloud optional/budgetgesperrt), persistente Job-Queue in SQLite, sequenzieller Worker,
   JSON-Schema-Validierung der Antworten, Agenten als Konfiguration (Prompt, Schemas, erlaubte Tools).
+- **Job Discovery (umgesetzt):** Adapter liefern `JobPosting` → Vorfilter → `upsert_postings` (Transaktion; bekannt/Dublette per Fingerabdruck Firma+Titel+Ort bzw. Titelähnlichkeit; vollständigere Fassung wird kanonisch; Abgleich mit Bewerbungen) → Score. Läufe in Hintergrundthread, Fortschritt per Tauri-Event, Zeitplan-Thread (5 min) nur bei laufender App.
 - **Workflows:** Graph (React Flow) als JSON; Engine in Rust auf der Job-Queue, idempotente externe Aktionen (Dedup-Schlüssel), Schrittlimit gegen Endlosschleifen.
 - **Integrationen:** OAuth 2.0 PKCE mit Loopback-Redirect, Tokens im Windows Credential Manager (`keyring`).

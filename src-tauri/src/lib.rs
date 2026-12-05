@@ -1,7 +1,9 @@
 pub mod commands;
 pub mod db;
+pub mod discovery;
 pub mod error;
 pub mod latex;
+pub mod net;
 pub mod system;
 
 use commands::AppState;
@@ -13,13 +15,15 @@ pub const DB_FILE: &str = "careeros.db";
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db = db::Db::open(&data_dir.join(DB_FILE))?;
             // Reste abgebrochener Kompilierungen aufräumen
             let _ = std::fs::remove_dir_all(data_dir.join("compile"));
-            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), data_dir });
+            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), data_dir });
+            commands::discovery::start_scheduler(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -53,6 +57,23 @@ pub fn run() {
             commands::document_export_latex,
             commands::document_open_tex,
             commands::document_import_zip,
+            commands::discovery::discovery_sources,
+            commands::discovery::discovery_source_set,
+            commands::discovery::discovery_run,
+            commands::discovery::discovery_cancel,
+            commands::discovery::discovery_status,
+            commands::discovery::discovery_runs,
+            commands::discovery::discovery_feed,
+            commands::discovery::discovery_job,
+            commands::discovery::discovery_rescore,
+            commands::discovery::discovery_import,
+            commands::discovery::discovery_take_over,
+            commands::discovery::discovery_browser_status,
+            commands::discovery::discovery_browser_setup,
+            commands::discovery::discovery_browser_open,
+            commands::discovery::discovery_browser_capture,
+            commands::discovery::discovery_browser_close,
+            commands::discovery::open_external,
         ])
         .run(tauri::generate_context!())
         .expect("CAREER OS konnte nicht gestartet werden");

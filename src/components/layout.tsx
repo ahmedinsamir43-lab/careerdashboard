@@ -8,6 +8,7 @@ import { reminders } from "@/lib/domain/kpis";
 import { fmtBytes, fmtDate, fmtDateTime } from "@/lib/domain/format";
 import { useData, usePolling } from "@/lib/useData";
 import { useApp, type Page } from "@/store";
+import { useMonitor } from "@/features/discovery/monitor";
 import { Button, Menu, MenuContent, MenuTrigger, Tooltip, cn } from "./ui";
 import * as RMenu from "@radix-ui/react-dropdown-menu";
 
@@ -22,13 +23,13 @@ interface NavItem {
 export const NAV: NavItem[] = [
   { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard /> },
   { id: "applications", label: "Applications", icon: <SquareKanban /> },
-  { id: "discovery", label: "Job Discovery", icon: <Compass />, phase: 4 },
+  { id: "discovery", label: "Job Discovery", icon: <Compass /> },
   { id: "profile", label: "My Profile", icon: <UserRound /> },
   { id: "documents", label: "Document Studio", icon: <FileText /> },
   { id: "inbox", label: "Inbox", icon: <Inbox />, phase: 4 },
   { id: "interview", label: "Interview Center", icon: <MessagesSquare />, phase: 6 },
   { id: "calendar", label: "Calendar", icon: <CalendarDays />, phase: 4 },
-  { id: "workflows", label: "Workflow Center", icon: <Workflow />, phase: 5 },
+  { id: "workflows", label: "Workflow Center", icon: <Workflow /> },
   { id: "analytics", label: "Analytics", icon: <ChartColumn />, phase: 7 },
   { id: "settings", label: "Settings", icon: <Settings /> },
 ];
@@ -36,6 +37,8 @@ export const NAV: NavItem[] = [
 export function Sidebar() {
   const page = useApp((s) => s.page);
   const navigate = useApp((s) => s.navigate);
+  const newJobs = useMonitor((s) => s.newJobs);
+  const searching = useMonitor((s) => s.running);
   return (
     <aside className="flex w-[232px] shrink-0 flex-col border-r border-line bg-nav">
       <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
@@ -64,6 +67,8 @@ export function Sidebar() {
             >
               {item.icon}
               <span className="flex-1 truncate">{item.label}</span>
+              {item.id === "discovery" && newJobs > 0 && <span className="rounded-full bg-primary px-1.5 text-[0.643rem] font-semibold text-white" aria-label={`${newJobs} neue Stellen`}>{newJobs > 99 ? "99+" : newJobs}</span>}
+              {item.id === "workflows" && searching && <span className="size-2 animate-pulse rounded-full bg-primary" aria-label="Suchlauf aktiv" />}
               {disabled && <span className="rounded bg-hover px-1.5 py-0.5 text-[0.643rem] text-subtle">P{item.phase}</span>}
             </button>
           );
