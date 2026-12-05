@@ -34,6 +34,13 @@ npm run app:dev      # Desktop-App im Entwicklungsmodus
 npm run app:build    # Installer: src-tauri/target/release/bundle/{nsis,msi}
 ```
 
+Cross-Compile unter Linux (so wurde der erste Installer erstellt, Toolchain `x86_64-pc-windows-gnu`):
+
+```bash
+sudo apt install nsis mingw-w64 && rustup target add x86_64-pc-windows-gnu
+npx tauri build --target x86_64-pc-windows-gnu --bundles nsis
+```
+
 Alternativ baut der GitHub-Workflow **Windows build** (manuell startbar unter *Actions*) Installer als Artefakt.
 
 `npm run dev` startet nur die Browser-Vorschau mit localStorage-Daten (Entwicklung/UI-Tests, gelb markiert).

@@ -68,3 +68,41 @@ impl Db {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reopen_is_idempotent_and_backup_works() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("careeros.db");
+        {
+            let db = Db::open(&path).unwrap();
+            db.conn().execute("INSERT INTO companies (name) VALUES ('Arvato')", []).unwrap();
+        }
+        // Zweites Öffnen: Migrationen werden nicht erneut ausgeführt, Daten bleiben erhalten
+        let db = Db::open(&path).unwrap();
+        let n: i64 = db.conn().query_row("SELECT COUNT(*) FROM companies", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+        assert_eq!(migrations::schema_version(&db.conn()).unwrap(), migrations::MIGRATIONS.last().unwrap().0);
+        let backup = dir.path().join("backup.db");
+        db.backup_to(&backup).unwrap();
+        assert!(db.backup_to(&backup).is_err(), "vorhandene Datei wird nicht überschrieben");
+        let copy = Connection::open(&backup).unwrap();
+        let n: i64 = copy.query_row("SELECT COUNT(*) FROM companies", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn refuses_newer_schema() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("careeros.db");
+        drop(Db::open(&path).unwrap());
+        Connection::open(&path)
+            .unwrap()
+            .execute("INSERT INTO schema_migrations (version, name) VALUES (999, 'future')", [])
+            .unwrap();
+        assert!(Db::open(&path).is_err());
+    }
+}

@@ -17,9 +17,9 @@ Status: ✅ erledigt & getestet · 🟡 teilweise · ⬜ offen. Spezifikations-I
 - ✅ Dashboard (A1): Zahlen, Funnel, Quoten, Rückmeldezeit, Matching-Ø, Wochenverlauf, Termine, Aufgaben, KI-Kosten
 - ✅ Master-Profil (P1, P3): Personendaten, Ausbildung, Erfahrung mit Experience Library, Projekte, Zertifikate, Skills, Sprachen
 - ✅ First-Run-Assistent, Einstellungen (Theme, Schrift, Systemprüfung, Backup)
-- ⬜ Unternehmensverwaltung als eigene Ansicht (Daten/Commands vorhanden)
+- ✅ Unternehmensinformationen in der Detailansicht (A5); ⬜ eigene Unternehmensübersicht
 - ⬜ Datenexport/-import (JSON), Wiederherstellung aus Backup in der UI, Datenlöschung
-- ⬜ Ausführung der Desktop-App unter Windows verifizieren (siehe `TESTING.md`)
+- ✅ Windows-NSIS-Installer per Cross-Compile (mingw) gebaut · ⬜ Start/Installation **unter Windows** verifizieren (siehe `TESTING.md`)
 
 ## Phase 2 – Document Studio (D1–D13) ⬜
 1. Dokumentenmodell + Tabellen `documents`, `document_versions`, `templates` (Migration 0002)

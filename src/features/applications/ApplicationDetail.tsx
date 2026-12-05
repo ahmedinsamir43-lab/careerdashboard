@@ -1,8 +1,8 @@
 import {
-  Archive, ArchiveRestore, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText,
+  Archive, ArchiveRestore, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Status, Task } from "@/lib/types";
+import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Company, Status, Task } from "@/lib/types";
 import { api } from "@/lib/api";
 import { PRIORITY_LABELS, STATUSES, statusMeta } from "@/lib/domain/status";
 import { fmtDate, fmtDateTime, relativeDays, todayIso } from "@/lib/domain/format";
@@ -154,11 +154,50 @@ function OverviewTab({ app }: { app: Detail }) {
         <Stat label="Offene Aufgaben" value={String(app.open_tasks)} />
       </div>
       <ApplicationFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} errors={errors} compact />
-      <div className={cn("sticky bottom-0 flex items-center justify-end gap-2 border-t border-line bg-nav py-3 transition-opacity", !dirty && "pointer-events-none opacity-0")}>
-        <span className="mr-auto text-[0.786rem] text-warning">Ungespeicherte Änderungen</span>
-        <Button variant="ghost" onClick={() => setForm(toForm(app))}>Verwerfen</Button>
-        <Button variant="primary" loading={saving} onClick={save}>Speichern</Button>
+      {dirty && (
+        <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-line bg-nav py-3 animate-fade-in">
+          <span className="mr-auto text-[0.786rem] text-warning">Ungespeicherte Änderungen</span>
+          <Button variant="ghost" onClick={() => setForm(toForm(app))}>Verwerfen</Button>
+          <Button variant="primary" loading={saving} onClick={save}>Speichern</Button>
+        </div>
+      )}
+      <CompanyCard companyId={app.company_id} />
+    </div>
+  );
+}
+
+const COMPANY_FIELDS = [
+  ["website", "Website"], ["industry", "Branche"], ["size", "Größe"], ["location", "Hauptsitz"],
+] as const;
+
+/** Unternehmensinformationen (gelten für alle Bewerbungen bei diesem Unternehmen). */
+function CompanyCard({ companyId }: { companyId: number }) {
+  const { data: company } = useData(() => api.get("company", companyId), [companyId]);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const toValues = (c: Company) => ({ website: c.website, industry: c.industry, size: c.size, location: c.location, description: c.description, notes: c.notes });
+  useEffect(() => { if (company) setValues(toValues(company)); }, [company]);
+  if (!company) return null;
+  const dirty = JSON.stringify(values) !== JSON.stringify(toValues(company));
+  const urlError = values.website && !/^https?:\/\/\S+$/i.test(values.website) ? "Nur http(s)-Links" : "";
+  return (
+    <div className="rounded-xl border border-line bg-card p-4">
+      <h3 className="mb-3 flex items-center gap-2 text-[0.929rem] font-semibold"><Building2 className="size-4 text-muted" /> Unternehmen: {company.name}</h3>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+        {COMPANY_FIELDS.map(([k, label]) => (
+          <Field key={k} label={label} hint={k === "website" && urlError ? <span className="text-danger">{urlError}</span> : undefined}>
+            {(id) => <Input id={id} value={values[k] ?? ""} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />}
+          </Field>
+        ))}
+        <Field label="Beschreibung / Geschäftsmodell" className="col-span-2">{(id) => <Textarea id={id} rows={2} value={values.description ?? ""} onChange={(e) => setValues({ ...values, description: e.target.value })} />}</Field>
+        <Field label="Notizen zum Unternehmen" className="col-span-2">{(id) => <Textarea id={id} rows={2} value={values.notes ?? ""} onChange={(e) => setValues({ ...values, notes: e.target.value })} />}</Field>
       </div>
+      <p className="mt-2 text-[0.75rem] text-subtle">Quellenbasierte Unternehmensrecherche folgt mit dem Research-Agenten (Phase 3/6).</p>
+      {dirty && (
+        <div className="mt-3 flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setValues(toValues(company))}>Verwerfen</Button>
+          <Button variant="primary" size="sm" disabled={Boolean(urlError)} onClick={() => void mutate(() => api.update("company", companyId, Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]))), "Unternehmen gespeichert")}>Speichern</Button>
+        </div>
+      )}
     </div>
   );
 }

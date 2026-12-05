@@ -229,7 +229,7 @@ export function Toasts() {
   const toasts = useApp((s) => s.toasts);
   const dismiss = useApp((s) => s.dismissToast);
   return (
-    <div className="pointer-events-none fixed right-5 bottom-5 z-[60] flex w-96 flex-col gap-2" aria-live="polite">
+    <div className="pointer-events-none fixed bottom-5 left-[252px] z-[60] flex w-96 flex-col gap-2" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} role="status" onClick={() => dismiss(t.id)}
           className="glass pointer-events-auto flex items-start gap-2.5 rounded-xl border border-line-strong px-4 py-3 text-[0.857rem] shadow-2xl animate-fade-in">
