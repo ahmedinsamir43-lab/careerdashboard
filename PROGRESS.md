@@ -1,6 +1,15 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅ (ohne KI-Assistent), Job Discovery ✅ (Quellen nicht live verifiziert)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen)
+
+### Phase 3 – KI, Matching, Ressourcen
+- Ollama-Provider (Loopback, Streaming, JSON-Schema-Ausgabe, Token/Laufzeit gemessen), Modellwahl (Standard `qwen2.5:1.5b`, falls installiert), Eco/Balanced/Performance (Standard Balanced).
+- Persistente KI-Warteschlange mit einem Worker: Priorität, Pause, Abbruch während des Streamings, Retries, Schema-Reparatur, Cache, RAM-Schwelle je Modus, Wiederaufnahme nach Neustart.
+- Agenten Job Analyst, Profile Matching, Dokument-Assistent (D12), Lebenslauf-Import (P2); Belegprüfung entfernt unbelegte Angaben, neue Zahlen werden markiert.
+- Regelbasiertes Matching (P4–P7) mit editierbaren Gewichten, Kompetenzmatrix, Keywords, Lücken, Vorschlägen; KI-Einschätzung je Anforderung; Hybrid 60/40; `match_score` der Bewerbung wird aktualisiert.
+- UI: Matching-Reiter, Job Analyst, KI-Panel im Editor (Wortdiff, Übernehmen/Verwerfen/Neu, Strg+Z), Lebenslauf-Import mit Vorschau, KI-Warteschlange im Workflow Center, KI-Einstellungen + Gewichte, KI-Status in der Kopfzeile.
+- Tests: `cargo test` 54/54 (+1 zuschaltbarer Qualitätstest) · Clippy sauber · Vitest 35/35 · Build OK · Desktop-E2E `e2e/desktop-ai.mjs` mit Mock-Ollama bestanden (2 Läufe stabil); `desktop-discovery.mjs` weiterhin bestanden.
+- Nicht verifiziert: Antwortqualität echter Modelle (DE/EN) – kein Ollama/Modell im Container; RAM-Verhalten mit geladenem Modell unter Windows.
 
 ### Job Discovery + Suchmonitor
 - Source-Adapter mit Zulässigkeit je Quelle: automatisch BA-Jobsuche-API, ATS (Greenhouse, Lever, Personio, SmartRecruiters), Karriereseiten (schema.org JobPosting, robots.txt), RSS/Atom;
@@ -58,4 +67,5 @@
 ### Nächste Schritte
 1. Installer unter Windows testen (oder Workflow *Windows build* ausführen, sobald er auf dem Standard-Branch liegt).
 2. `design-reference.png` und eigene LaTeX-Vorlagen ins Repository legen.
-3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed), danach Phase 3 (KI/Matching, Ollama).
+3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed).
+4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen); danach Phase 4 (Gmail, Kalender).

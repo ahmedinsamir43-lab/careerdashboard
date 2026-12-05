@@ -9,6 +9,7 @@ import { fmtBytes, fmtDate, fmtDateTime } from "@/lib/domain/format";
 import { useData, usePolling } from "@/lib/useData";
 import { useApp, type Page } from "@/store";
 import { useMonitor } from "@/features/discovery/monitor";
+import { useAi } from "@/features/ai/store";
 import { Button, Menu, MenuContent, MenuTrigger, Tooltip, cn } from "./ui";
 import * as RMenu from "@radix-ui/react-dropdown-menu";
 
@@ -150,15 +151,20 @@ export function Topbar({ title, subtitle, actions }: { title: string; subtitle?:
 }
 
 function AiStatus() {
-  const status = usePolling(() => api.ollamaStatus(), 30000);
+  const status = useAi((s) => s.status);
+  const refresh = useAi((s) => s.refresh);
+  usePolling(refresh, 30000);
   const ok = status?.reachable;
+  const busy = status ? status.queue.queued + status.queue.running : 0;
+  const navigate = useApp((s) => s.navigate);
   return (
     <Tooltip
       content={
         ok ? (
           <div>
             <div className="font-medium">Ollama verbunden (v{status?.version ?? "?"})</div>
-            <div className="text-muted">{status?.models.length ? status.models.map((m) => m.name).join(", ") : "Keine Modelle installiert"}</div>
+            <div className="text-muted">{status?.model ? `Modell: ${status.model} · Modus ${status.modes.find((m) => m.key === status.mode)?.label ?? status.mode}` : "Keine Modelle installiert"}</div>
+            {busy > 0 && <div className="text-muted">{busy} KI-Auftrag/Aufträge in der Warteschlange{status?.paused ? " (pausiert)" : ""}</div>}
           </div>
         ) : (
           <div>
@@ -168,11 +174,11 @@ function AiStatus() {
         )
       }
     >
-      <div className="flex h-8 items-center gap-2 rounded-full border border-line bg-bg/40 px-3 text-[0.786rem] text-muted">
-        <Bot className={cn("size-4", ok ? "text-ai" : "text-subtle")} />
-        <span>{status == null ? "KI …" : ok ? "KI lokal" : "KI offline"}</span>
-        <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-subtle")} />
-      </div>
+      <button type="button" onClick={() => navigate("workflows")} className="flex h-8 items-center gap-2 rounded-full border border-line bg-bg/40 px-3 text-[0.786rem] text-muted hover:border-line-strong">
+        <Bot className={cn("size-4", ok ? "text-ai" : "text-subtle", busy > 0 && !status?.paused && "animate-pulse")} />
+        <span>{status == null ? "KI …" : ok ? (busy > 0 ? `KI · ${busy}` : "KI lokal") : "KI offline"}</span>
+        <span className={cn("size-1.5 rounded-full", ok ? (status?.paused ? "bg-warning" : "bg-success") : "bg-subtle")} />
+      </button>
     </Tooltip>
   );
 }

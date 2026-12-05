@@ -1,4 +1,10 @@
 import type {
+  AiJob,
+  AiJobEvent,
+  AiStatusInfo,
+  AiTokenEvent,
+  MatchResult,
+  MatchWeight,
   ApplicationDetail,
   ApplicationInput,
   ApplicationOverview,
@@ -92,6 +98,26 @@ export interface Backend {
   openExternal(url: string): Promise<void>;
   /** Ereignisse des Suchmonitors (nur Desktop); gibt eine Abmeldefunktion zurück */
   onDiscovery(progress: (p: import("../types").DiscoveryProgress) => void, finished: (s: RunSummary) => void): Promise<() => void>;
+
+  // KI (lokal, optional) & Matching
+  aiStatus(): Promise<AiStatusInfo>;
+  aiConfigure(opts: { mode?: string; model?: string }): Promise<void>;
+  aiPause(paused: boolean): Promise<void>;
+  aiEnqueue(agent: string, input: unknown, opts?: { priority?: number; refType?: string; refId?: number | null; fresh?: boolean }): Promise<AiJob>;
+  aiJobs(opts?: { refType?: string; refId?: number; limit?: number }): Promise<AiJob[]>;
+  aiJob(id: number): Promise<AiJob>;
+  aiCancel(id: number): Promise<void>;
+  aiRetry(id: number): Promise<void>;
+  aiClear(): Promise<number>;
+  onAi(job: (e: AiJobEvent) => void, token: (e: AiTokenEvent) => void): Promise<() => void>;
+  matchWeights(): Promise<MatchWeight[]>;
+  /** null = Standardgewichte wiederherstellen */
+  matchWeightsSet(weights: Record<string, number> | null): Promise<void>;
+  matchAnalyze(subjectType: "application" | "job", id: number): Promise<MatchResult>;
+  matchLatest(subjectType: "application" | "job", id: number): Promise<MatchResult | null>;
+  matchAi(subjectType: "application" | "job", id: number): Promise<MatchResult>;
+  cvDocxText(data: Uint8Array): Promise<string>;
+  cvImportApply(data: unknown): Promise<Record<string, number>>;
 }
 
 function toBase64(data: Uint8Array): string {
@@ -167,6 +193,32 @@ function createTauriBackend(): Backend {
     browserCapture: () => call("discovery_browser_capture"),
     browserClose: () => call("discovery_browser_close"),
     openExternal: (url) => call("open_external", { url }),
+    aiStatus: () => call("ai_status"),
+    aiConfigure: (opts) => call("ai_configure", { mode: opts.mode ?? null, model: opts.model ?? null }),
+    aiPause: (paused) => call("ai_pause", { paused }),
+    aiEnqueue: (agent, input, o) =>
+      call("ai_enqueue", { agent, input, priority: o?.priority ?? null, refType: o?.refType ?? null, refId: o?.refId ?? null, fresh: o?.fresh ?? null }),
+    aiJobs: (o) => call("ai_jobs", { refType: o?.refType ?? null, refId: o?.refId ?? null, limit: o?.limit ?? null }),
+    aiJob: (id) => call("ai_job", { id }),
+    aiCancel: (id) => call("ai_cancel", { id }),
+    aiRetry: (id) => call("ai_retry", { id }),
+    aiClear: () => call("ai_clear"),
+    onAi: async (job, token) => {
+      const { listen } = await import("@tauri-apps/api/event");
+      const u1 = await listen<AiJobEvent>("ai-job", (e) => job(e.payload));
+      const u2 = await listen<AiTokenEvent>("ai-token", (e) => token(e.payload));
+      return () => {
+        u1();
+        u2();
+      };
+    },
+    matchWeights: () => call("match_weights"),
+    matchWeightsSet: (weights) => call("match_weights_set", { weights }),
+    matchAnalyze: (subjectType, id) => call("match_analyze", { subjectType, id }),
+    matchLatest: (subjectType, id) => call("match_latest", { subjectType, id }),
+    matchAi: (subjectType, id) => call("match_ai", { subjectType, id }),
+    cvDocxText: (data) => call("cv_docx_text", { data: toBase64(data) }),
+    cvImportApply: (data) => call("cv_import_apply", { data }),
     onDiscovery: async (progress, finished) => {
       const { listen } = await import("@tauri-apps/api/event");
       const u1 = await listen<import("../types").DiscoveryProgress>("discovery-progress", (e) => progress(e.payload));

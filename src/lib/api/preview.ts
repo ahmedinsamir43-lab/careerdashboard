@@ -54,6 +54,12 @@ const PROFILE: Data = {
   preferred_regions: "", remote_preference: "any",
 };
 
+const PREVIEW_MODES = [
+  { key: "eco" as const, label: "Eco", description: "Kleiner Kontext, 2 Threads, Modell wird nach jedem Auftrag entladen.", num_ctx: 2048, num_thread: 2, keep_alive: "0", min_free_mb: 1500 },
+  { key: "balanced" as const, label: "Balanced", description: "Standard: mittlerer Kontext, 4 Threads, Modell bleibt 2 Minuten geladen.", num_ctx: 4096, num_thread: 4, keep_alive: "2m", min_free_mb: 1000 },
+  { key: "performance" as const, label: "Performance", description: "Großer Kontext, alle Threads, Modell bleibt 10 Minuten geladen.", num_ctx: 8192, num_thread: null, keep_alive: "10m", min_free_mb: 600 },
+];
+
 const desktopOnly = (what: string) => ({ code: "validation", message: `${what} sind nur in der Desktop-App verfügbar` });
 
 /** Spiegel des Rust-Quellenregisters für die Vorschau (nur Anzeige). */
@@ -371,6 +377,62 @@ export function createPreviewBackend(): Backend {
     },
     async onDiscovery() {
       return () => {};
+    },
+    // KI & Matching: Logik liegt ausschließlich in Rust – in der Vorschau keine simulierten Ergebnisse
+    async aiStatus() {
+      return {
+        reachable: false, version: null, error: "Nur in der Desktop-App", models: [], configured_model: "", model: null, default_model: "qwen2.5:1.5b",
+        mode: "balanced", modes: PREVIEW_MODES, paused: false, current: null, waiting: "", free_memory_mb: 0,
+        queue: { queued: 0, running: 0, done: 0, error: 0, cancelled: 0, tokens_in: 0, tokens_out: 0, cost_eur: 0, cached: 0 },
+        agents: [], budget: { limit_eur: 0, spent_eur: 0, note: "Nur lokale Modelle – Kosten 0 €." },
+        providers: [{ key: "ollama", name: "Ollama (lokal)", enabled: true, cost: "0 €" }],
+      };
+    },
+    async aiConfigure() {
+      throw desktopOnly("KI-Einstellungen");
+    },
+    async aiPause() {
+      throw desktopOnly("KI-Einstellungen");
+    },
+    async aiEnqueue() {
+      throw desktopOnly("KI-Funktionen");
+    },
+    async aiJobs() {
+      return [];
+    },
+    async aiJob() {
+      throw { code: "not_found", message: "KI-Auftrag nicht gefunden" };
+    },
+    async aiCancel() {},
+    async aiRetry() {},
+    async aiClear() {
+      return 0;
+    },
+    async onAi() {
+      return () => {};
+    },
+    async matchWeights() {
+      return [["domain", "Fachkompetenz", 30], ["experience", "Erfahrung", 25], ["technical", "Technik", 20], ["education", "Ausbildung", 10], ["soft", "Soft Skills", 10], ["other", "Sonstiges", 5]].map(
+        ([key, label, weight]) => ({ key: key as string, label: label as string, weight: weight as number }),
+      );
+    },
+    async matchWeightsSet() {
+      throw desktopOnly("Matching-Einstellungen");
+    },
+    async matchAnalyze() {
+      throw desktopOnly("Matching-Analysen");
+    },
+    async matchLatest() {
+      return null;
+    },
+    async matchAi() {
+      throw desktopOnly("KI-Funktionen");
+    },
+    async cvDocxText() {
+      throw desktopOnly("DOCX-Importe");
+    },
+    async cvImportApply() {
+      throw desktopOnly("Lebenslauf-Importe");
     },
   };
   // Zum Zurücksetzen in Tests

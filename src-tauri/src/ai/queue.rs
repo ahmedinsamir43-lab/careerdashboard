@@ -618,6 +618,43 @@ pub mod tests {
         let latest = crate::matching::latest(&db.conn(), "application", 1).unwrap().unwrap();
         assert!(latest["ai_score"].as_f64().is_some(), "{latest}");
         assert!(latest["hybrid_score"].as_f64().is_some());
+        // 9) Ollama nicht erreichbar → klare Ablehnung, nichts wird eingereiht
+        let free = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
+        std::env::set_var("CAREER_OS_OLLAMA_ADDR", &free);
+        let before = list(&db, None, None, 500).unwrap().len();
+        let err = q.enqueue(&db, req("job_analyst", json!({"text": job_text()}))).unwrap_err().to_string();
+        assert!(err.contains("nicht erreichbar"), "{err}");
+        assert_eq!(list(&db, None, None, 500).unwrap().len(), before);
         std::env::remove_var("CAREER_OS_OLLAMA_ADDR");
+    }
+
+    /// Qualitätstest mit echtem Modell (nicht im CI): `cargo test quality_real_model -- --ignored --nocapture`
+    /// Voraussetzung: laufendes Ollama mit `qwen2.5:1.5b`. Gibt gemessene Werte aus; prüft Schema und Belegbarkeit.
+    #[test]
+    #[ignore]
+    fn quality_real_model() {
+        let db = Db::open_in_memory().unwrap();
+        let q = Queue::default();
+        let cases = [
+            ("job_analyst", "DE", json!({"text": "Data Analyst (m/w/d) – Muster GmbH, Bielefeld, hybrid\nDeine Aufgaben\n- Aufbau von Reports und Dashboards\n- Datenaufbereitung mit SQL\nDein Profil\n- Abgeschlossenes Studium der Wirtschaftsinformatik oder vergleichbar\n- Sehr gute SQL-Kenntnisse, Power BI\n- Python ist von Vorteil\n- Sehr gute Deutsch- und gute Englischkenntnisse\nBewerbungsfrist: 31.01.2027"})),
+            ("job_analyst", "EN", json!({"text": "Junior Business Analyst – Example Ltd, Berlin (remote possible)\nResponsibilities\n- Analyse processes and requirements\n- Create reports in Excel and Tableau\nRequirements\n- Degree in business informatics or similar\n- Strong SQL skills\n- Nice to have: Python\n- Fluent English"})),
+            ("text_editor", "DE", json!({"action": "shorten", "text": "Im Rahmen meiner Tätigkeit als Werkstudent im Controlling war ich verantwortlich für die Erstellung von monatlichen Reports mit SQL und Power BI und habe dabei eng mit den Fachabteilungen zusammengearbeitet."})),
+            ("text_editor", "EN", json!({"action": "translate_en", "text": "Ich habe Reports mit SQL und Power BI erstellt."})),
+            ("cv_import", "DE", json!({"text": "Max Muster\nBerufserfahrung\n04/2023 – heute Werkstudent Controlling, Muster GmbH, Bielefeld\nAusbildung\n2019 – 2023 B.Sc. Wirtschaftsinformatik, FH Bielefeld\nKenntnisse: SQL, Power BI, Excel\nSprachen: Deutsch (Muttersprache), Englisch (C1)"})),
+        ];
+        let mut failed = 0;
+        for (agent, lang, input) in cases {
+            let j = q.enqueue(&db, req(agent, input)).expect("Ollama/Modell verfügbar?");
+            let id = j["id"].as_i64().unwrap();
+            q.process_next(&db, &|_| {});
+            let r = get(&db, id).unwrap();
+            let warnings = r["output"]["_warnings"].as_array().map(|a| a.len()).unwrap_or(0);
+            println!("{agent} [{lang}] status={} model={} tokens={}→{} dauer={}ms warnungen={warnings}\n  {}", r["status"], r["model"], r["tokens_in"], r["tokens_out"], r["duration_ms"], r["output"]);
+            if r["status"] != "done" {
+                failed += 1;
+                println!("  FEHLER: {}", r["error"]);
+            }
+        }
+        assert_eq!(failed, 0, "{failed} Fälle ohne gültiges Ergebnis");
     }
 }

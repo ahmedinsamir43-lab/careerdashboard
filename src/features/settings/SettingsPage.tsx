@@ -6,6 +6,7 @@ import { useData } from "@/lib/useData";
 import { useApp } from "@/store";
 import { Topbar } from "@/components/layout";
 import { Button, Card, CardHeader, Dialog, Spinner, cn } from "@/components/ui";
+import { AiSettingsCard, WeightsCard } from "@/features/ai/components";
 
 export function EnvironmentList({ report }: { report: EnvironmentReport }) {
   return (
@@ -101,16 +102,19 @@ export function SettingsPage() {
           </Card>
 
           <Card>
-            <CardHeader title="KI-Budget & Datenschutz" icon={<PiggyBank className="size-4" />} />
+            <CardHeader title="Datenschutz" icon={<ShieldCheck className="size-4" />} />
             <div className="space-y-3 px-5 pb-5 text-[0.857rem]">
-              <div className="flex justify-between"><span className="text-muted">Monatliches API-Budget</span><b>0,00 €</b></div>
               <div className="flex justify-between"><span className="text-muted">Cloud-KI (Gemini, Claude, OpenAI)</span><b>deaktiviert</b></div>
-              <div className="flex justify-between"><span className="text-muted">Externe Datenübermittlung</span><b>keine</b></div>
+              <div className="flex justify-between"><span className="text-muted">Externe Datenübermittlung durch KI</span><b>keine</b></div>
+              <div className="flex justify-between"><span className="text-muted">KI-Anbieter</span><b>nur lokal (Ollama)</b></div>
               <p className="flex gap-2 rounded-lg bg-success/10 px-3 py-2 text-[0.786rem] text-success">
-                <ShieldCheck className="size-4 shrink-0" /> Kostenpflichtige Aufrufe sind bei 0 € Budget blockiert. Provider-Einstellungen folgen mit der KI-Integration (Phase 3).
+                <PiggyBank className="size-4 shrink-0" /> Budget 0 € – kostenpflichtige Aufrufe sind blockiert. Alle Kernfunktionen arbeiten ohne KI.
               </p>
             </div>
           </Card>
+
+          <AiSettingsCard />
+          <WeightsCard />
 
           <Card className="col-span-2">
             <CardHeader title="Systemprüfung" icon={<RefreshCw className="size-4" />}

@@ -1,5 +1,5 @@
 import {
-  Archive, ArchiveRestore, Files, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2,
+  Archive, ArchiveRestore, Files, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2, Target,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Company, Status, Task } from "@/lib/types";
@@ -14,8 +14,9 @@ import {
 import { ApplicationFields, EMPTY_FORM, formToInput, validateForm, type FormState } from "./ApplicationForm";
 import { CompanyAvatar, MatchBadge } from "./ApplicationCard";
 import { ApplicationDocuments } from "../documents/ApplicationDocuments";
+import { JobAnalyst, MatchingPanel } from "../ai/MatchingPanel";
 
-type Tab = "overview" | "job" | "documents" | "tasks" | "appointments" | "notes" | "history";
+type Tab = "overview" | "job" | "matching" | "documents" | "tasks" | "appointments" | "notes" | "history";
 
 function toForm(d: Detail): FormState {
   return {
@@ -71,6 +72,7 @@ export function ApplicationDetailDrawer() {
       <Tabs className="mt-4 mb-3" value={tab} onChange={setTab} items={[
         { id: "overview", label: <><Briefcase className="size-3.5" />Überblick</> },
         { id: "job", label: <><FileText className="size-3.5" />Stellenanzeige</> },
+        { id: "matching", label: <><Target className="size-3.5" />Matching</> },
         { id: "documents", label: <><Files className="size-3.5" />Dokumente {app.documents_count > 0 && <span className="text-muted">{app.documents_count}</span>}</> },
         { id: "tasks", label: <><ListTodo className="size-3.5" />Aufgaben {app.open_tasks > 0 && <span className="text-primary">{app.open_tasks}</span>}</> },
         { id: "appointments", label: <><CalendarClock className="size-3.5" />Termine</> },
@@ -88,6 +90,7 @@ export function ApplicationDetailDrawer() {
         <div className="px-6 py-5">
           {tab === "overview" && <OverviewTab app={app} />}
           {tab === "job" && <JobTab app={app} />}
+          {tab === "matching" && <MatchingPanel subjectType="application" id={app.id} hasText={app.job_description.trim().length > 0} />}
           {tab === "documents" && <ApplicationDocuments app={app} />}
           {tab === "tasks" && <TasksTab appId={app.id} />}
           {tab === "appointments" && <AppointmentsTab appId={app.id} />}
@@ -221,7 +224,7 @@ function JobTab({ app }: { app: Detail }) {
   return (
     <div className="space-y-3">
       <p className="text-[0.786rem] text-muted">
-        Originaltext der Stellenanzeige. Die strukturierte Extraktion (Aufgaben, Anforderungen, Keywords) folgt mit Quick Apply.
+        Originaltext der Stellenanzeige. Grundlage für Matching und Job Analyst.
       </p>
       <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={22} placeholder="Stellenanzeige einfügen …" className="font-[inherit] text-[0.857rem]" />
       <div className="flex justify-end gap-2">
@@ -229,6 +232,7 @@ function JobTab({ app }: { app: Detail }) {
         <Button variant="ghost" disabled={!dirty} onClick={() => setText(app.job_description)}>Verwerfen</Button>
         <Button variant="primary" disabled={!dirty} onClick={() => void mutate(() => api.applicationUpdate(app.id, { job_description: text }), "Stellenanzeige gespeichert")}>Speichern</Button>
       </div>
+      <JobAnalyst refType="application" refId={app.id} text={app.job_description} />
     </div>
   );
 }

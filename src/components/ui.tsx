@@ -93,6 +93,16 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 
 // --------------------------------------------------------------------------- Darstellung
 
+/** Schalter mit sichtbarer Beschriftung */
+export function LabeledSwitch(props: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2.5 text-[0.857rem]">
+      <Switch {...props} />
+      <span>{props.label}</span>
+    </label>
+  );
+}
+
 export function Card({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("rounded-[var(--radius-card)] border border-line bg-card shadow-card", className)} {...props} />;
 }

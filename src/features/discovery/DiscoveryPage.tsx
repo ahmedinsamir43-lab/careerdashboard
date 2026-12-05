@@ -11,7 +11,7 @@ import { useData } from "@/lib/useData";
 import { mutate, useApp } from "@/store";
 import {
   Badge, Button, Card, CardHeader, ConfirmDeleteButton, Dialog, Drawer, EmptyState, Field, Input, Menu, MenuContent, MenuItem, MenuTrigger,
-  Select, Spinner, Switch, Tabs, Textarea, cn,
+  LabeledSwitch, Select, Spinner, Switch, Tabs, Textarea, cn,
 } from "@/components/ui";
 import { copyForApplication } from "@/features/documents/DocumentsPage";
 import { useMonitor } from "./monitor";
@@ -384,15 +384,6 @@ function JobDrawer({ id, onClose }: { id: number | null; onClose: () => void }) 
         </div>
       )}
     </Drawer>
-  );
-}
-
-function LabeledSwitch(props: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-2.5 text-[0.857rem]">
-      <Switch {...props} />
-      <span>{props.label}</span>
-    </label>
   );
 }
 

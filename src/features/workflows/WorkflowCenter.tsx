@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Progress, Spinner, cn } fr
 import { SOURCE_SHORT, scoreColor } from "@/features/discovery/DiscoveryPage";
 import { useMonitor } from "@/features/discovery/monitor";
 import { parseList } from "@/features/discovery/titles";
+import { AiQueueCard } from "@/features/ai/components";
 
 const RUN_STATUS: Record<SearchRun["status"], { label: string; color: string }> = {
   running: { label: "läuft", color: "var(--c-primary)" },
@@ -20,7 +21,7 @@ const SRC_STATUS: Record<string, string> = { ok: "var(--c-success)", error: "var
 const TRIGGER: Record<string, string> = { manual: "manuell", schedule: "geplant", import: "Import" };
 const SCHEDULE: Record<string, string> = { manual: "manuell", daily: "täglich", weekly: "wöchentlich" };
 
-/** Workflow Center: Suchmonitor (Phase Job Discovery). Weitere Workflows folgen mit Phase 5. */
+/** Workflow Center: Suchmonitor (Job Discovery) und KI-Warteschlange (Phase 3). Weitere Workflows folgen mit Phase 5. */
 export function WorkflowCenter() {
   const { running, log, notifications, clearNotifications } = useMonitor();
   const runs = useData(() => api.discoveryRuns(30), []);
@@ -34,7 +35,7 @@ export function WorkflowCenter() {
     <div className="h-full overflow-y-auto px-7 py-6">
       <div className="mb-5">
         <h1 className="text-[1.5rem] font-semibold tracking-tight">Workflow Center</h1>
-        <p className="text-[0.857rem] text-muted">Suchmonitor für Job Discovery. Läufe sind sequenziell; geplante Läufe finden nur bei geöffneter App statt.</p>
+        <p className="text-[0.857rem] text-muted">Suchmonitor für Job Discovery und lokale KI-Warteschlange. Läufe und KI-Aufträge sind sequenziell; geplante Läufe finden nur bei geöffneter App statt.</p>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <Card>
@@ -94,6 +95,8 @@ export function WorkflowCenter() {
             )}
           </div>
         </Card>
+
+        <AiQueueCard />
 
         <Card>
           <CardHeader title="Quellenstatus" icon={<CircleCheck className="size-4" />} />

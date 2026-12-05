@@ -31,12 +31,16 @@ Status: ✅ erledigt & getestet · 🟡 teilweise · ⬜ offen. Spezifikations-I
 7. ✅ Vorlagenimport (.tex) mit Makro-Mapping-Vorschlag (inkl. moderncv), unbekannte Makros als Roh-LaTeX erhalten; CodeMirror mit Highlighting, Autovervollständigung, Fehlerzeilen, Datei-Explorer; ZIP-Import (ZIP-Slip/-Bomben-Schutz, Freigabe vor Kompilierung)
 8. ✅ Versionen mit Diff/Restore, automatische Version bei Export; PDF-/LaTeX-(ZIP-)Export über nativen Dialog; Dateinamenschema
 9. ✅ Dokumente in Bewerbungsdetail (Kopie vom Master, Empfänger/Betreff aus Bewerbung) und Zähler auf Karten
-- ⬜ KI-Assistent im Dokument (D12) → Phase 3 · ⬜ MiKTeX unter Windows verifizieren
+- ✅ KI-Assistent im Dokument (D12, Phase 3) · ⬜ MiKTeX unter Windows verifizieren
 
-## Phase 3 – KI, Matching, Ressourcen (M, P4–P7, K) ⬜
-Provider-Abstraktion (Ollama), Modellerkennung, Streaming, JSON-Schema-Validierung · persistente Job-Queue, sequenzieller Worker ·
-regelbasiertes Matching (Gewichte editierbar) + semantische Ergänzung · Agenten-Definitionen · KI-Patches im Editor ·
-Eco/Balanced/Performance · Budget-/Kostenkontrolle · Lebenslauf-Import · Qualitätstests DE/EN mit qwen2.5:1.5b.
+## Phase 3 – KI, Matching, Ressourcen (M, P4–P7, K) ✅ (Qualität mit echtem Modell ⬜)
+1. ✅ Migration 0004 (`ai_jobs`, `match_reports`); Ollama-Provider (nur Loopback): Modellerkennung/-auswahl, Streaming (NDJSON), JSON-Schema als `format`, Token-/Laufzeitmessung, Abbruch
+2. ✅ Persistente Warteschlange, ein Worker: Priorität, Pause/Fortsetzen, Abbruch, Timeout 300 s, Retries (Verbindung/5xx), Schema-Reparaturversuch, Cache, RAM-Prüfung je Modus, Wiederaufnahme nach Neustart, Events
+3. ✅ Agenten: Job Analyst, Profile Matching, Dokument-Assistent, Lebenslauf-Import (übrige sichtbar mit Phase); Daten-Delimiter gegen Prompt-Injection, Schema-Prüfung, Belegprüfung gegen Quelle/Profil
+4. ✅ Regelbasiertes Matching (P4–P7): Anforderungen (Muss/Kann), Kategorien mit editierbaren Gewichten, Kompetenzmatrix mit Belegen, Keywords, Lücken, Vorschläge; KI-Ergänzung je Anforderung, Hybrid 60/40
+5. ✅ UI: Einstellungen (Modell, Eco/Balanced/Performance, Pause, Budget 0 €, Cloud deaktiviert, Gewichte), Workflow Center (KI-Warteschlange mit Live-Ausgabe), Matching-Reiter, Job Analyst, KI-Panel im Document Studio (Patch mit Wortdiff, annehmen/verwerfen), Lebenslauf-Import (PDF/DOCX/TEX/TXT → Vorschau → bestätigte Übernahme)
+- ⬜ Qualitätstests DE/EN mit echtem `qwen2.5:1.5b` (im Container kein Ollama/Modell-Download möglich; Test vorbereitet: `cargo test quality_real_model -- --ignored --nocapture`)
+- ⬜ KI-Matching im Job-Discovery-Feed (bisher regelbasierter Feed-Score; Matching-Reiter für Bewerbungen) · ⬜ weitere Provider (Cloud bleibt bei 0 € gesperrt)
 
 ## Job Discovery (vorgezogen aus Phase 4) ✅
 1. ✅ Migration 0003 (`job_sources`, `search_profiles`, `company_watchlist`, `jobs`, `search_runs`), Whitelist
@@ -46,7 +50,7 @@ Eco/Balanced/Performance · Budget-/Kostenkontrolle · Lebenslauf-Import · Qual
 5. ✅ Läufe (sequenziell, Cache, Abbruch, Events), Zeitplan, Laufhistorie, Benachrichtigungen
 6. ✅ Playwright-Sidecar (assistierter Modus, Rendering von JS-Karriereseiten), Einrichtung per festem npm-Befehl
 7. ✅ UI: Feed, Detail mit Score-Erklärung, Suchprofile (DE/EN-Titel), Watchlist, Quellen, Import, assistierte Suche; Workflow Center mit Suchmonitor; Übernahme als Bewerbungsentwurf + Dokumente aus Master
-- ⬜ Live-Verifikation der BA-/ATS-Endpunkte (im Entwicklungscontainer blockiert) · ⬜ KI-Matching (Phase 3) · ⬜ native OS-Benachrichtigungen · ⬜ PDF/DOCX-Import
+- ⬜ Live-Verifikation der BA-/ATS-Endpunkte (im Entwicklungscontainer blockiert) · ⬜ native OS-Benachrichtigungen · ⬜ PDF/DOCX-Import von Stellenanzeigen
 
 ## Phase 4 – Gmail, Kalender (I) ⬜
 OAuth PKCE + Keyring · Gmail-Sync/Klassifikation/Entwürfe (inkl. automatischer Job-Alert-Import) · Kalenderansichten, ICS, Konfliktprüfung, Google-Kalender.

@@ -15,9 +15,10 @@ import { VisualEditor } from "./editor/VisualEditor";
 import { SourceEditor, type SourceEditorHandle } from "./editor/SourceEditor";
 import { PdfView } from "./editor/PdfView";
 import { FilesPanel, LayoutPanel, LogPanel, MetaPanel, VersionsPanel } from "./panels";
+import { AiTextPanel } from "../ai/AiTextPanel";
 
 type View = "visual" | "split" | "source" | "pdf";
-type Side = "meta" | "layout" | "files" | "versions" | "log" | null;
+type Side = "meta" | "layout" | "files" | "versions" | "log" | "ai" | null;
 
 const AUTOSAVE_MS = 800;
 const AUTOCOMPILE_MS = 2500;
@@ -54,6 +55,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [versions, setVersions] = useState<DocumentVersion[]>([]);
   const [company, setCompany] = useState<string | null>(null);
+  const [jobText, setJobText] = useState("");
   const [profile, setProfile] = useState<Pick<Profile, "first_name" | "last_name"> | null>(null);
   const [sourceDraft, setSourceDraft] = useState("");
   const [sourceError, setSourceError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
       }
       api.list("document_version", { document_id: id }).then((v) => alive && setVersions(v)).catch(() => {});
       api.get("profile", 1).then((p) => alive && setProfile(p)).catch(() => {});
-      if (doc.application_id) api.applicationGet(doc.application_id).then((a) => alive && setCompany(a.company_name)).catch(() => {});
+      if (doc.application_id) api.applicationGet(doc.application_id).then((a) => { if (alive) { setCompany(a.company_name); setJobText(a.job_description); } }).catch(() => {});
       if (doc.last_compile_ok) api.latexPdf(id).then((b) => alive && setPdf(b)).catch(() => {});
     })().catch((e) => alive && setLoadError(errorMessage(e)));
     return () => {
@@ -406,6 +408,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     { id: "files", label: "Dateien" },
     { id: "versions", label: "Versionen" },
     { id: "log", label: "Protokoll" },
+    { id: "ai", label: "KI", hidden: isLatexProject },
   ];
   const showEditor = !isLatexProject && (view === "visual" || view === "split");
   const showSource = view === "source" || (isLatexProject && view === "split");
@@ -475,7 +478,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
               <MenuItem onSelect={() => void exportPdf()} disabled={!pdf || api.kind === "preview"}><FileDown className="size-4" /> PDF ({fileBase}.pdf)</MenuItem>
               <MenuItem onSelect={() => void exportLatex()} disabled={api.kind === "preview"}><FileCode2 className="size-4" /> LaTeX-Quelltext{assets.length ? " (ZIP mit Dateien)" : ""}</MenuItem>
               <MenuSeparator />
-              <MenuItem disabled><Bot className="size-4" /> KI-Assistent – Phase 3</MenuItem>
+              <MenuItem disabled={isLatexProject} onSelect={() => { enterView("visual"); setSide("ai"); }}><Bot className="size-4" /> KI-Assistent{isLatexProject ? " (nur visueller Editor)" : ""}</MenuItem>
             </MenuContent>
           </Menu>
         </div>
@@ -556,6 +559,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
                 onOpen={isLatexProject ? (a) => void openProjectFile(a) : undefined} mainActive={isLatexProject && !activeFile} />
             )}
             {side === "versions" && <VersionsPanel versions={versions} currentLatex={latex} onSave={(l) => void saveVersion(l)} onRestore={(v) => void restoreVersion(v)} />}
+            {side === "ai" && <AiTextPanel getEditor={() => editorRef.current} documentId={row.id} jobText={jobText} />}
             {side === "log" && <LogPanel result={result} onGoto={(line) => { if (view !== "source" && !isLatexProject) enterView("source"); setTimeout(() => sourceRef.current?.gotoLine(line), 50); }} />}
           </div>
         </aside>

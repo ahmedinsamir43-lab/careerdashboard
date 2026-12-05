@@ -1,4 +1,4 @@
-import { Award, Briefcase, ChevronDown, ChevronUp, FolderKanban, GraduationCap, Languages, Pencil, Plus, Trash2, UserRound, Wrench } from "lucide-react";
+import { Award, Briefcase, ChevronDown, ChevronUp, FileUp, FolderKanban, GraduationCap, Languages, Pencil, Plus, Trash2, UserRound, Wrench } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { EntityMap, Profile, Skill, SkillCategory } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -6,6 +6,7 @@ import { fmtDate } from "@/lib/domain/format";
 import { useData } from "@/lib/useData";
 import { mutate } from "@/store";
 import { Topbar } from "@/components/layout";
+import { CvImportDialog } from "@/features/ai/CvImport";
 import { Badge, Button, Card, CardHeader, ConfirmDeleteButton, Dialog, EmptyState, Field, Input, Select, Spinner, Textarea, Tooltip, cn } from "@/components/ui";
 
 // --------------------------------------------------------------------------- Feldschemata
@@ -353,9 +354,12 @@ function SkillsCard() {
 const LANGUAGE_LABEL: Record<string, string> = { native: "Muttersprache" };
 
 export function ProfilePage() {
+  const [importOpen, setImportOpen] = useState(false);
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="My Profile" subtitle="Master-Profil – zentrale, wahrheitsgetreue Datenbasis für Matching und Dokumente" />
+      <Topbar title="My Profile" subtitle="Master-Profil – zentrale, wahrheitsgetreue Datenbasis für Matching und Dokumente"
+        actions={<Button size="sm" onClick={() => setImportOpen(true)}><FileUp className="size-4" />Lebenslauf importieren</Button>} />
+      <CvImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
       <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
         <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="space-y-4">

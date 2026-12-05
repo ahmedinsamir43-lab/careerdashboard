@@ -557,3 +557,151 @@ export interface FeedFilter {
   remote?: string;
   limit?: number;
 }
+
+// ----------------------------------------------------------------------------- KI & Matching (Phase 3)
+
+export type AiJobStatus = "queued" | "running" | "done" | "error" | "cancelled";
+export type AiAgentKey = "job_analyst" | "profile_matcher" | "text_editor" | "cv_import";
+
+export interface AiJob {
+  id: number;
+  agent: string;
+  status: AiJobStatus;
+  priority: number;
+  ref_type: string;
+  ref_id: number | null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  output: any;
+  error: string;
+  cached: boolean;
+  provider: string;
+  model: string;
+  attempts: number;
+  tokens_in: number | null;
+  tokens_out: number | null;
+  duration_ms: number | null;
+  cost_eur: number;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  input?: unknown;
+}
+
+export interface AiMode {
+  key: "eco" | "balanced" | "performance";
+  label: string;
+  description: string;
+  num_ctx: number;
+  num_thread: number | null;
+  keep_alive: string;
+  min_free_mb: number;
+}
+
+export interface AiAgentInfo {
+  key: string;
+  name: string;
+  description: string;
+  /** null = verfügbar, sonst geplante Phase */
+  phase: number | null;
+}
+
+export interface AiStatusInfo {
+  reachable: boolean;
+  version: string | null;
+  error: string | null;
+  models: { name: string; size: number }[];
+  configured_model: string;
+  model: string | null;
+  default_model: string;
+  mode: AiMode["key"];
+  modes: AiMode[];
+  paused: boolean;
+  current: number | null;
+  waiting: string;
+  free_memory_mb: number;
+  queue: { queued: number; running: number; done: number; error: number; cancelled: number; tokens_in: number; tokens_out: number; cost_eur: number; cached: number };
+  agents: AiAgentInfo[];
+  budget: { limit_eur: number; spent_eur: number; note: string };
+  providers: { key: string; name: string; enabled: boolean; cost: string; reason?: string }[];
+}
+
+export interface AiJobEvent {
+  id: number;
+  agent: string;
+  status: AiJobStatus | "waiting";
+  ref_type: string;
+  ref_id: number | null;
+  message: string;
+}
+
+export interface AiTokenEvent {
+  id: number;
+  chars: number;
+  tail: string;
+}
+
+export type ReqStatus = "met" | "partial" | "missing";
+
+export interface MatchRequirement {
+  id: number;
+  text: string;
+  category: string;
+  must: boolean;
+  status: ReqStatus;
+  evidence: string[];
+}
+
+export interface MatchReportData {
+  score: number | null;
+  categories: { key: string; label: string; weight: number; score: number | null; count: number }[];
+  requirements: MatchRequirement[];
+  keywords: [string, boolean][];
+  missing_must: string[];
+  suggestions: string[];
+  notes: string[];
+  method: string;
+}
+
+export interface ProfileMatcherOutput {
+  assessments: { id: number; status: ReqStatus; evidence: string; reasoning?: string; evidence_verified?: boolean }[];
+  overall: number;
+  summary: string;
+  _warnings?: string[];
+}
+
+export interface MatchResult {
+  id: number;
+  rule_score: number | null;
+  ai_score: number | null;
+  hybrid_score: number | null;
+  report: MatchReportData;
+  ai_job_id: number | null;
+  created_at: string;
+  ai: {
+    job_id: number;
+    status: AiJobStatus;
+    error: string;
+    model: string;
+    tokens_in: number | null;
+    tokens_out: number | null;
+    duration_ms: number | null;
+    output: ProfileMatcherOutput | null;
+  } | null;
+}
+
+export interface MatchWeight {
+  key: string;
+  label: string;
+  weight: number;
+}
+
+export interface CvImportData {
+  headline?: string;
+  summary?: string;
+  experience: { company: string; title: string; location?: string; start_date?: string | null; end_date?: string | null; current?: boolean; description?: string }[];
+  education: { institution: string; degree?: string; field?: string; start_date?: string | null; end_date?: string | null; grade?: string }[];
+  skills: { name: string; category?: string }[];
+  languages: { language: string; level?: string }[];
+  certificates?: { name: string; issuer?: string }[];
+  _warnings?: string[];
+}

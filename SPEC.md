@@ -46,7 +46,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - J4 Job Discovery: Suchprofile (DE/EN-Titel aus Master-Profil, Regionen, Radius, Gehalt, Branche, Karrierestufe, Remote/Hybrid, Ausschlüsse, Quellen, Zeitplan), Watchlist, Feed mit Favoriten/Ausblenden, quellenübergreifende Dubletten, Erkennung bekannter/abgelaufener/bereits beworbener Stellen, Benachrichtigungen.
 - J5 Modulare Source-Adapter mit Zulässigkeitsregel je Quelle: **automatisch** nur offizielle Schnittstellen (Jobsuche-API der Bundesagentur, ATS-APIs Greenhouse/Lever/Personio/SmartRecruiters), Feeds und Karriereseiten mit erlaubender robots.txt; **Import/assistiert** für Portale mit Automatisierungsverbot (Indeed, StepStone, LinkedIn, XING, stellenanzeigen.de): Job-Alert-E-Mails, MCP-Connector-Export, URL/Text, assistierter Browsermodus (Nutzer navigiert, App liest nur die geöffnete Seite). Keine Umgehung von Captchas, Zugriffsbeschränkungen oder Bot-Schutz; blockierte Abrufe werden gemeldet, nicht wiederholt.
 - J6 Niemals Versand ohne ausdrückliche Freigabe; keine automatische Bewerbung, keine Formularbefüllung, kein Dokumentenupload.
-- J7 Pipeline: Extraktion (Titel, Unternehmen, Ort, Aufgaben, Anforderungen, Gehalt, Datum, Original-URL) → Normalisierung → Dedupe → regelbasierter Vorfilter → erklärbarer Score + Skill-Lücken (KI-Matching ab Phase 3) → Feed → Übernahme als Bewerbungsentwurf (+ Dokumente aus Master).
+- J7 Pipeline: Extraktion (Titel, Unternehmen, Ort, Aufgaben, Anforderungen, Gehalt, Datum, Original-URL) → Normalisierung → Dedupe → regelbasierter Vorfilter → erklärbarer Score + Skill-Lücken (Profil-Matching mit optionaler KI für Bewerbungen, Phase 3) → Feed → Übernahme als Bewerbungsentwurf (+ Dokumente aus Master).
 - J8 Ressourcen: sequenzielle Läufe, höchstens ein Browser (Playwright-Sidecar, optional, Leerlauf-Ende), Antwort-Cache, Höflichkeitspause, SQLite. Indeed-MCP: in Claude nutzbar, für eigenständige Apps Authentifizierung/Nutzungsbedingungen ungeprüft → nur Import, keine Abhängigkeit.
 
 ## 5 Master-Profil & Matching (P)
@@ -54,7 +54,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - P1 Profil: Personendaten, Ausbildung, Erfahrung, Projekte, Zertifikate, Skills, Sprachen, Interessen, Gehalt, Ziele.
 - P2 Import bestehender PDF/DOCX/LaTeX-Lebensläufe.
 - P3 Experience Library: Problem, Aufgabe, Vorgehen, Methoden, Technologien, Ergebnis, messbarer Nutzen.
-- P4 Hybride Matching-Engine (Regeln + semantische KI); Regeln funktionieren ohne KI.
+- P4 Hybride Matching-Engine (Regeln + semantische KI); Regeln funktionieren ohne KI. Hybrid = 60 % Regeln + 40 % KI (KI-Teil aus Einzelbewertungen mit geprüften Belegen; Gesamturteil des Modells nur informativ).
 - P5 Gewichtung (editierbar): Fachkompetenz 30 %, Erfahrung 25 %, Technik 20 %, Ausbildung 10 %, Soft Skills 10 %, Sonstiges 5 %.
 - P6 Kompetenzmatrix, Skill-Gaps, Keywords, Pflichtanforderungen, Begründungen, Verbesserungsvorschläge.
 - P7 Profil-Matching ≠ Dokumenten-Matching; keine erfundenen Qualifikationen; kein „echter ATS-Score“.

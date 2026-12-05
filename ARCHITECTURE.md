@@ -39,21 +39,25 @@
 | 6 | **Statushistorie als eigene Tabelle**, Funnel = höchste erreichte Stufe | Ehrliche Quoten auch bei übersprungenen Stufen und späteren Absagen | Nur aktueller Status (verliert Informationen) |
 | 7 | **Kein Router, Zustand per zustand**, Seiten lazy geladen | Wenige Top-Level-Seiten; kleiner Start-Footprint | react-router |
 | 8 | **Radix-Primitives + eigene shadcn-artige Komponenten** (`components/ui.tsx`) | Barrierefreiheit (Dialog, Menü, Tooltip) ohne schweres UI-Framework | MUI/Ant (Gewicht, Look) |
-| 9 | **Ollama-Probe ohne HTTP-Bibliothek**, nur Loopback | Keine zusätzliche Abhängigkeit in Phase 1; SSRF ausgeschlossen | reqwest (kommt mit Phase 3 für Streaming) |
+| 9 | **Ollama-Probe ohne HTTP-Bibliothek**, nur Loopback | Keine zusätzliche Abhängigkeit in Phase 1; SSRF ausgeschlossen | reqwest (Phase 3 nutzt das vorhandene `ureq` blockierend im Worker-Thread) |
 | 10 | **Browser-Vorschau-Backend** (localStorage) | UI-Entwicklung/E2E im Browser ohne Desktop-Build; klar als Vorschau gekennzeichnet | Mock-Daten im UI (verboten) |
 | 11 | **NSIS (currentUser) + MSI** | Installation ohne Adminrechte; Daten in `%APPDATA%` bleiben bei Update/Deinstallation | Nur MSI |
 | 12 | **Job Discovery: Zulässigkeit je Quelle im Code** (`Access::Automated/ImportOnly/Import`) | Portale mit Automatisierungsverbot technisch ausgeschlossen statt per Konvention | Generischer Scraper für alle Portale |
 | 13 | **Playwright als optionaler Node-Sidecar** (JSON-Zeilen über stdin/stdout, installierter Edge/Chrome, `playwright-core` ohne Browser-Download) | Nur bei Bedarf, ein Prozess, kein Chromium im Installer (8 GB RAM, Größe) | Browser im Installer bündeln; KI-Browsersteuerung |
 | 14 | **Indeed-MCP nur als Import** | Connector funktioniert in Claude; Auth/AGB für eigenständige Apps ungeprüft, keine Abhängigkeit von Drittanbieter-Verfügbarkeit | Direkter MCP-Client in der App |
 | 15 | **Score nur über bewertbare Kriterien** | Fehlende Angaben (Teildaten aus Job-Alerts) senken den Score nicht künstlich; Erklärung je Komponente | Fehlendes = 0 Punkte |
+| 16 | **KI-Warteschlange in SQLite + genau ein Worker-Thread** (Condvar, Status je Auftrag, Cache per Hash aus Agent+Modell+Eingabe) | Sequenzielle Inferenz (8 GB), überlebt Neustarts, nachvollziehbare Messwerte | In-Memory-Queue; parallele Inferenz |
+| 17 | **Strukturierte Ausgabe dreifach abgesichert**: Ollama `format` = JSON-Schema → eigener Schema-Validator → Belegprüfung (Wörter müssen in Anzeige/Profil/Lebenslauf vorkommen; neue Zahlen werden markiert) | Kleine Modelle halluzinieren; Unbelegtes wird verworfen bzw. herabgestuft statt übernommen | Freitext-Antworten; Vertrauen auf das Modell |
+| 18 | **Agenten ohne Werkzeuge**, externe Inhalte in `<<<DATEN … DATEN>>>` (Marker im Inhalt neutralisiert) | Prompt-Injection kann keine Aktion auslösen; Ergebnisse sind nur Vorschläge | Tool-Calling-Agenten |
+| 19 | **Hybrid-Score 60/40**, KI-Teil aus Einzelbewertungen (gleiche Gewichtung wie Regeln) | Erklärbar und reproduzierbar; Gesamturteil des Modells nur Information | Modell-Gesamtzahl als Score |
+| 20 | **Lebenslauf-Import über KI mit Vorschau** (Text lokal: PDF.js, DOCX in Rust, TEX/TXT) | Lebensläufe sind zu heterogen für Regeln; Übernahme nur nach Bestätigung, transaktional, Dubletten (Skills/Sprachen) übersprungen | Regelparser mit falscher Sicherheit |
 
 ## Geplante Bausteine (ab Phase 2)
 
 - **Document Studio:** Dokumentenmodell (JSON, versioniert in SQLite) → Tiptap-Editor auf A4-Seiten → deterministischer LaTeX-Generator
   (Template-Mapping, unbekannte Makros als „Raw-Blöcke“ erhalten) → Rust-Compiler-Runner (eine Instanz, Timeout, `-no-shell-escape`,
   isoliertes Temp-Verzeichnis) → PDF.js-Vorschau der echten Ausgabe.
-- **KI:** Provider-Trait (Ollama zuerst, Cloud optional/budgetgesperrt), persistente Job-Queue in SQLite, sequenzieller Worker,
-  JSON-Schema-Validierung der Antworten, Agenten als Konfiguration (Prompt, Schemas, erlaubte Tools).
+- **KI (umgesetzt):** `ai/ollama.rs` (Provider) → `ai/agents.rs` (Prompt, Schema, Nachprüfung) → `ai/queue.rs` (Warteschlange, Worker, Events `ai-job`/`ai-token`) → `matching.rs` (Regeln, Berichte, Hybrid). Cloud-Provider nur als gesperrte Einträge (Budget 0 €).
 - **Job Discovery (umgesetzt):** Adapter liefern `JobPosting` → Vorfilter → `upsert_postings` (Transaktion; bekannt/Dublette per Fingerabdruck Firma+Titel+Ort bzw. Titelähnlichkeit; vollständigere Fassung wird kanonisch; Abgleich mit Bewerbungen) → Score. Läufe in Hintergrundthread, Fortschritt per Tauri-Event, Zeitplan-Thread (5 min) nur bei laufender App.
 - **Workflows:** Graph (React Flow) als JSON; Engine in Rust auf der Job-Queue, idempotente externe Aktionen (Dedup-Schlüssel), Schrittlimit gegen Endlosschleifen.
 - **Integrationen:** OAuth 2.0 PKCE mit Loopback-Redirect, Tokens im Windows Credential Manager (`keyring`).

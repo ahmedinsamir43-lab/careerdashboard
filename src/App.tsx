@@ -15,6 +15,7 @@ const WorkflowCenter = lazy(() => import("./features/workflows/WorkflowCenter").
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 import { useApp } from "./store";
 import { startMonitor } from "./features/discovery/monitor";
+import { startAi } from "./features/ai/store";
 
 export default function App() {
   const page = useApp((s) => s.page);
@@ -24,6 +25,7 @@ export default function App() {
   useEffect(() => {
     void loadSettings();
     startMonitor();
+    startAi();
   }, [loadSettings]);
 
   // Tastenkürzel: Strg+N = neue Bewerbung
