@@ -7,6 +7,7 @@ pub mod error;
 pub mod google;
 pub mod inbox;
 pub mod latex;
+pub mod mail;
 pub mod matching;
 pub mod net;
 pub mod system;
@@ -27,7 +28,7 @@ pub fn run() {
             let db = db::Db::open(&data_dir.join(DB_FILE))?;
             // Reste abgebrochener Kompilierungen aufräumen
             let _ = std::fs::remove_dir_all(data_dir.join("compile"));
-            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), data_dir });
+            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), mail: Default::default(), data_dir });
             commands::discovery::start_scheduler(app.handle().clone());
             commands::ai::start_worker(app.handle().clone());
             Ok(())
@@ -102,6 +103,9 @@ pub fn run() {
             commands::inbox::google_clear_client,
             commands::inbox::google_connect,
             commands::inbox::google_cancel_connect,
+            commands::inbox::imap_status,
+            commands::inbox::imap_connect,
+            commands::inbox::imap_disconnect,
             commands::inbox::google_disconnect,
             commands::inbox::mail_sync,
             commands::inbox::mail_import_text,

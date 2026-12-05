@@ -18,6 +18,7 @@ import { JobAnalyst, MatchingPanel } from "../ai/MatchingPanel";
 import { AppointmentDialog, emptyAppointment, fromAppointment, type AppointmentDraft } from "../calendar/AppointmentDialog";
 import { DraftEditor, createFromTemplate } from "../inbox/DraftEditor";
 import { CATEGORY } from "../inbox/categories";
+import { mailAccounts, sendVia } from "../inbox/sync";
 
 type Tab = "overview" | "job" | "matching" | "documents" | "tasks" | "appointments" | "mails" | "notes" | "history";
 
@@ -346,13 +347,13 @@ function AppointmentsTab({ appId }: { appId: number }) {
 function MailsTab({ appId }: { appId: number }) {
   const mails = useData(() => api.inboxList({ application_id: appId, limit: 100 }), [appId]);
   const drafts = useData(() => api.draftsList({ applicationId: appId }), [appId]);
-  const google = useData(() => api.googleStatus(), []);
+  const accounts = useData(() => mailAccounts(), []);
   const navigate = useApp((s) => s.navigate);
   const followups = drafts.data?.filter((d) => d.reply_to_email_id == null) ?? [];
   return (
     <div className="space-y-4" data-testid="application-mails">
       <div className="flex items-center gap-2">
-        <p className="flex-1 text-[0.786rem] text-muted">Zugeordnete E-Mails (Gmail oder Import). Zuordnung und Antworten in der Inbox.</p>
+        <p className="flex-1 text-[0.786rem] text-muted">Zugeordnete E-Mails (Gmail, GMX/WEB.DE oder Import). Zuordnung und Antworten in der Inbox.</p>
         <Button size="sm" onClick={() => void createFromTemplate("followup", null, appId)}><Mail className="size-4" />Nachfass-E-Mail entwerfen</Button>
       </div>
       {mails.data?.length === 0 && <EmptyState icon={<Mail className="size-5" />} title="Keine E-Mails zugeordnet" />}
@@ -365,7 +366,7 @@ function MailsTab({ appId }: { appId: number }) {
           </button>
         ))}
       </div>
-      {followups.map((d) => <DraftEditor key={d.id} draft={d} connected={!!google.data?.accounts.length} intent="followup" />)}
+      {followups.map((d) => <DraftEditor key={d.id} draft={d} via={sendVia(accounts.data)} intent="followup" />)}
     </div>
   );
 }

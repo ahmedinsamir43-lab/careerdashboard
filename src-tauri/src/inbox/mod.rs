@@ -649,7 +649,7 @@ pub fn mailto(conn: &Connection, id: i64) -> AppResult<String> {
 }
 
 /// Versand über Gmail – nur freigegebene Entwürfe, nur mit verbundenem Konto.
-pub fn send_draft(g: &Google, db: &Db, id: i64) -> AppResult<Value> {
+pub fn send_draft(g: &Google, mail: &crate::mail::Mail, db: &Db, id: i64) -> AppResult<Value> {
     let (to, subject, body, status, reply_id): (String, String, String, String, Option<i64>) = db
         .conn()
         .query_row("SELECT to_addr, subject, body, status, reply_to_email_id FROM email_drafts WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
@@ -658,14 +658,26 @@ pub fn send_draft(g: &Google, db: &Db, id: i64) -> AppResult<Value> {
     if status != "approved" {
         return validation("Versand erst nach ausdrücklicher Freigabe möglich");
     }
-    let account: Option<(String,)> = db.conn().query_row("SELECT email FROM mail_accounts WHERE status = 'connected' ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?,))).optional()?;
-    let (account,) = account.ok_or_else(|| AppError::Validation("Kein Google-Konto verbunden – Entwurf über „Im Mailprogramm öffnen“ versenden".into()))?;
+    // Konto: das, über das die beantwortete E-Mail kam; sonst das erste verbundene
+    let account: Option<(i64, String, String)> = db
+        .conn()
+        .query_row(
+            "SELECT id, provider, email FROM mail_accounts ORDER BY (id = (SELECT account_id FROM emails WHERE id = ?1)) DESC, (status = 'connected') DESC, id LIMIT 1",
+            [reply_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let (account_id, provider, account) = account.ok_or_else(|| AppError::Validation("Kein E-Mail-Konto verbunden – Entwurf über „Im Mailprogramm öffnen“ versenden".into()))?;
     let (in_reply_to, thread) = match reply_id {
         Some(r) => db.conn().query_row("SELECT message_id, CASE WHEN source = 'gmail' THEN thread_id ELSE '' END FROM emails WHERE id = ?1", [r], |x| Ok((x.get::<_, String>(0)?, x.get::<_, String>(1)?))).optional()?.unwrap_or_default(),
         None => Default::default(),
     };
-    let mime = gmail::build_mime(&gmail::Outgoing { from: "", to: &to, subject: &subject, body: &body, in_reply_to: &in_reply_to, })?;
-    match gmail::send(g, &account, &mime, &thread) {
+    let sent = if provider == "imap" {
+        mail.send(db, account_id, &to, &subject, &body, &in_reply_to)
+    } else {
+        gmail::build_mime(&gmail::Outgoing { from: "", to: &to, subject: &subject, body: &body, in_reply_to: &in_reply_to }).and_then(|mime| gmail::send(g, &account, &mime, &thread)).map(|_| ())
+    };
+    match sent {
         Ok(_) => {
             db.conn().execute("UPDATE email_drafts SET status = 'sent', sent_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), error = '' WHERE id = ?1", [id])?;
         }
@@ -713,9 +725,11 @@ pub struct MailSync {
     pub new: usize,
     pub auto_status: usize,
     pub run_id: i64,
+    /// Fehler einzelner Konten, wenn mehrere abgeglichen werden
+    pub errors: Vec<String>,
 }
 
-fn query_terms(conn: &Connection) -> AppResult<(Vec<String>, Vec<String>)> {
+pub(crate) fn query_terms(conn: &Connection) -> AppResult<(Vec<String>, Vec<String>)> {
     let mut companies = Vec::new();
     let mut domains = Vec::new();
     for a in load_apps(conn)? {
@@ -881,7 +895,7 @@ mod tests {
         let d = draft_create(&db.conn(), Some(s.id), Some(1), "hr@muster.de", t["subject"].as_str().unwrap(), body).unwrap();
         let id = d["id"].as_i64().unwrap();
         let g = Google::new(Endpoints::mock("http://127.0.0.1:9"), Arc::new(MemStore::default()));
-        assert!(send_draft(&g, &db, id).unwrap_err().to_string().contains("Freigabe"));
+        assert!(send_draft(&g, &crate::mail::Mail::new(std::sync::Arc::new(crate::google::MemStore::default()), None, None), &db, id).unwrap_err().to_string().contains("Freigabe"));
         draft_approve(&db.conn(), id, true).unwrap();
         // Änderung hebt Freigabe auf
         let d = draft_update(&db.conn(), id, "hr@muster.de", "Re: Einladung", "Gern.\n\n[Deine Antwort]").unwrap();
@@ -889,7 +903,7 @@ mod tests {
         assert!(draft_approve(&db.conn(), id, true).unwrap_err().to_string().contains("Platzhalter"));
         draft_update(&db.conn(), id, "hr@muster.de", "Re: Einladung", "Gern komme ich.").unwrap();
         assert_eq!(draft_approve(&db.conn(), id, true).unwrap()["status"], "approved");
-        assert!(send_draft(&g, &db, id).unwrap_err().to_string().contains("Kein Google-Konto"));
+        assert!(send_draft(&g, &crate::mail::Mail::new(std::sync::Arc::new(crate::google::MemStore::default()), None, None), &db, id).unwrap_err().to_string().contains("Kein E-Mail-Konto"));
         let m = mailto(&db.conn(), id).unwrap();
         assert!(m.starts_with("mailto:hr@muster.de?subject=Re%3A%20Einladung&body=Gern%20komme%20ich."), "{m}");
         assert!(draft_create(&db.conn(), None, None, "kaputt", "x", "y").is_err());
@@ -935,7 +949,7 @@ mod tests {
         let d = draft_create(&db.conn(), Some(eid), Some(1), "hr@muster.de", "Re: Eingangsbestätigung", "Vielen Dank!").unwrap();
         let id = d["id"].as_i64().unwrap();
         draft_approve(&db.conn(), id, true).unwrap();
-        assert_eq!(send_draft(&g, &db, id).unwrap()["status"], "sent");
+        assert_eq!(send_draft(&g, &crate::mail::Mail::new(std::sync::Arc::new(crate::google::MemStore::default()), None, None), &db, id).unwrap()["status"], "sent");
         assert!(draft_update(&db.conn(), id, "hr@muster.de", "x", "y").is_err());
     }
 }

@@ -450,6 +450,13 @@ export function createPreviewBackend(): Backend {
     },
     async googleCancelConnect() {},
     async googleDisconnect() {},
+    async imapStatus() {
+      return { accounts: [], presets: [], mock: false, keyring_available: false };
+    },
+    async imapConnect() {
+      throw desktopOnly("Kontoverbindungen");
+    },
+    async imapDisconnect() {},
     async mailSync() {
       throw desktopOnly("E-Mail-Abgleiche");
     },

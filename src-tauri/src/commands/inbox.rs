@@ -21,7 +21,7 @@ async fn blocking<T: Send + 'static>(app: AppHandle, f: impl FnOnce(&AppState) -
 pub async fn google_status(state: State<'_, AppState>) -> AppResult<Value> {
     let client = state.google.client().unwrap_or(None);
     let conn = state.db.conn();
-    let mut st = conn.prepare("SELECT id, email, status, last_error, last_sync_at, last_calendar_sync_at, created_at FROM mail_accounts ORDER BY id")?;
+    let mut st = conn.prepare("SELECT id, email, status, last_error, last_sync_at, last_calendar_sync_at, created_at FROM mail_accounts WHERE provider = 'google' ORDER BY id")?;
     let accounts: Vec<Value> = st
         .query_map([], |r| {
             Ok(json!({"id": r.get::<_, i64>(0)?, "email": r.get::<_, String>(1)?, "status": r.get::<_, String>(2)?, "last_error": r.get::<_, String>(3)?,
@@ -47,7 +47,7 @@ pub async fn google_set_client(state: State<'_, AppState>, client_id: String, cl
 
 #[tauri::command]
 pub async fn google_clear_client(state: State<'_, AppState>) -> AppResult<()> {
-    let n: i64 = state.db.conn().query_row("SELECT COUNT(*) FROM mail_accounts", [], |r| r.get(0))?;
+    let n: i64 = state.db.conn().query_row("SELECT COUNT(*) FROM mail_accounts WHERE provider = 'google'", [], |r| r.get(0))?;
     if n > 0 {
         return validation("Bitte zuerst das verbundene Konto trennen");
     }
@@ -59,7 +59,7 @@ pub async fn google_clear_client(state: State<'_, AppState>) -> AppResult<()> {
 pub async fn google_connect(app: AppHandle) -> AppResult<Value> {
     let handle = app.clone();
     blocking(app, move |st| {
-        let existing: Option<String> = st.db.conn().query_row("SELECT email FROM mail_accounts LIMIT 1", [], |r| r.get(0)).ok();
+        let existing: Option<String> = st.db.conn().query_row("SELECT email FROM mail_accounts WHERE provider = 'google' LIMIT 1", [], |r| r.get(0)).ok();
         let mock = st.google.ep.mock;
         let open = move |url: &str| -> AppResult<()> {
             if mock {
@@ -96,11 +96,31 @@ pub async fn google_cancel_connect(state: State<'_, AppState>) -> AppResult<()> 
     Ok(())
 }
 
+/// IMAP-Konten (GMX, WEB.DE): Status und Anbieter-Vorgaben.
+#[tauri::command]
+pub async fn imap_status(state: State<'_, AppState>) -> AppResult<Value> {
+    Ok(json!({"accounts": crate::mail::Mail::accounts(&state.db)?, "presets": crate::mail::PRESETS, "mock": state.mail.is_mock(), "keyring_available": state.mail.store.get("imap:probe").is_ok()}))
+}
+
+/// Verbindet ein GMX-/WEB.DE-Konto: Anmeldung prüfen, Passwort im Schlüsselspeicher ablegen.
+#[tauri::command]
+pub async fn imap_connect(app: AppHandle, email: String, password: String) -> AppResult<Value> {
+    let emitter = app.clone();
+    let r = blocking(app, move |st| st.mail.connect(&st.db, &email, &password)).await;
+    let _ = emitter.emit(EV_INBOX, ());
+    r
+}
+
+#[tauri::command]
+pub async fn imap_disconnect(app: AppHandle, account_id: i64) -> AppResult<()> {
+    blocking(app, move |st| st.mail.disconnect(&st.db, account_id)).await
+}
+
 /// Trennt das Konto: Zugriff bei Google widerrufen, Tokens löschen. E-Mails bleiben lokal erhalten.
 #[tauri::command]
 pub async fn google_disconnect(app: AppHandle, account_id: i64) -> AppResult<()> {
     blocking(app, move |st| {
-        let email: String = st.db.conn().query_row("SELECT email FROM mail_accounts WHERE id = ?1", [account_id], |r| r.get(0)).map_err(|_| AppError::NotFound(format!("Konto #{account_id}")))?;
+        let email: String = st.db.conn().query_row("SELECT email FROM mail_accounts WHERE id = ?1 AND provider = 'google'", [account_id], |r| r.get(0)).map_err(|_| AppError::NotFound(format!("Konto #{account_id}")))?;
         st.google.revoke(&email)?;
         let c = st.db.conn();
         c.execute("UPDATE appointments SET google_event_id = '', synced_at = NULL WHERE source <> 'google'", [])?;
@@ -117,7 +137,38 @@ pub async fn google_disconnect(app: AppHandle, account_id: i64) -> AppResult<()>
 pub async fn mail_sync(app: AppHandle, trigger: Option<String>) -> AppResult<inbox::MailSync> {
     let trigger = if trigger.as_deref() == Some("auto") { "auto" } else { "manual" };
     let emitter = app.clone();
-    let r = blocking(app, move |st| inbox::sync_gmail(&st.google, &st.db, trigger)).await;
+    let r = blocking(app, move |st| {
+        let has_google: bool = st.db.conn().query_row("SELECT EXISTS(SELECT 1 FROM mail_accounts WHERE provider = 'google')", [], |r| r.get(0))?;
+        let mut total: Option<inbox::MailSync> = None;
+        let mut errors = Vec::new();
+        if has_google {
+            match inbox::sync_gmail(&st.google, &st.db, trigger) {
+                Ok(s) => total = Some(s),
+                Err(e) => errors.push(format!("Gmail: {e}")),
+            }
+        }
+        match st.mail.sync_all(&st.db, trigger) {
+            Ok(Some(s)) => {
+                let t = total.get_or_insert_with(Default::default);
+                t.fetched += s.fetched;
+                t.new += s.new;
+                t.auto_status += s.auto_status;
+                t.run_id = s.run_id;
+                errors.extend(s.errors);
+            }
+            Ok(None) => {}
+            Err(e) => errors.push(e.to_string()),
+        }
+        match total {
+            Some(mut t) => {
+                t.errors = errors;
+                Ok(t)
+            }
+            None if !errors.is_empty() => Err(AppError::Internal(errors.join(" · "))),
+            None => validation("Kein E-Mail-Konto verbunden"),
+        }
+    })
+    .await;
     let _ = emitter.emit(EV_INBOX, ());
     r
 }
@@ -238,7 +289,7 @@ pub async fn draft_approve(state: State<'_, AppState>, id: i64, approved: bool) 
 
 #[tauri::command]
 pub async fn draft_send(app: AppHandle, id: i64) -> AppResult<Value> {
-    blocking(app, move |st| inbox::send_draft(&st.google, &st.db, id)).await
+    blocking(app, move |st| inbox::send_draft(&st.google, &st.mail, &st.db, id)).await
 }
 
 #[tauri::command]
@@ -316,7 +367,7 @@ pub async fn google_calendar_sync(app: AppHandle, trigger: Option<String>) -> Ap
         let (account_id, email): (i64, String) = st
             .db
             .conn()
-            .query_row("SELECT id, email FROM mail_accounts ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
+            .query_row("SELECT id, email FROM mail_accounts WHERE provider = 'google' ORDER BY id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?)))
             .map_err(|_| AppError::Validation("Kein Google-Konto verbunden".into()))?;
         let run = inbox::run_start(&st.db.conn(), Some(account_id), "calendar", trigger)?;
         let res = gcal::sync(&st.google, &email, &st.db, 60);

@@ -1,4 +1,4 @@
-/** Antwortentwurf: bearbeiten → ausdrücklich freigeben → senden (Gmail) oder im Mailprogramm öffnen. */
+/** Antwortentwurf: bearbeiten → ausdrücklich freigeben → senden (Gmail bzw. GMX/WEB.DE per SMTP) oder im Mailprogramm öffnen. */
 import { Check, ExternalLink, Send, ShieldCheck, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
@@ -37,7 +37,8 @@ export async function createFromTemplate(intent: DraftIntent, emailId: number | 
   });
 }
 
-export function DraftEditor({ draft, email, connected, intent }: { draft: EmailDraft; email?: EmailDetail | null; connected: boolean; intent?: DraftIntent }) {
+/** `via`: Anbieter des Versandkontos (z. B. „Gmail“, „GMX“) – `null` ohne verbundenes Konto. */
+export function DraftEditor({ draft, email, via, intent }: { draft: EmailDraft; email?: EmailDetail | null; via: string | null; intent?: DraftIntent }) {
   const toast = useApp((s) => s.toast);
   const [f, setF] = useState({ to: draft.to_addr, subject: draft.subject, body: draft.body });
   const [approveOpen, setApproveOpen] = useState(false);
@@ -125,8 +126,8 @@ export function DraftEditor({ draft, email, connected, intent }: { draft: EmailD
             <>
               <Button size="sm" variant="ghost" onClick={() => void mutate(() => api.draftApprove(draft.id, false), "Freigabe zurückgenommen")}><Undo2 className="size-3.5" />Freigabe zurücknehmen</Button>
               <Button size="sm" onClick={() => void mutate(() => api.draftMailto(draft.id))}><ExternalLink className="size-3.5" />Im Mailprogramm öffnen</Button>
-              <Button size="sm" variant="primary" loading={busy} disabled={!connected} title={connected ? undefined : "Kein Google-Konto verbunden – „Im Mailprogramm öffnen“ nutzen"} onClick={() => void send()}>
-                <Send className="size-3.5" />Über Gmail senden
+              <Button size="sm" variant="primary" loading={busy} disabled={!via} title={via ? undefined : "Kein E-Mail-Konto verbunden – „Im Mailprogramm öffnen“ nutzen"} onClick={() => void send()}>
+                <Send className="size-3.5" />Über {via ?? "Konto"} senden
               </Button>
             </>
           ) : (

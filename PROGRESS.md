@@ -1,6 +1,12 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert)
+
+### GMX / WEB.DE (Nutzerwunsch: Hauptkonto GMX)
+- Eigener IMAP-/SMTP-Client (rustls): nur feste Anbieter-Vorgaben, IMAP schreibgeschützt (`EXAMINE`, `BODY.PEEK`), eingeschränkte Suche wie Gmail, Job-Alerts übersprungen, inkrementell per UID; Versand freigegebener Entwürfe per SMTP (STARTTLS-Pflicht) über das Konto der beantworteten E-Mail; Passwort nur im Schlüsselspeicher.
+- Migration 0006 baut `mail_accounts`/`emails` neu (CHECK-Constraints); Migrationslauf dafür FK-sicher gemacht (Test: Verweise bleiben erhalten). Google-Abfragen auf `provider = 'google'` eingeschränkt.
+- Tests: `cargo test` 91/91 (+2 zuschaltbar) · Clippy sauber · Vitest 40/40 · Typecheck/Build OK · `e2e/desktop-gmx.mjs` gegen IMAP/SMTP-Attrappe 29/29, 2 Läufe stabil · `desktop-inbox.mjs` (Google) weiterhin 31/31.
+- Nicht verifiziert: echte GMX-Server (Hosts laut Anbieter-Hilfe, TLS, Anwendungspasswort, Suchverhalten) – im Container kein Zugriff.
 
 ### Portalsuche (Opt-in, Nutzerentscheidung)
 - StepStone, Indeed, LinkedIn: öffentliche Ergebnisliste über den Sidecar, Parser in Rust (DOM, eingebettete Daten, JSON-LD, Link-Fallback), Einwilligung mit Risikohinweis, ≤ 2 Seiten je Portal/Lauf, 10–20 s Abstand, Cache, Sperre ⇒ 24 h Pause, keine Umgehung.
@@ -89,4 +95,5 @@
 3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed).
 4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen).
 5. Google-Client anlegen (README) und Verbindung mit echtem Konto testen; unter Windows `cargo test keyring_roundtrip_real -- --ignored`.
-6. Nächstes Paket: GMX-Anbindung (IMAP/SMTP, Nutzerwunsch), danach Phase 5 (Workflow Center).
+6. GMX-Konto verbinden (README: „POP3/IMAP Abruf“ erlauben, ggf. Anwendungspasswort) und ersten Abruf/Versand mit echtem Konto prüfen.
+7. Nächstes Paket: Phase 5 (Workflow Center).

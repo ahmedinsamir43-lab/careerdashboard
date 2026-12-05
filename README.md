@@ -13,7 +13,7 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 - **Matching:** regelbasierte Kompetenzmatrix je Bewerbung (ohne KI), editierbare Gewichte, optional KI-Einschätzung mit Belegprüfung (Hybrid 60/40) – kein „ATS-Score“.
 - **Lokale KI (optional, 0 €):** Ollama mit sequenzieller Warteschlange (Workflow Center), Job Analyst, Dokument-Assistent im Editor als annehm-/verwerfbare Vorschläge, Modi Eco/Balanced/Performance.
 - **Portalsuche (Opt-in):** liest auf Wunsch öffentliche Ergebnislisten von StepStone, Indeed und LinkedIn (ohne Login, gedrosselt, Pause bei Sperre). Verstößt gegen deren Nutzungsbedingungen – standardmäßig aus, Aktivierung nur mit Risikobestätigung; benötigt die Browser-Einrichtung (Node.js + playwright-core).
-- **Inbox:** E-Mails einfügen/.eml importieren oder (optional) aus Gmail abrufen; regelbasierte Klassifikation mit Begründung, Zuordnung zur Bewerbung, Statusvorschläge (automatisch nur per Regel), erkannte Termine, Antwortentwürfe mit Freigabe vor dem Versand, Sync-Verlauf.
+- **Inbox:** E-Mails einfügen/.eml importieren oder (optional) aus Gmail bzw. GMX/WEB.DE abrufen; regelbasierte Klassifikation mit Begründung, Zuordnung zur Bewerbung, Statusvorschläge (automatisch nur per Regel), erkannte Termine, Antwortentwürfe mit Freigabe vor dem Versand, Sync-Verlauf.
 - **Calendar:** Monat/Woche/Tag/Liste mit Interviews, Fristen, Aufgaben, Vorbereitungszeiten, Konfliktprüfung, Erinnerungen, ICS-Import/-Export, optional Google-Kalender-Abgleich.
 - **Settings:** Dark/Light, Schriftgröße, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.
 - **Shell:** Ressourcenmonitor (RAM/CPU/App/DB/Speicher), KI-Verbindungsstatus, Benachrichtigungen (fällige Aufgaben, Termine, Fristen).
@@ -41,6 +41,14 @@ Berechtigungen: `gmail.readonly` (nur bewerbungsbezogene Suche, keine Job-Alerts
 `calendar.events` (eigene Termine hochladen, fremde 60 Tage schreibgeschützt). Grenzen: Im Modus „Testing“ läuft der Zugriff laut Google nach
 7 Tagen ab (dann neu verbinden); Anhänge werden nicht heruntergeladen. **Bei geschlossener App** findet kein Abruf und keine Erinnerung statt –
 Termine im Google Kalender erinnern weiter über Google. Trennen widerruft den Zugriff und entfernt die Google-Kopien fremder Termine; lokale Daten bleiben.
+
+## GMX / WEB.DE verbinden (optional, kostenlos)
+1. Im Webmail: Einstellungen → **POP3/IMAP Abruf** → Zugriff über externe Programme erlauben.
+2. Mit Zwei-Faktor-Anmeldung ein **Anwendungspasswort** erstellen.
+3. *Settings → E-Mail-Konto: GMX / WEB.DE*: Adresse und Passwort eintragen → „Verbinden & prüfen“ (Passwort im Windows-Anmeldeinformationsspeicher).
+
+Abruf per IMAP nur lesend (nichts wird als gelesen markiert, verschoben oder gelöscht), gleiche eingeschränkte Suche wie bei Gmail, keine Job-Alerts;
+Versand freigegebener Antworten per SMTP (STARTTLS). Kein Kalenderzugriff. Gegen die echten GMX-Server noch nicht live geprüft.
 
 ## Aus dem Quellcode bauen
 Voraussetzungen: Node.js ≥ 20, Rust (stable), unter Windows die [Tauri-Voraussetzungen](https://v2.tauri.app/start/prerequisites/)

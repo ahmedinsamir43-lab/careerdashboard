@@ -396,6 +396,7 @@ dependencies = [
  "quick-xml 0.37.5",
  "regex",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -408,6 +409,7 @@ dependencies = [
  "thiserror 2.0.21",
  "ureq",
  "url",
+ "webpki-roots 0.26.11",
  "zip",
 ]
 

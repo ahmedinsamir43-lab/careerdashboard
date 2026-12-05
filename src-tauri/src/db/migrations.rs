@@ -8,6 +8,7 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (3, "discovery", include_str!("../../migrations/0003_discovery.sql")),
     (4, "ai", include_str!("../../migrations/0004_ai.sql")),
     (5, "inbox_calendar", include_str!("../../migrations/0005_inbox_calendar.sql")),
+    (6, "imap", include_str!("../../migrations/0006_imap.sql")),
 ];
 
 pub fn migrate(conn: &mut Connection) -> AppResult<()> {
@@ -26,15 +27,78 @@ pub fn migrate(conn: &mut Connection) -> AppResult<()> {
             "Datenbankschema (v{current}) ist neuer als diese App-Version (v{latest}). Bitte App aktualisieren."
         )));
     }
-    for (version, name, sql) in MIGRATIONS.iter().filter(|m| m.0 > current) {
-        let tx = conn.transaction()?;
-        tx.execute_batch(sql)?;
-        tx.execute("INSERT INTO schema_migrations (version, name) VALUES (?1, ?2)", (version, name))?;
-        tx.commit()?;
+    if MIGRATIONS.iter().all(|m| m.0 <= current) {
+        return Ok(());
     }
-    Ok(())
+    // Verfahren nach SQLite-Doku („Making Other Kinds Of Table Schema Changes“): Fremdschlüssel während
+    // der Migration aus (Tabellen-Neuaufbau löst sonst ON-DELETE-Aktionen aus), danach prüfen, dann wieder an.
+    let fk_on: bool = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0))?;
+    conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
+    let res = (|| -> AppResult<()> {
+        for (version, name, sql) in MIGRATIONS.iter().filter(|m| m.0 > current) {
+            let tx = conn.transaction()?;
+            tx.execute_batch(sql)?;
+            let violations: i64 = tx.prepare("PRAGMA foreign_key_check")?.query_map([], |_| Ok(()))?.count() as i64;
+            if violations > 0 {
+                return Err(AppError::Internal(format!("Migration {version} ({name}) verletzt {violations} Fremdschlüssel – abgebrochen")));
+            }
+            tx.execute("INSERT INTO schema_migrations (version, name) VALUES (?1, ?2)", (version, name))?;
+            tx.commit()?;
+        }
+        Ok(())
+    })();
+    if fk_on {
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    }
+    res
 }
 
 pub fn schema_version(conn: &Connection) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COALESCE(MAX(version), 0) FROM schema_migrations", [], |r| r.get(0))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Migration 0006 baut `emails`/`mail_accounts` neu auf – Verweise (Entwürfe, Termine, Sync-Läufe)
+    /// und Daten müssen erhalten bleiben, Fremdschlüssel danach wieder aktiv sein.
+    #[test]
+    fn rebuild_keeps_references() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("PRAGMA foreign_keys = ON; CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT '')").unwrap();
+        for (v, n, sql) in MIGRATIONS.iter().filter(|m| m.0 <= 5) {
+            conn.execute_batch(sql).unwrap();
+            conn.execute("INSERT INTO schema_migrations (version, name) VALUES (?1, ?2)", (v, n)).unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO companies (name) VALUES ('Muster GmbH');
+             INSERT INTO applications (company_id, position, status) VALUES (1, 'Data Analyst', 'applied');
+             INSERT INTO mail_accounts (provider, email) VALUES ('google', 'a@gmail.com');
+             INSERT INTO emails (account_id, source, external_id, subject, received_at, application_id) VALUES (1, 'gmail', 'g1', 'Einladung', '2026-12-01T10:00:00Z', 1);
+             INSERT INTO email_drafts (application_id, reply_to_email_id, to_addr, body) VALUES (1, 1, 'hr@muster.de', 'Hallo');
+             INSERT INTO appointments (application_id, title, kind, starts_at, email_id) VALUES (1, 'Interview', 'interview', '2026-12-10T14:00', 1);
+             INSERT INTO sync_runs (account_id, kind) VALUES (1, 'mail');",
+        )
+        .unwrap();
+        migrate(&mut conn).unwrap();
+        let fk: bool = conn.query_row("PRAGMA foreign_keys", [], |r| r.get(0)).unwrap();
+        assert!(fk, "Fremdschlüssel wieder aktiv");
+        let refs: (Option<i64>, Option<i64>, Option<i64>, Option<i64>) = conn
+            .query_row(
+                "SELECT (SELECT reply_to_email_id FROM email_drafts), (SELECT email_id FROM appointments), (SELECT account_id FROM sync_runs), (SELECT application_id FROM emails)",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(refs, (Some(1), Some(1), Some(1), Some(1)));
+        conn.execute("INSERT INTO mail_accounts (provider, email, preset) VALUES ('imap', 'b@gmx.de', 'gmx')", []).unwrap();
+        conn.execute("INSERT INTO emails (account_id, source, external_id, received_at) VALUES (2, 'imap', '1:5', '2026-12-01T10:00:00Z')", []).unwrap();
+        assert!(conn.execute("INSERT INTO mail_accounts (provider, email, preset) VALUES ('imap', 'c@x.de', 'frei')", []).is_err(), "nur feste Vorgaben");
+        // Verweise zeigen auf die neue Tabelle: Löschen der E-Mail setzt Entwurf/Termin auf NULL
+        conn.execute("DELETE FROM emails WHERE id = 1", []).unwrap();
+        let after: Option<i64> = conn.query_row("SELECT reply_to_email_id FROM email_drafts", [], |r| r.get(0)).unwrap();
+        assert_eq!(after, None);
+        assert!(conn.execute("INSERT INTO email_drafts (reply_to_email_id) VALUES (999)", []).is_err(), "Fremdschlüssel greifen");
+    }
 }

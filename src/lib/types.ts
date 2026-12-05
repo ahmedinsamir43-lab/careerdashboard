@@ -724,7 +724,7 @@ export type MailCategory = "invitation" | "rejection" | "confirmation" | "reques
 
 export interface EmailRow {
   id: number;
-  source: "gmail" | "import";
+  source: "gmail" | "imap" | "import";
   from_addr: string;
   from_name: string;
   subject: string;
@@ -832,6 +832,36 @@ export interface MailSyncResult {
   new: number;
   auto_status: number;
   run_id: number;
+  /** Fehler einzelner Konten (andere Konten wurden trotzdem abgerufen) */
+  errors: string[];
+}
+
+/** Feste Anbieter-Vorgabe für IMAP/SMTP (GMX, WEB.DE) */
+export interface ImapPreset {
+  key: string;
+  name: string;
+  imap: [string, number];
+  smtp: [string, number];
+  domains: string[];
+  help: string;
+}
+
+export interface ImapAccount {
+  id: number;
+  email: string;
+  preset: string;
+  provider: string;
+  status: "connected" | "error";
+  last_error: string;
+  last_sync_at: string | null;
+  created_at: string;
+}
+
+export interface ImapStatus {
+  accounts: ImapAccount[];
+  presets: ImapPreset[];
+  mock: boolean;
+  keyring_available: boolean;
 }
 
 export interface CalSyncResult {

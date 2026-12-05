@@ -8,7 +8,7 @@ use serde_json::{json, Value};
 pub const MAX_PER_SYNC: usize = 200;
 
 /// Stichwörter, die auf Bewerbungs-Korrespondenz hindeuten. Job-Alerts werden bewusst nicht gesucht.
-const KEYWORDS: &[&str] = &[
+pub const KEYWORDS: &[&str] = &[
     "bewerbung", "\"ihre bewerbung\"", "\"deine bewerbung\"", "vorstellungsgespräch", "bewerbungsgespräch", "einladung", "absage", "eingangsbestätigung", "kennenlernen",
     "application", "\"your application\"", "interview", "\"thank you for applying\"", "\"job offer\"", "recruiting", "talent",
 ];

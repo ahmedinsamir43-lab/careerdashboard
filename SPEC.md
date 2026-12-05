@@ -83,6 +83,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - I3 Kalender: Monat/Woche/Tag/Liste; Interviews, Fristen, Aufgaben, Erinnerungen, Vorbereitungszeiten; Terminerkennung aus E-Mails; Konfliktprüfung; lokaler Kalender; ICS-Import/-Export.
 - I4 Manuelle Alternativen ohne Konto; OAuth-Einrichtung und Limits dokumentieren; Verhalten bei geschlossener App transparent.
 - I5 (Nutzerentscheidung 2026-12-05) Job-Alert-E-Mails sind **kein** Weg der Stellensuche: die Gmail-Suche fragt keine Alerts ab, kein automatischer Alert-Import. Der manuelle Alert-Import bleibt erhalten, ist aber standardmäßig ausgeblendet (`discovery.show_alert_import`).
+- I7 (Nutzerwunsch 2026-12-05, umgesetzt) GMX/WEB.DE als E-Mail-Konto über IMAP (nur lesend, gleiche eingeschränkte Suche, keine Job-Alerts) und SMTP (nur freigegebene Entwürfe); Anmeldung mit Konto- bzw. Anwendungspasswort (Passwort im OS-Schlüsselspeicher), feste Serververgaben, kein Kalender.
 - I6 Statusänderung aus E-Mails automatisch nur bei aktivierter Regel, Erkennung ≥ 80 % und eindeutiger Zuordnung (≥ 0,8); sonst nur Vorschlag. Entwürfe: Entwurf → Freigabe (Häkchen) → Versand; jede Änderung hebt die Freigabe auf, Platzhalter `[…]` sperren die Freigabe.
 
 ## 8 Interview Center (V)

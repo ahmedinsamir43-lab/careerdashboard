@@ -67,8 +67,12 @@ Status: ✅ erledigt & getestet · 🟡 teilweise · ⬜ offen. Spezifikations-I
 3. ✅ Sidecar: `fetch` mit `wait`/`settle`/`light` (keine Bilder/Medien/Schriften), Seitentext für die Sperr-Erkennung
 4. ✅ UI: Einwilligungsdialog mit Risiken, Portale im Suchprofil, Pause-Anzeige; Desktop-E2E mit echtem Chromium gegen Portal-Attrappe
 
-## GMX (IMAP/SMTP) ⬜
-Nutzerwunsch 2026-12-05: Hauptkonto GMX. IMAP lesend (eingeschränkte Suche), SMTP nur für freigegebene Entwürfe, Passwort im Schlüsselspeicher.
+## GMX (IMAP/SMTP) ✅ (gegen echte GMX-Server nicht verifiziert ⬜)
+Nutzerwunsch 2026-12-05: Hauptkonto GMX.
+1. ✅ Migration 0006 (`provider` 'imap', Vorgabe, UIDVALIDITY/letzte UID; `emails.source` 'imap'); Migrationslauf FK-sicher
+2. ✅ `mail/`: TLS-Verbindung (rustls), IMAP-Client (AUTHENTICATE PLAIN, EXAMINE, UID SEARCH mit Literalen, UID FETCH BODY.PEEK), SMTP (STARTTLS-Pflicht), feste Vorgaben GMX/gmx.com/WEB.DE
+3. ✅ Abruf (eingeschränkte Suche, Job-Alerts übersprungen, inkrementell, ≤ 200), Versand über das Konto der beantworteten E-Mail, `mail_sync` über alle Konten mit Fehlern je Konto
+4. ✅ UI: Karte „E-Mail-Konto: GMX / WEB.DE“, Inbox/Entwürfe/Bewerbung kontoübergreifend, Sync-Verlauf mit Konto; Desktop-E2E gegen IMAP/SMTP-Attrappe
 
 ## Phase 5 – Workflow Center (W) ⬜ · Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

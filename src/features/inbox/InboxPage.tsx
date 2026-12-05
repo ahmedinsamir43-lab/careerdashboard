@@ -1,4 +1,4 @@
-/** Inbox (I2): bewerbungsrelevante E-Mails – Gmail (optional) oder Import (.eml / eingefügt). */
+/** Inbox (I2): bewerbungsrelevante E-Mails – Gmail, GMX/WEB.DE (optional) oder Import (.eml / eingefügt). */
 import {
   Archive, ArchiveRestore, ArrowRight, CalendarPlus, Clipboard, FileUp, History, Inbox, Info, Mail, MailOpen, Paperclip, RefreshCw, Search, Sparkles,
 } from "lucide-react";
@@ -12,7 +12,7 @@ import { mutate, useApp } from "@/store";
 import { Badge, Button, Dialog, EmptyState, Field, Input, Select, Spinner, Textarea, Tooltip, cn } from "@/components/ui";
 import { ConflictList, useConflicts } from "@/features/calendar/AppointmentDialog";
 import { DraftEditor, INTENTS, createFromTemplate } from "./DraftEditor";
-import { syncAll, useInbox } from "./sync";
+import { mailAccounts, sendVia, syncAll, useInbox, type ConnectedAccount } from "./sync";
 import { CATEGORY } from "./categories";
 
 
@@ -34,8 +34,8 @@ export function InboxPage() {
   }, [query]);
   const filter: InboxFilter = { category, query: q, archived: quick === "archived", unassigned: quick === "unassigned", open_suggestions: quick === "suggestions" };
   const list = useData(() => api.inboxList(filter), [JSON.stringify(filter)]);
-  const google = useData(() => api.googleStatus(), []);
-  const account = google.data?.accounts[0];
+  const accounts = useData(() => mailAccounts(), []);
+  const connected = accounts.data ?? [];
 
   const sync = async () => {
     try {
@@ -56,14 +56,14 @@ export function InboxPage() {
         <div className="mr-auto">
           <h1 className="text-[1.5rem] font-semibold tracking-tight">Inbox</h1>
           <p className="text-[0.857rem] text-muted">
-            {account ? <>Verbunden mit {account.email}{account.last_sync_at ? ` · letzter Abruf ${fmtDateTime(account.last_sync_at)}` : ""}</> : "Kein Konto verbunden – E-Mails als .eml importieren oder einfügen. Google-Anbindung optional unter Einstellungen."}
+            {connected.length ? <>Verbunden mit {connected.map((a) => `${a.email} (${a.provider}${a.last_sync_at ? `, letzter Abruf ${fmtDateTime(a.last_sync_at)}` : ""})`).join(" · ")}</> : "Kein Konto verbunden – E-Mails als .eml importieren oder einfügen. Gmail bzw. GMX/WEB.DE optional unter Einstellungen."}
           </p>
-          {account?.status === "error" && <p className="text-[0.786rem] text-danger">{account.last_error}</p>}
+          {connected.filter((a) => a.status === "error").map((a) => <p key={a.id} className="text-[0.786rem] text-danger">{a.email}: {a.last_error}</p>)}
         </div>
         <Button size="sm" variant="ghost" onClick={() => setHistoryOpen(true)}><History className="size-4" />Verlauf</Button>
         <Button size="sm" onClick={() => setPasteOpen(true)}><Clipboard className="size-4" />Einfügen</Button>
         <Button size="sm" onClick={() => void importFiles()}><FileUp className="size-4" />.eml importieren</Button>
-        {account && <Button size="sm" variant="primary" loading={syncing} onClick={() => void sync()}><RefreshCw className="size-4" />Abrufen</Button>}
+        {connected.length > 0 && <Button size="sm" variant="primary" loading={syncing} onClick={() => void sync()}><RefreshCw className="size-4" />Abrufen</Button>}
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(320px,420px)_1fr] gap-4">
         <div className="flex min-h-0 flex-col rounded-xl border border-line bg-card">
@@ -91,7 +91,7 @@ export function InboxPage() {
           </div>
         </div>
         <div className="min-h-0 overflow-y-auto rounded-xl border border-line bg-card">
-          {selected ? <MailDetail id={selected} connected={!!account} onGone={() => setSelected(null)} /> : (
+          {selected ? <MailDetail id={selected} accounts={connected} onGone={() => setSelected(null)} /> : (
             <div className="p-10"><EmptyState icon={<Mail className="size-5" />} title="E-Mail auswählen">Klassifikation und Zuordnung erfolgen regelbasiert und lokal; Statusänderungen nur nach Bestätigung (oder per aktivierter Regel).</EmptyState></div>
           )}
         </div>
@@ -122,7 +122,7 @@ function MailRow({ m, active, onClick }: { m: EmailRow; active: boolean; onClick
   );
 }
 
-function MailDetail({ id, connected, onGone }: { id: number; connected: boolean; onGone: () => void }) {
+function MailDetail({ id, accounts, onGone }: { id: number; accounts: ConnectedAccount[]; onGone: () => void }) {
   const { data: m, error } = useData(() => api.inboxGet(id), [id]);
   const apps = useData(() => api.applicationOverview(false), []);
   const openDetail = useApp((s) => s.openDetail);
@@ -145,7 +145,7 @@ function MailDetail({ id, connected, onGone }: { id: number; connected: boolean;
             </Button>
           </Tooltip>
         </div>
-        <p className="text-[0.821rem] text-muted">{m.from_name ? `${m.from_name} <${m.from_addr}>` : m.from_addr} · {fmtDateTime(m.received_at)} · {m.source === "gmail" ? "Gmail" : "Import"}</p>
+        <p className="text-[0.821rem] text-muted">{m.from_name ? `${m.from_name} <${m.from_addr}>` : m.from_addr} · {fmtDateTime(m.received_at)} · {m.source === "gmail" ? "Gmail" : m.source === "imap" ? "IMAP" : "Import"}</p>
       </div>
 
       <div className="grid gap-3 rounded-xl border border-line bg-bg/40 p-3 sm:grid-cols-2">
@@ -215,7 +215,7 @@ function MailDetail({ id, connected, onGone }: { id: number; connected: boolean;
             <Button key={x.id} size="sm" variant="ghost" onClick={async () => { setIntent(x.id); await createFromTemplate(x.id, m.id, m.application_id); }}>{x.label}</Button>
           ))}
         </div>
-        {m.drafts.map((d) => <DraftEditor key={d.id} draft={d} email={m} connected={connected} intent={intent} />)}
+        {m.drafts.map((d) => <DraftEditor key={d.id} draft={d} email={m} via={sendVia(accounts, m.source)} intent={intent} />)}
         {m.drafts.length > 0 && <p className="flex items-center gap-1 text-[0.714rem] text-subtle"><Sparkles className="size-3" />Vorlagen sind regelbasiert; die optionale KI-Überarbeitung ist ein Vorschlag und wird vor der Übernahme angezeigt.</p>}
       </div>
 
@@ -290,12 +290,13 @@ function SyncHistory({ open, onClose }: { open: boolean; onClose: () => void }) 
       description="Automatische Abgleiche laufen nur, solange CAREER OS geöffnet und das Fenster sichtbar ist.">
       {!rows.length ? <EmptyState title="Noch keine Abgleiche" /> : (
         <table className="w-full text-[0.786rem]" data-testid="sync-history">
-          <thead className="text-left text-subtle"><tr><th className="py-1">Zeit</th><th>Art</th><th>Auslöser</th><th>Status</th><th className="text-right">Geprüft</th><th className="text-right">Neu</th><th className="pl-3">Hinweis</th></tr></thead>
+          <thead className="text-left text-subtle"><tr><th className="py-1">Zeit</th><th>Art</th><th>Konto</th><th>Auslöser</th><th>Status</th><th className="text-right">Geprüft</th><th className="text-right">Neu</th><th className="pl-3">Hinweis</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-line">
                 <td className="py-1 tabular-nums">{fmtDateTime(r.started_at)}</td>
                 <td>{KIND[r.kind]}</td>
+                <td className="max-w-[160px] truncate text-muted">{r.account || "–"}</td>
                 <td>{TRIG[r.trigger]}</td>
                 <td className={cn(r.status === "error" ? "text-danger" : r.status === "ok" ? "text-success" : "text-muted")}>{r.status === "ok" ? "erfolgreich" : r.status === "error" ? "Fehler" : "läuft"}</td>
                 <td className="text-right tabular-nums">{r.fetched}</td>

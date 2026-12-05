@@ -118,8 +118,8 @@ try {
   await click("//*[@data-testid='approve-dialog']//input[@type='checkbox']");
   await click("//div[@role='dialog']//button[normalize-space()='Freigeben']");
   await waitFor(has('[data-testid=draft-editor]', 'freigegeben'), 'freigegeben');
-  // Ohne Konto: Gmail-Versand deaktiviert, Alternative Mailprogramm vorhanden
-  R.ohne_konto_kein_versand = await js("return [...document.querySelectorAll('[data-testid=draft-editor] button')].find((b) => b.textContent.includes('Über Gmail senden'))?.disabled === true");
+  // Ohne Konto: Versand deaktiviert, Alternative Mailprogramm vorhanden
+  R.ohne_konto_kein_versand = await js("return [...document.querySelectorAll('[data-testid=draft-editor] button')].find((b) => b.textContent.includes('Über Konto senden'))?.disabled === true");
   const draftId = (await invoke('drafts_list', { emailId: null, applicationId: muster })).ok?.[0]?.id;
   const early = await invoke('draft_send', { id: draftId });
   R.backend_verweigert_ohne_konto = !!early.err;

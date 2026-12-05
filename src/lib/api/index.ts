@@ -37,6 +37,7 @@ import type {
   GoogleStatus,
   InboxFilter,
   MailSyncResult,
+  ImapStatus,
   SyncRunRow,
 } from "../types";
 import { createPreviewBackend } from "./preview";
@@ -139,6 +140,9 @@ export interface Backend {
   googleConnect(): Promise<{ id: number; email: string }>;
   googleCancelConnect(): Promise<void>;
   googleDisconnect(accountId: number): Promise<void>;
+  imapStatus(): Promise<ImapStatus>;
+  imapConnect(email: string, password: string): Promise<{ id: number; email: string; provider: string; messages: number }>;
+  imapDisconnect(accountId: number): Promise<void>;
   mailSync(trigger?: "manual" | "auto"): Promise<MailSyncResult>;
   mailImportText(raw: string): Promise<{ stored: { id: number; category: string; application_id: number | null; auto_status: string | null } | null }>;
   mailImportFiles(): Promise<{ files: number; new: number; duplicates: number; errors: string[] }>;
@@ -272,6 +276,9 @@ function createTauriBackend(): Backend {
     googleConnect: () => call("google_connect"),
     googleCancelConnect: () => call("google_cancel_connect"),
     googleDisconnect: (accountId) => call("google_disconnect", { accountId }),
+    imapStatus: () => call("imap_status"),
+    imapConnect: (email, password) => call("imap_connect", { email, password }),
+    imapDisconnect: (accountId) => call("imap_disconnect", { accountId }),
     mailSync: (trigger) => call("mail_sync", { trigger: trigger ?? null }),
     mailImportText: (raw) => call("mail_import_text", { raw }),
     mailImportFiles: () => call("mail_import_files"),

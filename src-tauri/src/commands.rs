@@ -19,6 +19,7 @@ pub struct AppState {
     pub discovery: crate::discovery::runner::Discovery,
     pub ai: crate::ai::queue::Queue,
     pub google: crate::google::Google,
+    pub mail: crate::mail::Mail,
     pub data_dir: PathBuf,
 }
 

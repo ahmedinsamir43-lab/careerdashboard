@@ -1,6 +1,7 @@
 /**
  * Hintergrundaufgaben der Inbox – laufen nur, solange das App-Fenster sichtbar ist (8-GB-Regel):
- * - automatischer Gmail-/Kalender-Abgleich im eingestellten Intervall (nur mit verbundenem Konto)
+ * - automatischer E-Mail-Abgleich (Gmail, GMX/WEB.DE) und Google-Kalender-Abgleich im eingestellten
+ *   Intervall (nur mit verbundenem Konto)
  * - In-App-Erinnerungen an Termine
  * - Zähler (ungelesen, offene Vorschläge) für die Navigation
  * Bei geschlossener App findet nichts statt; Erinnerungen auf anderen Geräten nur über Google Kalender.
@@ -39,6 +40,32 @@ export const useInbox = create<InboxState>((set) => ({
   },
 }));
 
+/** Verbundene E-Mail-Konten aller Anbieter (Google + IMAP), sortiert wie die Kontowahl beim Versand. */
+export interface ConnectedAccount {
+  id: number;
+  email: string;
+  kind: "google" | "imap";
+  provider: string;
+  status: "connected" | "error";
+  last_error: string;
+  last_sync_at: string | null;
+}
+
+export async function mailAccounts(): Promise<ConnectedAccount[]> {
+  const [g, i] = await Promise.all([api.googleStatus(), api.imapStatus()]);
+  return [
+    ...g.accounts.map((a) => ({ id: a.id, email: a.email, kind: "google" as const, provider: "Gmail", status: a.status, last_error: a.last_error, last_sync_at: a.last_sync_at })),
+    ...i.accounts.map((a) => ({ id: a.id, email: a.email, kind: "imap" as const, provider: a.provider, status: a.status, last_error: a.last_error, last_sync_at: a.last_sync_at })),
+  ].sort((a, b) => a.id - b.id);
+}
+
+/** Über welches Konto ein Entwurf versendet würde (wie `inbox::send_draft`): Konto der beantworteten E-Mail, sonst das erste. */
+export function sendVia(accounts: ConnectedAccount[] | null | undefined, source?: string): string | null {
+  if (!accounts?.length) return null;
+  const match = source === "gmail" ? accounts.find((a) => a.kind === "google") : source === "imap" ? accounts.find((a) => a.kind === "imap") : undefined;
+  return (match ?? accounts[0]).provider;
+}
+
 let started = false;
 let lastReminderCheck = new Date();
 
@@ -51,11 +78,15 @@ export async function syncAll(trigger: "manual" | "auto"): Promise<string | null
     const m = await api.mailSync(trigger);
     let msg = `${m.new} neue E-Mail${m.new === 1 ? "" : "s"}`;
     if (m.auto_status) msg += `, ${m.auto_status} Status automatisch gesetzt`;
-    try {
-      const c = await api.googleCalendarSync(trigger);
-      msg += ` · Kalender: ${c.pushed} hochgeladen, ${c.pulled} übernommen`;
-    } catch (e) {
-      msg += ` · Kalender: ${errorMessage(e)}`;
+    if (m.errors?.length) msg += ` · Fehler: ${m.errors.join("; ")}`;
+    // Kalenderabgleich nur mit Google-Konto (GMX/WEB.DE: kein Kalenderzugriff)
+    if ((await api.googleStatus()).accounts.length) {
+      try {
+        const c = await api.googleCalendarSync(trigger);
+        msg += ` · Kalender: ${c.pushed} hochgeladen, ${c.pulled} übernommen`;
+      } catch (e) {
+        msg += ` · Kalender: ${errorMessage(e)}`;
+      }
     }
     useApp.getState().invalidate();
     return msg;
@@ -83,8 +114,7 @@ async function tick() {
     const settings = await api.settingsGetAll();
     const minutes = Number(settings[SETTING_AUTO_SYNC] ?? 0);
     if (minutes > 0 && Date.now() - useInbox.getState().lastAuto >= minutes * 60_000) {
-      const g = await api.googleStatus();
-      if (g.accounts.length) {
+      if ((await mailAccounts()).length) {
         const msg = await syncAll("auto");
         if (msg && /^[1-9]/.test(msg)) useApp.getState().toast("info", `Automatischer Abgleich: ${msg}`);
       } else {
