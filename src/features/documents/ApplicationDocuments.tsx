@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { FilePlus2, FileStack, FileText, Star } from "lucide-react";
+import { FilePlus2, FileStack, FileText, Star, Wand2 } from "lucide-react";
 import { Badge, Button, EmptyState, Spinner } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { mutate, useApp } from "@/store";
 import { fmtDateTime } from "@/lib/domain/format";
@@ -13,12 +13,30 @@ import { copyForApplication, NewDocumentDialog } from "./DocumentsPage";
 export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
   const openDocument = useApp((s) => s.openDocument);
   const openBundles = useApp((s) => s.openBundles);
+  const toast = useApp((s) => s.toast);
   const [newOpen, setNewOpen] = useState(false);
-  const { data: docs } = useData(() => api.list("document", { application_id: app.id }), [app.id]);
+  const [ver, setVer] = useState(0);
+  const [preparing, setPreparing] = useState(false);
+  const { data: docs } = useData(() => api.list("document", { application_id: app.id }), [app.id, ver]);
   const { data: masters } = useData(() => api.list("document", { is_master: true }), []);
   const { data: templates } = useData(() => api.list("template"), []);
   if (!docs || !masters) return <Spinner />;
   const missingKinds = masters.filter((m) => !docs.some((d) => d.parent_id === m.id));
+  const hasMuster = masters.some((m) => m.kind === "cv" || m.kind === "cover_letter");
+
+  // Lebenslauf + Anschreiben aus den Mustern erstellen und an die Anzeige anpassen
+  const prepare = async () => {
+    setPreparing(true);
+    try {
+      const r = await api.tailorPrepare(app.id);
+      for (const d of r.documents) toast(d.status === "no_master" ? "error" : "success", d.message);
+      setVer((v) => v + 1);
+    } catch (e) {
+      toast("error", errorMessage(e));
+    } finally {
+      setPreparing(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -45,6 +63,10 @@ export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" loading={preparing} disabled={!hasMuster} onClick={() => void prepare()} data-testid="tailor-prepare"
+          title={hasMuster ? "Kopien deiner Master-Dokumente anlegen und an die Stellenanzeige anpassen (Platzhalter, Datum, Reihenfolge, Kenntnisse)" : "Zuerst im Document Studio einen Lebenslauf bzw. ein Anschreiben als Master markieren"}>
+          <Wand2 className="size-4" /> Aus Muster erstellen &amp; anpassen
+        </Button>
         {missingKinds.map((m) => (
           <Button key={m.id} size="sm" onClick={async () => {
             const doc = await mutate(() => copyForApplication(m, app), "Kopie erstellt");
@@ -53,7 +75,7 @@ export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
             <Star className="size-4 text-warning" /> Kopie von „{m.title}“
           </Button>
         ))}
-        <Button size="sm" variant="primary" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> Neues Dokument</Button>
+        <Button size="sm" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> Neues Dokument</Button>
         <Button size="sm" onClick={() => openBundles(app.id)} data-testid="open-bundles"><FileStack className="size-4" /> Bewerbungsmappe (PDF)</Button>
       </div>
       <NewDocumentDialog open={newOpen} onOpenChange={setNewOpen} templates={templates ?? []} apps={[]} masters={masters} fixedApplication={app} />

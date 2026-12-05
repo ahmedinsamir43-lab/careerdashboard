@@ -15,7 +15,7 @@ pub fn builtins() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "application_pipeline",
             "Neue Bewerbung → Unterlagen vorbereiten",
-            "Anzeige → Matching → Analyse → Recherche → Lebenslauf/Anschreiben → Prüfung → Freigabe → PDF → Aufgabe „absenden“. Bei niedrigem Score nur eine Prüfaufgabe.",
+            "Anzeige → Matching → Analyse → Recherche → Lebenslauf/Anschreiben aus Muster → an Anzeige anpassen → Prüfung → Freigabe → PDF → Aufgabe „absenden“. Bei niedrigem Score nur eine Prüfaufgabe.",
             json!({"nodes": [
                 {"id": "t", "type": "trigger.application_created", "x": 0, "y": 0},
                 {"id": "match", "type": "action.match_rules", "x": 0, "y": 110, "continue_on_error": true},
@@ -24,16 +24,17 @@ pub fn builtins() -> Vec<(&'static str, &'static str, &'static str, Value)> {
                 {"id": "research", "type": "agent.research", "x": -160, "y": 440},
                 {"id": "cv", "type": "action.generate_document", "label": "Lebenslauf erzeugen", "x": -160, "y": 550, "config": {"kind": "cv"}, "continue_on_error": true},
                 {"id": "letter", "type": "action.generate_document", "label": "Anschreiben erzeugen", "x": -160, "y": 660, "config": {"kind": "cover_letter"}, "continue_on_error": true},
-                {"id": "qa", "type": "action.qa_documents", "x": -160, "y": 770},
-                {"id": "ok", "type": "approval.manual", "x": -160, "y": 880, "config": {"message": "Unterlagen für {{company}} im Document Studio anpassen, QA-Hinweise prüfen, dann freigeben"}},
-                {"id": "pdf", "type": "action.compile_pdf", "x": -160, "y": 990, "continue_on_error": true},
-                {"id": "send", "type": "action.create_task", "label": "Aufgabe: absenden", "x": -160, "y": 1100, "config": {"title": "Bewerbung bei {{company}} absenden ({{position}})", "due_days": 2, "priority": "1"}},
+                {"id": "tailor", "type": "action.tailor_documents", "x": -160, "y": 770, "continue_on_error": true},
+                {"id": "qa", "type": "action.qa_documents", "x": -160, "y": 880},
+                {"id": "ok", "type": "approval.manual", "x": -160, "y": 990, "config": {"message": "Angepasste Unterlagen für {{company}} im Document Studio prüfen (Reiter „Anzeige“), QA-Hinweise klären, dann freigeben"}},
+                {"id": "pdf", "type": "action.compile_pdf", "x": -160, "y": 1100, "continue_on_error": true},
+                {"id": "send", "type": "action.create_task", "label": "Aufgabe: absenden", "x": -160, "y": 1210, "config": {"title": "Bewerbung bei {{company}} absenden ({{position}})", "due_days": 2, "priority": "1"}},
                 {"id": "low", "type": "action.create_task", "label": "Aufgabe: Passung prüfen", "x": 200, "y": 330, "config": {"title": "Passt {{position}} bei {{company}}? Score {{score}} – prüfen", "due_days": 3, "priority": "3"}}
             ], "edges": [
                 {"source": "t", "target": "match"}, {"source": "match", "target": "fit"},
                 {"source": "fit", "target": "analyse", "branch": "true"}, {"source": "fit", "target": "low", "branch": "false"},
                 {"source": "analyse", "target": "research"}, {"source": "research", "target": "cv"}, {"source": "cv", "target": "letter"},
-                {"source": "letter", "target": "qa"}, {"source": "qa", "target": "ok"},
+                {"source": "letter", "target": "tailor"}, {"source": "tailor", "target": "qa"}, {"source": "qa", "target": "ok"},
                 {"source": "ok", "target": "pdf", "branch": "approved"}, {"source": "pdf", "target": "send"}
             ]}),
         ),

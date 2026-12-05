@@ -33,6 +33,7 @@
 | Zeitmessung | Nur aktive Sekunden je App-Bereich (kein Erfassen anderer Programme, Fensterinhalte oder Eingaben), nur lokal, abschaltbar und löschbar; Bereich und Dauer in Rust validiert (1–300 s je Aufruf, ≤ 24 h je Tag) |
 | PDF-Anlagen / Mappe | Daten aus dem Dateiauswahldialog als Base64 (keine Pfade), Signaturprüfung, ≤ 20 MB/Datei, ≤ 80 MB/Mappe, ≤ 200 Seiten/Datei, passwortgeschützte PDFs abgelehnt, Parser-Panics abgefangen; Quell-Kataloge (OpenAction, JavaScript, AcroForm) und Seitenaktionen (`/AA`) werden nicht übernommen; Export nur per nativem Speichern-Dialog; Anzeige über PDF.js (kein Skript) |
 | Anschreiben-Agent | Eingabe nur belegte Profilfakten/Recherchezitate; Sätze mit fremden Zahlen oder nicht erfüllten Anforderungen werden entfernt und angezeigt; Einfügen ins Dokument nur per Klick |
+| Anpassung an die Anzeige | Werte aus der Bewerbung werden in LaTeX-Projekten maskiert (`\& \% \$ \# \_ \{ \}` …), nur bekannte Platzhalternamen ersetzt (LaTeX-Optionen wie `[utf8]` bleiben); Version vor jeder Übernahme in derselben Transaktion; nur Umordnen/Ergänzen aus dem Profil, keine neuen Inhalte; Auswahl-IDs begrenzt und gegen den berechneten Plan geprüft |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)

@@ -1310,3 +1310,20 @@ export interface BundleRow {
   last_built_at: string | null; pages: number | null; size: number | null; updated_at: string;
 }
 export interface BundleBuild { pages: number; size: number; parts: { title: string; pages: number; start_page: number }[]; warnings: string[] }
+
+// ----------------------------------------------------------------------------- An Anzeige anpassen
+export type TailorChangeKind = "placeholder" | "date" | "reorder_bullets" | "reorder_skills" | "add_skill" | "old_company" | "old_position";
+export interface TailorChange { id: string; kind: TailorChangeKind; label: string; before: string[]; after: string[]; default: boolean }
+export interface TailorPlan {
+  document_id: number;
+  kind: string;
+  mode: "visual" | "latex";
+  has_job: boolean;
+  changes: TailorChange[];
+  coverage: { in_document: string[]; in_profile: string[]; missing: string[] };
+  notes: string[];
+}
+export interface TailorApplied { applied: string[]; model: string; latex_source: string; version_id: number | null; updated_at: string }
+export interface TailorPrepared {
+  documents: { kind: string; document_id?: number; status: "no_master" | "kept" | "tailored"; applied?: number; message: string }[];
+}

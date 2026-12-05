@@ -2,6 +2,9 @@ import type {
   AttachmentKind,
   AttachmentRow,
   BundleBuild,
+  TailorApplied,
+  TailorPlan,
+  TailorPrepared,
   BundleItem,
   BundleRow,
   AiJob,
@@ -239,6 +242,10 @@ export interface Backend {
   bundlePdf(id: number): Promise<ArrayBuffer>;
   /** Nativer Speichern-Dialog; null = abgebrochen */
   bundleExport(id: number, fileName: string): Promise<string | null>;
+  // An Anzeige anpassen (Muster → Kopie je Bewerbung)
+  tailorPreview(documentId: number): Promise<TailorPlan>;
+  tailorApply(documentId: number, changeIds: string[]): Promise<TailorApplied>;
+  tailorPrepare(applicationId: number): Promise<TailorPrepared>;
   mailSync(trigger?: "manual" | "auto"): Promise<MailSyncResult>;
   mailImportText(raw: string): Promise<{ stored: { id: number; category: string; application_id: number | null; auto_status: string | null } | null }>;
   mailImportFiles(): Promise<{ files: number; new: number; duplicates: number; errors: string[] }>;
@@ -439,6 +446,9 @@ function createTauriBackend(): Backend {
     bundleBuild: (id) => call("bundle_build", { id }),
     bundlePdf: (id) => call("bundle_pdf", { id }),
     bundleExport: (id, fileName) => call("bundle_export", { id, fileName }),
+    tailorPreview: (documentId) => call("tailor_preview", { documentId }),
+    tailorApply: (documentId, changeIds) => call("tailor_apply", { documentId, changeIds }),
+    tailorPrepare: (applicationId) => call("tailor_prepare", { applicationId }),
     mailSync: (trigger) => call("mail_sync", { trigger: trigger ?? null }),
     mailImportText: (raw) => call("mail_import_text", { raw }),
     mailImportFiles: () => call("mail_import_files"),

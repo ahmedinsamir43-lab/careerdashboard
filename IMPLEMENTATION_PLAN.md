@@ -94,4 +94,6 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 4. ✅ Agent Cover Letter (Belegprüfung: Zahlen, fehlende Anforderungen) + Workflow-Knoten `agent.cover_letter`; Einfügen nur per Klick im Document Studio
 5. ✅ Bewerbungsmappe (Nutzerwunsch 2026-12-05): Migration 0010, PDF-Anlagen (Zeugnisse), Zusammenfügen von Anschreiben/Lebenslauf/Anlagen zu einer PDF mit Lesezeichen
 6. Verschoben auf Phase 8: Agenten Quality Assurance und Analytics; vollständige EN-Übersetzung aller Bereiche
-## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜
+## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests 🔄 · Phase 9 – Installer & Release (X) ⬜
+1. ✅ Unterlagen nach Muster an die Anzeige anpassen (Nutzerwunsch 2026-12-05): `tailor.rs`, Reiter „Anzeige“, Ein-Klick in der Bewerbung, Workflow-Baustein
+2. ⬜ Agenten Quality Assurance und Analytics · 3. ⬜ vollständige EN-Übersetzung · 4. ⬜ Sicherheits-/Performance-/Integrationstests

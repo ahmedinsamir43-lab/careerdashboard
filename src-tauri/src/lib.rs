@@ -1,6 +1,7 @@
 pub mod ai;
 pub mod analytics;
 pub mod bundle;
+pub mod tailor;
 pub mod calendar;
 pub mod commands;
 pub mod db;
@@ -59,6 +60,9 @@ pub fn run() {
             commands::bundle::bundle_build,
             commands::bundle::bundle_pdf,
             commands::bundle::bundle_export,
+            commands::tailor::tailor_preview,
+            commands::tailor::tailor_apply,
+            commands::tailor::tailor_prepare,
             commands::entity_get,
             commands::entity_create,
             commands::entity_update,

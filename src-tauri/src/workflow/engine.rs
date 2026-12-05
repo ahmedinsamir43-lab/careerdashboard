@@ -982,6 +982,7 @@ fn exec(ctx: &Ctx, rc: &mut RunCtx, n: &GNode) -> AppResult<Out> {
         }
 
         "action.generate_document" => generate_document(&mut ctx.db.conn(), rc, n),
+        "action.tailor_documents" => tailor_documents(&mut ctx.db.conn(), rc.subject.application.unwrap_or_default()),
         "action.qa_documents" => qa_documents(&ctx.db.conn(), rc.subject.application.unwrap_or_default()),
         "action.compile_pdf" => compile_pdf(ctx, rc.subject.application.unwrap_or_default()),
         "action.report" => report(&ctx.db.conn()),
@@ -1057,40 +1058,52 @@ fn generate_document(conn: &mut Connection, rc: &RunCtx, n: &GNode) -> AppResult
     let app = rc.subject.application.unwrap_or_default();
     let kind = cfg(n, "kind");
     let kind_label = catalog::NODES.iter().find(|x| x.key == "action.generate_document").and_then(|t| t.fields[0].options.iter().find(|o| o.0 == kind)).map(|o| o.1).unwrap_or("Dokument");
-    if let Some(id) = conn.query_row("SELECT id FROM documents WHERE application_id = ?1 AND kind = ?2 ORDER BY id LIMIT 1", params![app, kind], |r| r.get::<_, i64>(0)).optional()? {
-        return Ok(Out::Ok(json!({"document_id": id, "existing": true}), format!("{kind_label} #{id} für diese Bewerbung vorhanden")));
-    }
-    let master: Option<(i64, String, String, String, String, bool)> = conn
-        .query_row(
-            "SELECT id, title, mode, model, latex_source, trusted FROM documents WHERE is_master = 1 AND kind = ?1 ORDER BY updated_at DESC LIMIT 1",
-            [&kind],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
-        )
-        .optional()?;
-    let Some((mid, _mtitle, mode, model, latex, trusted)) = master else {
-        return Ok(Out::Err(format!("Kein Master-{kind_label} vorhanden – im Document Studio ein Dokument als Master markieren")));
-    };
-    let (position, company): (String, String) = conn.query_row("SELECT a.position, c.name FROM applications a JOIN companies c ON c.id = a.company_id WHERE a.id = ?1", [app], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let mut model_v: Value = serde_json::from_str(&model).unwrap_or(json!({}));
-    if matches!(kind.as_str(), "cover_letter" | "motivation") {
-        if let Some(meta) = model_v.get_mut("meta").and_then(Value::as_object_mut) {
-            let en = meta.get("language").and_then(Value::as_str) == Some("en");
-            if meta.get("recipient").and_then(Value::as_str).map_or(true, |s| s.trim().is_empty()) {
-                meta.insert("recipient".into(), json!(company));
-            }
-            meta.insert("subject".into(), json!(format!("{} {position}", if en { "Application for the position of" } else { "Bewerbung als" })));
+    let tx = conn.transaction()?;
+    let out = match crate::tailor::copy_from_master(&tx, app, &kind, kind_label)? {
+        crate::tailor::Copy::Existing(id) => Out::Ok(json!({"document_id": id, "existing": true}), format!("{kind_label} #{id} für diese Bewerbung vorhanden")),
+        crate::tailor::Copy::NoMaster => Out::Err(format!("Kein Master-{kind_label} vorhanden – im Document Studio ein Dokument als Master markieren")),
+        crate::tailor::Copy::Created(id) => {
+            effect_put(&tx, rc.id, &n.id, "document", id)?;
+            let company: String = tx.query_row("SELECT c.name FROM applications a JOIN companies c ON c.id = a.company_id WHERE a.id = ?1", [app], |r| r.get(0))?;
+            Out::Ok(json!({"document_id": id, "existing": false}), format!("{kind_label} „{kind_label} – {company}“ aus Master erstellt"))
         }
+    };
+    tx.commit()?;
+    Ok(out)
+}
+
+/// Passt alle noch unbearbeiteten Unterlagen der Bewerbung an die Anzeige an (nur vorausgewählte Änderungen).
+fn tailor_documents(conn: &mut Connection, app: i64) -> AppResult<Out> {
+    let docs: Vec<(i64, String)> = {
+        let mut st = conn.prepare("SELECT id, title FROM documents WHERE application_id = ?1 ORDER BY id")?;
+        let v = st.query_map([app], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        v
+    };
+    if docs.is_empty() {
+        return Ok(Out::Skip("Keine Unterlagen zur Bewerbung – zuerst „Dokument erzeugen“".into()));
     }
     let tx = conn.transaction()?;
-    tx.execute(
-        "INSERT INTO documents (title, kind, application_id, is_master, parent_id, mode, model, latex_source, trusted) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?7, ?8)",
-        params![format!("{kind_label} – {company}"), kind, app, mid, mode, model_v.to_string(), latex, trusted],
-    )?;
-    let id = tx.last_insert_rowid();
-    tx.execute("INSERT INTO document_assets (document_id, name, mime, size, data) SELECT ?1, name, mime, size, data FROM document_assets WHERE document_id = ?2", params![id, mid])?;
-    effect_put(&tx, rc.id, &n.id, "document", id)?;
+    let (mut done, mut kept, mut total) = (Vec::new(), Vec::new(), 0usize);
+    let mut coverage = json!(null);
+    for (id, title) in docs {
+        if !crate::tailor::untouched(&tx, id)? {
+            kept.push(title);
+            continue;
+        }
+        let a = crate::tailor::apply(&tx, id, None, "Vor Anpassung an die Anzeige (Workflow)")?;
+        if coverage.is_null() {
+            let p = crate::tailor::plan(&tx, id)?;
+            coverage = json!(p.coverage);
+        }
+        total += a.applied.len();
+        done.push(json!({"document_id": id, "title": title, "applied": a.applied}));
+    }
     tx.commit()?;
-    Ok(Out::Ok(json!({"document_id": id, "existing": false}), format!("{kind_label} „{kind_label} – {company}“ aus Master erstellt")))
+    let mut msg = format!("{} Dokument(e) angepasst, {total} Änderung(en)", done.len());
+    if !kept.is_empty() {
+        msg.push_str(&format!(" · bereits bearbeitet, nur Vorschläge im Document Studio: {}", kept.join(", ")));
+    }
+    Ok(Out::Ok(json!({"documents": done, "kept": kept, "changes": total, "coverage": coverage}), msg))
 }
 
 fn collect_text(v: &Value, out: &mut String) {

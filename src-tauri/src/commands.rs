@@ -11,6 +11,7 @@ use tauri::State;
 pub mod ai;
 pub mod analytics;
 pub mod bundle;
+pub mod tailor;
 pub mod discovery;
 pub mod inbox;
 pub mod interview;

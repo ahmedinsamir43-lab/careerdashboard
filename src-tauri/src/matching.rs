@@ -249,7 +249,7 @@ const STOP: &[&str] = &[
     "abgeschlossenes", "abgeschlossene", "fundierte", "fundiertes", "ausgeprägte", "ausgeprägtes", "hohe", "hohes", "starke", "plus",
 ];
 
-fn content_tokens(s: &str) -> Vec<String> {
+pub(crate) fn content_tokens(s: &str) -> Vec<String> {
     s.to_lowercase()
         .split(|c: char| !c.is_alphanumeric() && c != '+' && c != '#')
         .filter(|w| w.chars().count() >= 4 && !STOP.contains(w))

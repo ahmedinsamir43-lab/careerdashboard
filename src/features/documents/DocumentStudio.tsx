@@ -17,9 +17,11 @@ import { PdfView } from "./editor/PdfView";
 import { FilesPanel, LayoutPanel, LogPanel, MetaPanel, VersionsPanel } from "./panels";
 import { CoverLetterPanel } from "@/features/ai/CoverLetterPanel";
 import { AiTextPanel } from "../ai/AiTextPanel";
+import { TailorPanel } from "./TailorPanel";
+import type { TailorApplied } from "@/lib/types";
 
 type View = "visual" | "split" | "source" | "pdf";
-type Side = "meta" | "layout" | "files" | "versions" | "log" | "ai" | null;
+type Side = "meta" | "layout" | "files" | "versions" | "log" | "ai" | "tailor" | null;
 
 const AUTOSAVE_MS = 800;
 const AUTOCOMPILE_MS = 2500;
@@ -299,6 +301,16 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     toast("success", "Version wiederhergestellt");
   };
 
+  const applyTailored = (r: TailorApplied) => {
+    if (isLatexProject) setLatexSource(r.latex_source);
+    else {
+      const m = parseModel(r.model);
+      if (m) setModel(m);
+    }
+    setRow((old) => (old ? { ...old, updated_at: r.updated_at } : old));
+    api.list("document_version", { document_id: id }).then(setVersions).catch(() => {});
+  };
+
   const fileBase = exportFileName(row?.kind ?? "cv", company, profile?.first_name ?? "", profile?.last_name ?? "");
   const exportPdf = async () => {
     try {
@@ -410,6 +422,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     { id: "versions", label: "Versionen" },
     { id: "log", label: "Protokoll" },
     { id: "ai", label: "KI", hidden: isLatexProject },
+    { id: "tailor", label: "Anzeige", hidden: row?.application_id == null },
   ];
   const showEditor = !isLatexProject && (view === "visual" || view === "split");
   const showSource = view === "source" || (isLatexProject && view === "split");
@@ -564,6 +577,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
             {side === "ai" && !isLatexProject && (row.kind === "cover_letter" || row.kind === "motivation") && row.application_id != null && (
               <div className="mt-3"><CoverLetterPanel getEditor={() => editorRef.current} applicationId={row.application_id} /></div>
             )}
+            {side === "tailor" && <TailorPanel documentId={row.id} beforeLoad={flush} onApplied={applyTailored} />}
             {side === "log" && <LogPanel result={result} onGoto={(line) => { if (view !== "source" && !isLatexProject) enterView("source"); setTimeout(() => sourceRef.current?.gotoLine(line), 50); }} />}
           </div>
         </aside>

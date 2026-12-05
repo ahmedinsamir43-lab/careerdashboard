@@ -632,6 +632,15 @@ export function createPreviewBackend(): Backend {
     async bundleExport() {
       throw desktopOnly("Bewerbungsmappen");
     },
+    async tailorPreview() {
+      throw desktopOnly("Anpassungen an die Anzeige");
+    },
+    async tailorApply() {
+      throw desktopOnly("Anpassungen an die Anzeige");
+    },
+    async tailorPrepare() {
+      throw desktopOnly("Anpassungen an die Anzeige");
+    },
     async mailSync() {
       throw desktopOnly("E-Mail-Abgleiche");
     },

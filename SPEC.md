@@ -76,6 +76,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - D12 KI im Dokument (umformulieren, kürzen, übersetzen, korrigieren, stellenbezogen optimieren, Layout) als prüfbare Patches (annehmen/ablehnen); keine ungefragten Überschreibungen; keine erfundenen Erfahrungen.
 - D13 Visuell ≈ PDF; Abweichungen kennzeichnen; kompiliertes PDF ist verbindlich.
 - D14 Bewerbungsmappe (Nutzerwunsch): Anschreiben, Lebenslauf und PDF-Anlagen (Zeugnisse, Zertifikate) in frei wählbarer Reihenfolge zu einer PDF mit Lesezeichen zusammenfügen; Vorschlag je Bewerbung; nur kompilierte Dokumente; Export per Speichern-Dialog. ✅ Phase 7
+- D15 Anpassung an die Anzeige (Nutzerwunsch): Master-Dokumente sind das Muster; Kopie je Bewerbung regelbasiert anpassen (Platzhalter, Datum, Reihenfolge von Stichpunkten/Kenntnissen, belegte Profil-Skills ergänzen), jede Änderung abwählbar, Version vorher; nichts Erfundenes, unbelegte Begriffe nur melden; auch als Workflow-Baustein. ✅ Phase 8
 
 ## 7 Inbox & Kalender (I)
 
