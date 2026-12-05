@@ -704,7 +704,7 @@ fn latex_plain(s: &str) -> String {
     s.replace("\\&", "&").replace("\\#", "#").replace("\\%", "%").replace("\\_", "_").replace("\\$", "$").replace("--", "–").replace('~', " ")
 }
 
-/// Kurzname ohne Rechtsform und c/o-Zusatz („SupplyX c/o Otto GmbH“ → „SupplyX“, „Nordlicht Analytics GmbH“ → „Nordlicht Analytics“).
+/// Kurzname ohne Rechtsform und c/o-Zusatz („Lagerwerk c/o Hansa Logistik GmbH“ → „Lagerwerk“, „Nordlicht Analytics GmbH“ → „Nordlicht Analytics“).
 pub fn short_company(name: &str) -> String {
     const LEGAL: &[&str] = &["gmbh", "ag", "se", "kg", "kgaa", "ug", "mbh", "ohg", "gbr", "inc", "ltd", "llc", "plc", "e.v", "c/o"];
     let words: Vec<&str> = name.split_whitespace().collect();
@@ -866,7 +866,7 @@ fn latex_letter(run: &mut Run, src: &str) -> String {
             }
         }
     }
-    // Anrede im Stil des Musters („Liebes SupplyX-Team,“ → „Liebes Nordlicht-Analytics-Team,“)
+    // Anrede im Stil des Musters („Liebes Lagerwerk-Team,“ → „Liebes Nordlicht-Analytics-Team,“)
     if let Some((a, b)) = macro_arg(&s, "\\opening") {
         if let Some(c) = opening_regex().captures(&s[a..b]) {
             let name = c[2].trim();
