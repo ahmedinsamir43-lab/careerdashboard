@@ -21,16 +21,17 @@ Status: ✅ erledigt & getestet · 🟡 teilweise · ⬜ offen. Spezifikations-I
 - ⬜ Datenexport/-import (JSON), Wiederherstellung aus Backup in der UI, Datenlöschung
 - ✅ Windows-NSIS-Installer per Cross-Compile (mingw) gebaut · ⬜ Start/Installation **unter Windows** verifizieren (siehe `TESTING.md`)
 
-## Phase 2 – Document Studio (D1–D13) ⬜
-1. Dokumentenmodell + Tabellen `documents`, `document_versions`, `templates` (Migration 0002)
-2. Tiptap-Editor auf paginierten A4-Seiten, Toolbar, Undo/Redo, Auto-Save, Suchen/Ersetzen, Zoom
-3. Abschnitts-/Stationsoperationen, Foto
-4. Deterministischer LaTeX-Generator + Snapshot-Tests; Standard-CV/Anschreiben-Vorlage
-5. Rust-Compiler-Runner (eine Instanz, Timeout, Abbruch, Logs, kein Shell-Escape, Temp-Isolation)
-6. PDF.js-Vorschau, Split-View, letzte erfolgreiche Version
-7. LaTeX-Vorlagenimport mit Makro-Mapping, CodeMirror-Source-Editor, ZIP-Import (ZIP-Slip-Schutz)
-8. Versionshistorie, Diff, Restore, Dateinamenschema, Export
-9. Dokumente an Bewerbungskarte/Detailansicht
+## Phase 2 – Document Studio (D1–D13) ✅ (Windows/MiKTeX ⬜)
+1. ✅ Migration 0002 (`documents`, `document_versions`, `templates`, `document_assets`), Whitelist-Einträge
+2. ✅ Tiptap-Editor auf A4-Seiten mit dynamischer Seitenaufteilung (Annäherung, gekennzeichnet), Word-ähnliche Toolbar, Undo/Redo, Auto-Save, Suchen/Ersetzen, Zoom
+3. ✅ Stationen/Abschnitte einfügen, verschieben, duplizieren, löschen; Tabellen, Bilder, Links, Einzüge, Seitenumbrüche, Foto
+4. ✅ Deterministischer LaTeX-Generator + Round-Trip-Tests; Vorlagen „Lebenslauf – Klassisch“, „Anschreiben – Klassisch“ (mit pdflatex kompiliert getestet)
+5. ✅ Rust-Compiler-Runner (eine Instanz, Timeout, Abbruch, Logs/Fehlerzeilen, kein Shell-Escape, `openin/openout_any=p`, Temp-Isolation)
+6. ✅ PDF.js-Vorschau (lazy, unter App-CSP), Modi Visuell / Visuell + PDF / LaTeX / PDF, letzte erfolgreiche Version, Doppelklick PDF → Editorstelle
+7. ✅ Vorlagenimport (.tex) mit Makro-Mapping-Vorschlag (inkl. moderncv), unbekannte Makros als Roh-LaTeX erhalten; CodeMirror mit Highlighting, Autovervollständigung, Fehlerzeilen, Datei-Explorer; ZIP-Import (ZIP-Slip/-Bomben-Schutz, Freigabe vor Kompilierung)
+8. ✅ Versionen mit Diff/Restore, automatische Version bei Export; PDF-/LaTeX-(ZIP-)Export über nativen Dialog; Dateinamenschema
+9. ✅ Dokumente in Bewerbungsdetail (Kopie vom Master, Empfänger/Betreff aus Bewerbung) und Zähler auf Karten
+- ⬜ KI-Assistent im Dokument (D12) → Phase 3 · ⬜ MiKTeX unter Windows verifizieren
 
 ## Phase 3 – KI, Matching, Ressourcen (M, P4–P7, K) ⬜
 Provider-Abstraktion (Ollama), Modellerkennung, Streaming, JSON-Schema-Validierung · persistente Job-Queue, sequenzieller Worker ·

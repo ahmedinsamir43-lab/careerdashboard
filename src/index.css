@@ -172,3 +172,143 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 [data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   filter: none;
 }
+
+/* ------------------------------------------------------------------ Document Studio */
+/* Papier ist bewusst themenunabhängig weiß (Druckvorschau). */
+:root {
+  --c-paper: #ffffff;
+  --c-paper-fg: #111111;
+  --c-paper-muted: #555555;
+  --c-paper-raw: #f4f1ff;
+}
+
+.doc-canvas {
+  background: var(--c-column);
+}
+.doc-page {
+  background: var(--c-paper);
+  color: var(--c-paper-fg);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  position: relative;
+}
+.doc-page .ProseMirror {
+  outline: none;
+  hyphens: auto;
+  text-align: justify;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+.doc-page .ProseMirror p {
+  margin: 0 0 var(--doc-parskip, 4pt);
+  min-height: 1em;
+}
+.doc-page .ProseMirror h1 {
+  color: var(--doc-accent);
+  font-size: 1.2em;
+  font-weight: 700;
+  margin: 9pt 0 3pt;
+  padding-bottom: 1pt;
+  border-bottom: 0.6pt solid var(--doc-accent);
+  text-align: left;
+}
+.doc-page .ProseMirror h2 {
+  font-size: 1em;
+  font-weight: 700;
+  margin: 4pt 0 2pt;
+  text-align: left;
+}
+.doc-page .ProseMirror ul,
+.doc-page .ProseMirror ol {
+  margin: 1pt 0 3pt;
+  padding-left: 1.3em;
+}
+.doc-page .ProseMirror ul { list-style: disc; }
+.doc-page .ProseMirror ol { list-style: decimal; }
+.doc-page .ProseMirror li p { margin: 0; }
+.doc-page .ProseMirror a { color: inherit; text-decoration: underline; text-decoration-style: dotted; }
+.doc-page .ProseMirror table { width: 100%; border-collapse: collapse; margin: 2pt 0 6pt; table-layout: fixed; }
+.doc-page .ProseMirror td,
+.doc-page .ProseMirror th { vertical-align: top; padding: 1pt 4pt 1pt 0; text-align: left; border: 1px dashed rgb(0 0 0 / 0.12); }
+.doc-page .ProseMirror th { font-weight: 700; }
+.doc-page .ProseMirror td p, .doc-page .ProseMirror th p { margin: 0; }
+.doc-page .ProseMirror hr { border: 0; border-top: 0.4pt solid var(--c-paper-fg); margin: 4pt 0; }
+.doc-page .selectedCell { background: rgb(52 120 246 / 0.12); }
+
+.cv-entry {
+  display: grid;
+  grid-template-columns: 3.1cm 1fr;
+  column-gap: 0.3cm;
+  margin: 0 0 5pt;
+  text-align: left;
+}
+.cv-entry > .cv-date { grid-row: 1 / span 30; font-size: 0.9em; }
+.cv-entry > .cv-title { font-weight: 700; }
+.cv-entry > .cv-meta { font-style: italic; }
+.cv-entry > :not(.cv-date) { grid-column: 2; }
+.cv-entry > p { margin: 2pt 0 0 !important; text-align: justify; }
+.cv-entry > .is-empty::before { content: attr(data-placeholder); color: #b0b0b0; pointer-events: none; float: left; height: 0; }
+
+.raw-latex {
+  background: var(--c-paper-raw);
+  border-left: 2px solid #8b5cf6;
+  border-radius: 4px;
+  margin: 2pt 0 4pt;
+  padding: 3px 6px;
+  text-align: left;
+}
+.raw-latex.is-selected { outline: 2px solid #8b5cf6; }
+.raw-latex-label { display: flex; align-items: center; gap: 4px; font: 600 10px/1.4 system-ui, sans-serif; color: #6d28d9; user-select: none; }
+.raw-latex-code { width: 100%; resize: none; border: 0; background: transparent; font: 11px/1.45 ui-monospace, Consolas, monospace; color: #3b0764; outline: none; overflow: hidden; }
+.raw-inline code { background: var(--c-paper-raw); color: #6d28d9; border-radius: 3px; padding: 0 3px; font: 0.82em ui-monospace, Consolas, monospace; cursor: default; }
+.raw-inline-input { font: 0.82em ui-monospace, Consolas, monospace; border: 1px solid #8b5cf6; border-radius: 3px; padding: 0 3px; color: #3b0764; background: #fff; }
+
+.page-break {
+  margin: 4pt 0;
+  border-top: 1px dashed #9ca3af;
+  color: #9ca3af;
+  font: 10px system-ui, sans-serif;
+  text-align: center;
+  user-select: none;
+  line-height: 14px;
+}
+.page-break.ProseMirror-selectednode { border-color: var(--c-primary); color: var(--c-primary); }
+.page-gap { position: relative; margin-left: calc(-1 * var(--page-ml)); margin-right: calc(-1 * var(--page-mr)); pointer-events: none; user-select: none; }
+.page-gap-band {
+  position: absolute; left: 0; right: 0;
+  background: var(--c-column);
+  box-shadow: inset 0 6px 6px -6px rgb(0 0 0 / 0.35), inset 0 -6px 6px -6px rgb(0 0 0 / 0.35);
+  color: var(--c-subtle);
+  font: 10px/1 system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: flex-end; padding-right: 8px;
+}
+
+.doc-image { text-align: center; margin: 2pt 0 4pt; position: relative; }
+.doc-image img { display: inline-block; max-width: 100%; }
+.doc-image.is-selected img { outline: 2px solid var(--c-primary); }
+.doc-image-missing { display: inline-flex; gap: 6px; align-items: center; color: #b91c1c; font: 12px system-ui, sans-serif; padding: 8px; border: 1px dashed #fca5a5; }
+.doc-image-tools { position: absolute; left: 50%; transform: translateX(-50%); bottom: -30px; z-index: 5; background: var(--c-elevated); color: var(--c-text); border: 1px solid var(--c-border-strong); border-radius: 8px; padding: 4px 8px; font: 11px system-ui, sans-serif; }
+.doc-image-tools label { display: flex; gap: 6px; align-items: center; }
+
+.search-hit { background: rgb(250 204 21 / 0.45); border-radius: 2px; }
+.search-hit.current { background: rgb(249 115 22 / 0.7); }
+.ProseMirror-selectednode { outline: 2px solid var(--c-primary); }
+.ProseMirror .is-editor-empty:first-child::before { content: attr(data-placeholder); color: #a3a3a3; float: left; height: 0; pointer-events: none; }
+
+.doc-header { text-align: left; cursor: pointer; border-radius: 4px; }
+.doc-header:hover { outline: 1px dashed var(--doc-accent); outline-offset: 4px; }
+
+/* PDF.js-Textebene (aus pdf_viewer.css, reduziert) */
+.pdf-page { position: relative; margin: 0 auto 16px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); background: #fff; }
+.pdf-page canvas { display: block; }
+.textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; transform-origin: 0 0; z-index: 0;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: rgb(52 120 246 / 0.3); }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+
+.cm-editor { height: 100%; font-size: 13px; }
+.cm-editor .cm-scroller { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; }

@@ -24,7 +24,7 @@ export const NAV: NavItem[] = [
   { id: "applications", label: "Applications", icon: <SquareKanban /> },
   { id: "discovery", label: "Job Discovery", icon: <Compass />, phase: 4 },
   { id: "profile", label: "My Profile", icon: <UserRound /> },
-  { id: "documents", label: "Document Studio", icon: <FileText />, phase: 2 },
+  { id: "documents", label: "Document Studio", icon: <FileText /> },
   { id: "inbox", label: "Inbox", icon: <Inbox />, phase: 4 },
   { id: "interview", label: "Interview Center", icon: <MessagesSquare />, phase: 6 },
   { id: "calendar", label: "Calendar", icon: <CalendarDays />, phase: 4 },

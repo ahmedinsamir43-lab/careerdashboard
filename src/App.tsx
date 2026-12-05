@@ -9,6 +9,7 @@ import { OnboardingDialog } from "./features/settings/SettingsPage";
 const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const ApplicationsPage = lazy(() => import("./features/applications/ApplicationsPage").then((m) => ({ default: m.ApplicationsPage })));
 const ProfilePage = lazy(() => import("./features/profile/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const DocumentsPage = lazy(() => import("./features/documents/DocumentsPage").then((m) => ({ default: m.DocumentsPage })));
 const SettingsPage = lazy(() => import("./features/settings/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 import { useApp } from "./store";
 
@@ -44,6 +45,7 @@ export default function App() {
               {page === "dashboard" && <DashboardPage />}
               {page === "applications" && <ApplicationsPage />}
               {page === "profile" && <ProfilePage />}
+              {page === "documents" && <DocumentsPage />}
               {page === "settings" && <SettingsPage />}
             </Suspense>
           </div>

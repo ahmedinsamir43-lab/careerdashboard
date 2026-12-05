@@ -2,6 +2,9 @@ import type {
   ApplicationDetail,
   ApplicationInput,
   ApplicationOverview,
+  AssetInfo,
+  CompileResult,
+  DocumentRow,
   BackendError,
   EntityMap,
   EntityName,
@@ -44,6 +47,27 @@ export interface Backend {
   ollamaStatus(): Promise<OllamaStatus>;
   environmentCheck(): Promise<EnvironmentReport>;
   backupCreate(): Promise<string>;
+
+  // Document Studio
+  documentAssets(documentId: number): Promise<AssetInfo[]>;
+  documentAssetPut(documentId: number, name: string, data: Uint8Array): Promise<AssetInfo>;
+  documentAssetGet(id: number): Promise<ArrayBuffer>;
+  documentAssetDelete(id: number): Promise<void>;
+  latexEngines(): Promise<string[]>;
+  latexCompile(documentId: number, source: string, engine: string, timeoutSecs?: number): Promise<CompileResult>;
+  latexCancel(): Promise<boolean>;
+  latexPdf(documentId: number): Promise<ArrayBuffer>;
+  /** Native Speichern-Dialoge (Pfad wird nur in Rust gewählt); null = abgebrochen */
+  documentExportPdf(documentId: number, fileName: string): Promise<string | null>;
+  documentExportLatex(documentId: number, fileName: string, source: string): Promise<string | null>;
+  documentOpenTex(): Promise<{ name: string; content: string } | null>;
+  documentImportZip(kind: string): Promise<DocumentRow | null>;
+}
+
+function toBase64(data: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < data.length; i += 0x8000) s += String.fromCharCode(...data.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
 export function isTauri(): boolean {
@@ -83,6 +107,19 @@ function createTauriBackend(): Backend {
     ollamaStatus: () => call("ollama_status"),
     environmentCheck: () => call("environment_check"),
     backupCreate: () => call("backup_create"),
+    documentAssets: (documentId) => call("document_assets", { documentId }),
+    documentAssetPut: (documentId, name, data) => call("document_asset_put", { documentId, name, dataBase64: toBase64(data) }),
+    documentAssetGet: (id) => call("document_asset_get", { id }),
+    documentAssetDelete: (id) => call("document_asset_delete", { id }),
+    latexEngines: () => call("latex_engines"),
+    latexCompile: (documentId, source, engine, timeoutSecs) =>
+      call("latex_compile", { documentId, source, engine, timeoutSecs: timeoutSecs ?? null }),
+    latexCancel: () => call("latex_cancel"),
+    latexPdf: (documentId) => call("latex_pdf", { documentId }),
+    documentExportPdf: (documentId, fileName) => call("document_export_pdf", { documentId, fileName }),
+    documentExportLatex: (documentId, fileName, source) => call("document_export_latex", { documentId, fileName, source }),
+    documentOpenTex: () => call("document_open_tex"),
+    documentImportZip: (kind) => call("document_import_zip", { kind }),
   };
 }
 

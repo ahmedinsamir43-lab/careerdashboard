@@ -27,6 +27,8 @@ interface AppState {
   page: Page;
   /** Geöffnete Bewerbungsdetailansicht */
   detailId: number | null;
+  /** Im Document Studio geöffnetes Dokument */
+  documentId: number | null;
   newApplicationOpen: boolean;
   newApplicationStatus: Status;
   /** Zähler, der nach jeder Datenänderung erhöht wird, damit Ansichten neu laden. */
@@ -38,6 +40,7 @@ interface AppState {
   onboardingDone: boolean;
   navigate: (p: Page) => void;
   openDetail: (id: number | null) => void;
+  openDocument: (id: number | null) => void;
   setNewApplicationOpen: (o: boolean, status?: Status) => void;
   invalidate: () => void;
   toast: (kind: Toast["kind"], message: string) => void;
@@ -58,6 +61,7 @@ function applyAppearance(theme: Theme, fontSize: number) {
 export const useApp = create<AppState>((set, get) => ({
   page: "dashboard",
   detailId: null,
+  documentId: null,
   newApplicationOpen: false,
   newApplicationStatus: "draft",
   dataVersion: 0,
@@ -68,6 +72,7 @@ export const useApp = create<AppState>((set, get) => ({
   onboardingDone: true,
   navigate: (page) => set({ page }),
   openDetail: (detailId) => set({ detailId }),
+  openDocument: (documentId) => set({ documentId, page: "documents", detailId: null }),
   setNewApplicationOpen: (newApplicationOpen, status = "draft") => set({ newApplicationOpen, newApplicationStatus: status }),
   invalidate: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
   toast: (kind, message) => {

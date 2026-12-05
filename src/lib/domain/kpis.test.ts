@@ -9,7 +9,7 @@ function app(id: number, status: Status, extra: Partial<ApplicationOverview> = {
     employment_type: "", career_level: "", source: "", job_url: "", salary_min: null, salary_max: null,
     salary_currency: "EUR", status, sort_order: 0, priority: 2, match_score: null, applied_on: null, deadline: null,
     contact_name: "", contact_email: "", archived: false, created_at: "", updated_at: "", has_job_description: false,
-    open_tasks: 0, total_tasks: 0, notes_count: 0, next_appointment: null, status_changed_at: null, ...extra,
+    open_tasks: 0, total_tasks: 0, notes_count: 0, documents_count: 0, next_appointment: null, status_changed_at: null, ...extra,
   };
 }
 function h(appId: number, from: Status | null, to: Status, at: string): StatusHistoryEntry {

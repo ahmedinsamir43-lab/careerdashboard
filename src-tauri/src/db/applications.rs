@@ -224,6 +224,7 @@ SELECT a.id, a.company_id, c.name AS company_name, a.position, a.location, a.rem
        (SELECT COUNT(*) FROM tasks t WHERE t.application_id = a.id AND t.done = 0) AS open_tasks,
        (SELECT COUNT(*) FROM tasks t WHERE t.application_id = a.id) AS total_tasks,
        (SELECT COUNT(*) FROM application_notes n WHERE n.application_id = a.id) AS notes_count,
+       (SELECT COUNT(*) FROM documents d WHERE d.application_id = a.id) AS documents_count,
        (SELECT MIN(p.starts_at) FROM appointments p
          WHERE p.application_id = a.id AND p.starts_at >= strftime('%Y-%m-%dT%H:%M', 'now', 'localtime')) AS next_appointment,
        (SELECT MAX(h.changed_at) FROM application_status_history h WHERE h.application_id = a.id) AS status_changed_at

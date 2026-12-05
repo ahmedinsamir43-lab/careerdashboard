@@ -1,6 +1,6 @@
 # Sicherheit
 
-## Umgesetzt (Phase 1)
+## Umgesetzt (Phase 1–2)
 | Bereich | Maßnahme |
 |---|---|
 | IPC-Fläche | Nur eigene Commands; keine fs-/shell-/http-Plugins; Capability `default` erlaubt nur `core:app/event/window:default` |
@@ -10,13 +10,14 @@
 | Prozesse | Nur fest definierte Programme (`pdflatex`/`xelatex`/`lualatex --version`) mit Timeout und ohne Konsolenfenster; keine Argumente aus Eingaben |
 | Netzwerk | Einzige Verbindung: Ollama-Probe auf `127.0.0.1:11434` (Loopback erzwungen, Antwort auf 4 MB begrenzt, Timeout) |
 | XSS | React-Escaping, kein `dangerouslySetInnerHTML`; externe Links mit `rel="noreferrer noopener"`, nur http(s)-URLs werden gespeichert |
+| LaTeX-Compiler | Feste Programme (pdf/xe/lualatex), `-no-shell-escape` bzw. MiKTeX `--disable-write18`, Umgebung `openin_any=p`, `openout_any=p`, `shell_escape=f`; je Lauf eigenes Temp-Verzeichnis (danach gelöscht), Timeout + Kill, Abbruch, max. ein Prozess; Dateinamen nur sichere relative Pfade |
+| Importe | ZIP: nur sichere relative Pfade (ZIP-Slip), ≤ 300 Dateien, ≤ 15 MB je Datei, ≤ 60 MB gesamt (tatsächlich gelesene Bytes, ZIP-Bomben); importierte Projekte/Vorlagen werden erst nach Freigabe kompiliert; Bilder per Magic Bytes geprüft (PNG/JPEG) |
+| Dateidialoge | Speicher-/Öffnen-Pfade wählt nur der native Dialog in Rust; das Frontend übergibt keine Pfade, die Dialog-Permission ist nicht freigegeben |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)
 - Zugangsdaten/OAuth-Tokens im Windows Credential Manager (`keyring`), nie in SQLite/Frontend.
 - URL-Import: nur http(s), Auflösung + Blockade privater/Loopback-Adressen (SSRF), Größen- und Zeitlimits, kein Redirect auf private Ziele.
-- LaTeX: `-no-shell-escape`, isoliertes Temp-Verzeichnis je Lauf, Timeout/Kill, max. ein Prozess, keine Auto-Kompilierung importierter Projekte vor Freigabe.
-- ZIP-Import: Pfadnormalisierung (ZIP-Slip), Größen-/Dateianzahl-Limits (ZIP-Bomben).
 - KI/Prompt-Injection: externe Inhalte als Daten markiert, Agenten ohne Systembefehle, nur whitelisted Tools, JSON-Schema-Validierung, externe Aktionen nur nach Freigabe.
 - Datenlöschung und verschlüsselbarer Backup-Export.
 

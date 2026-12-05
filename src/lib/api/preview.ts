@@ -33,6 +33,9 @@ const DEFAULTS: Record<string, Data> = {
   company: { website: "", industry: "", size: "", location: "", description: "", notes: "" },
   note: {},
   task: { application_id: null, description: "", due_on: null, priority: 2, done: false, done_at: null },
+  document: { application_id: null, is_master: false, parent_id: null, mode: "visual", model: "{}", latex_source: "", trusted: true, last_compiled_at: null, last_compile_ok: null },
+  document_version: { label: "", latex: "" },
+  template: { kind: "cv", engine: "pdflatex", mapping: "{}", notes: "" },
   appointment: { application_id: null, kind: "interview", ends_at: null, location: "", notes: "" },
   application: {
     location: "", remote_type: "onsite", employment_type: "", career_level: "", source: "", job_url: "",
@@ -72,6 +75,7 @@ function load(): Store {
 
 export function createPreviewBackend(): Backend {
   let db = load();
+  let assets: { id: number; document_id: number; name: string; mime: string; size: number; data: Uint8Array }[] = [];
   const save = () => {
     try {
       globalThis.localStorage?.setItem(KEY, JSON.stringify(db));
@@ -121,6 +125,7 @@ export function createPreviewBackend(): Backend {
       open_tasks: tasks.filter((x) => !x.done).length,
       total_tasks: tasks.length,
       notes_count: t("note").filter((n) => n.application_id === a.id).length,
+      documents_count: t("document").filter((d) => d.application_id === a.id).length,
       next_appointment: appts[0] ?? null,
       status_changed_at: hist.length ? String(hist[hist.length - 1].changed_at) : null,
     }) as unknown as ApplicationDetail;
@@ -145,7 +150,8 @@ export function createPreviewBackend(): Backend {
       if (filter) rows = rows.filter((r) => Object.entries(filter).every(([k, v]) => (r[k] ?? null) === v));
       if (entity === "status_history") rows = [...rows].sort((a, b) => String(a.changed_at).localeCompare(String(b.changed_at)));
       else if (entity === "appointment") rows = [...rows].sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
-      else if (entity === "note") rows = [...rows].sort((a, b) => b.id - a.id);
+      else if (entity === "note" || entity === "document_version") rows = [...rows].sort((a, b) => b.id - a.id);
+      else if (entity === "document") rows = [...rows].sort((a, b) => Number(b.is_master) - Number(a.is_master) || String(b.updated_at).localeCompare(String(a.updated_at)) || b.id - a.id);
       else rows = [...rows].sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0) || a.id - b.id);
       return clone(rows) as never;
     },
@@ -167,6 +173,11 @@ export function createPreviewBackend(): Backend {
     },
     async remove(entity, id) {
       db.tables[entity] = t(entity).filter((r) => r.id !== id);
+      if (entity === "document") {
+        db.tables.document_version = t("document_version").filter((r) => r.document_id !== id);
+        assets = assets.filter((a) => a.document_id !== id);
+        for (const d of t("document")) if (d.parent_id === id) d.parent_id = null;
+      }
       save();
     },
     async reorder(entity, ids) {
@@ -221,6 +232,7 @@ export function createPreviewBackend(): Backend {
       for (const n of ["task", "appointment", "note", "status_history"]) {
         db.tables[n] = t(n).filter((r) => r.application_id !== id);
       }
+      for (const d of t("document")) if (d.application_id === id) d.application_id = null;
       save();
     },
     async settingsGetAll() {
@@ -248,6 +260,51 @@ export function createPreviewBackend(): Backend {
     },
     async backupCreate() {
       throw { code: "internal", message: "Backups sind nur in der Desktop-App verfügbar" };
+    },
+    // Dokumentdateien nur im Arbeitsspeicher (Vorschau)
+    async documentAssets(documentId) {
+      return assets.filter((a) => a.document_id === documentId).map(({ data: _d, ...info }) => info);
+    },
+    async documentAssetPut(documentId, name, data) {
+      if (!/^[A-Za-z0-9 ._-]+(\/[A-Za-z0-9 ._-]+)*$/.test(name) || name.startsWith(".")) throw { code: "validation", message: "Ungültiger Dateiname" };
+      const mime = /\.png$/i.test(name) ? "image/png" : /\.jpe?g$/i.test(name) ? "image/jpeg" : "application/octet-stream";
+      const existing = assets.find((a) => a.document_id === documentId && a.name === name);
+      if (existing) Object.assign(existing, { data, size: data.length, mime });
+      else assets.push({ id: ++db.seq, document_id: documentId, name, mime, size: data.length, data });
+      const a = assets.find((x) => x.document_id === documentId && x.name === name)!;
+      return { id: a.id, document_id: a.document_id, name: a.name, mime: a.mime, size: a.size };
+    },
+    async documentAssetGet(id) {
+      const a = assets.find((x) => x.id === id);
+      if (!a) throw { code: "not_found", message: "Datei nicht gefunden" };
+      return a.data.slice().buffer;
+    },
+    async documentAssetDelete(id) {
+      assets = assets.filter((a) => a.id !== id);
+    },
+    async latexEngines() {
+      return [];
+    },
+    async latexCompile() {
+      throw { code: "validation", message: "LaTeX-Kompilierung ist nur in der Desktop-App verfügbar" };
+    },
+    async latexCancel() {
+      return false;
+    },
+    async latexPdf() {
+      throw { code: "not_found", message: "In der Browser-Vorschau gibt es kein kompiliertes PDF" };
+    },
+    async documentExportPdf() {
+      throw { code: "validation", message: "Export ist nur in der Desktop-App verfügbar" };
+    },
+    async documentExportLatex() {
+      throw { code: "validation", message: "Export ist nur in der Desktop-App verfügbar" };
+    },
+    async documentOpenTex() {
+      throw { code: "validation", message: "Dateiimport ist nur in der Desktop-App verfügbar" };
+    },
+    async documentImportZip() {
+      throw { code: "validation", message: "ZIP-Import ist nur in der Desktop-App verfügbar" };
     },
   };
   // Zum Zurücksetzen in Tests

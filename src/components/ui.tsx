@@ -203,10 +203,10 @@ export const DrawerClose = RDialog.Close;
 export const Menu = RMenu.Root;
 export const MenuTrigger = RMenu.Trigger;
 
-export function MenuContent({ children, align = "end" }: { children: ReactNode; align?: "start" | "end" | "center" }) {
+export function MenuContent({ children, align = "end", keepFocus }: { children: ReactNode; align?: "start" | "end" | "center"; /** Fokus nach dem Schließen nicht zum Auslöser zurückgeben (z. B. Editor) */ keepFocus?: boolean }) {
   return (
     <RMenu.Portal>
-      <RMenu.Content align={align} sideOffset={6} className="z-50 min-w-48 rounded-xl border border-line-strong bg-elevated p-1 shadow-2xl animate-fade-in">
+      <RMenu.Content align={align} sideOffset={6} onCloseAutoFocus={keepFocus ? (e) => e.preventDefault() : undefined} className="z-50 min-w-48 rounded-xl border border-line-strong bg-elevated p-1 shadow-2xl animate-fade-in">
         {children}
       </RMenu.Content>
     </RMenu.Portal>

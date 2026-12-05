@@ -1,6 +1,16 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅ (ohne KI-Assistent)
+
+### Phase 2 – Document Studio
+- Visueller A4-Editor (Tiptap) mit Toolbar, Stationen, Abschnittsoperationen, Tabellen, Bildern, Foto, Suchen/Ersetzen, Zoom, Seitenaufteilung.
+- Deterministischer LaTeX-Generator + Parser (Round-Trip stabil, unbekannte Makros bleiben erhalten), 2 eingebaute Vorlagen, Vorlagenimport mit Mapping.
+- Rust-Kompilierung (pdf/xe/lualatex, ein Prozess, Timeout/Abbruch, Shell-Escape aus), PDF.js-Vorschau, CodeMirror-Source-Modus, ZIP-Projekte.
+- Versionen mit Diff/Restore, Export PDF/LaTeX(ZIP) mit Dateinamenschema, Dokumente je Bewerbung.
+- Tests: `cargo test` 24/24 · Vitest 26/26 (u. a. echte pdflatex-Kompilierung beider Vorlagen) · Browser-E2E `e2e/documents-ui.cjs` ·
+  Desktop-E2E `e2e/desktop-documents.mjs`: echte App kompiliert mit pdflatex, PDF.js rendert unter CSP (Textebene vorhanden), SQLite `last_compile_ok=1`, Temp-Verzeichnis leer.
+- Behoben: letzte Änderung ging beim schnellen Verlassen verloren (Auto-Save wird jetzt beim Schließen geschrieben); Menüs nahmen dem Editor den Fokus.
+- Nicht verifiziert: MiKTeX unter Windows; nativer Datei-Dialog (Export/Import) nur manuell testbar; Doppelklick PDF → Editor nicht automatisiert getestet.
 
 ### Umgesetzt
 - Tauri-2-Desktop-App (Rust + React 19 + Vite 8 + Tailwind 4), SQLite-Schema v1 mit Migrationen, Whitelist-CRUD, Transaktionen, Backups.
@@ -37,4 +47,4 @@
 ### Nächste Schritte
 1. Installer unter Windows testen (oder Workflow *Windows build* ausführen, sobald er auf dem Standard-Branch liegt).
 2. `design-reference.png` und eigene LaTeX-Vorlagen ins Repository legen.
-3. Phase 2: Document Studio (siehe `IMPLEMENTATION_PLAN.md`).
+3. Job Discovery (Source-Adapter, siehe `IMPLEMENTATION_PLAN.md`), danach Phase 3 (KI/Matching).

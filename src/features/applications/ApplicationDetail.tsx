@@ -1,5 +1,5 @@
 import {
-  Archive, ArchiveRestore, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2,
+  Archive, ArchiveRestore, Files, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText, Building2,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Company, Status, Task } from "@/lib/types";
@@ -13,8 +13,9 @@ import {
 } from "@/components/ui";
 import { ApplicationFields, EMPTY_FORM, formToInput, validateForm, type FormState } from "./ApplicationForm";
 import { CompanyAvatar, MatchBadge } from "./ApplicationCard";
+import { ApplicationDocuments } from "../documents/ApplicationDocuments";
 
-type Tab = "overview" | "job" | "tasks" | "appointments" | "notes" | "history";
+type Tab = "overview" | "job" | "documents" | "tasks" | "appointments" | "notes" | "history";
 
 function toForm(d: Detail): FormState {
   return {
@@ -70,6 +71,7 @@ export function ApplicationDetailDrawer() {
       <Tabs className="mt-4 mb-3" value={tab} onChange={setTab} items={[
         { id: "overview", label: <><Briefcase className="size-3.5" />Überblick</> },
         { id: "job", label: <><FileText className="size-3.5" />Stellenanzeige</> },
+        { id: "documents", label: <><Files className="size-3.5" />Dokumente {app.documents_count > 0 && <span className="text-muted">{app.documents_count}</span>}</> },
         { id: "tasks", label: <><ListTodo className="size-3.5" />Aufgaben {app.open_tasks > 0 && <span className="text-primary">{app.open_tasks}</span>}</> },
         { id: "appointments", label: <><CalendarClock className="size-3.5" />Termine</> },
         { id: "notes", label: <><StickyNote className="size-3.5" />Notizen {app.notes_count > 0 && <span className="text-muted">{app.notes_count}</span>}</> },
@@ -86,6 +88,7 @@ export function ApplicationDetailDrawer() {
         <div className="px-6 py-5">
           {tab === "overview" && <OverviewTab app={app} />}
           {tab === "job" && <JobTab app={app} />}
+          {tab === "documents" && <ApplicationDocuments app={app} />}
           {tab === "tasks" && <TasksTab appId={app.id} />}
           {tab === "appointments" && <AppointmentsTab appId={app.id} />}
           {tab === "notes" && <NotesTab appId={app.id} />}

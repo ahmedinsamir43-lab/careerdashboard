@@ -40,6 +40,7 @@ export interface ApplicationOverview {
   open_tasks: number;
   total_tasks: number;
   notes_count: number;
+  documents_count: number;
   next_appointment: string | null;
   status_changed_at: string | null;
 }
@@ -233,7 +234,73 @@ export interface Language extends Sortable {
   level: CefrLevel;
 }
 
+export type DocumentKind = "cv" | "cover_letter" | "motivation" | "project_profile";
+
+export interface DocumentRow {
+  id: number;
+  title: string;
+  kind: DocumentKind;
+  application_id: number | null;
+  is_master: boolean;
+  parent_id: number | null;
+  mode: "visual" | "latex";
+  model: string;
+  latex_source: string;
+  trusted: boolean;
+  last_compiled_at: string | null;
+  last_compile_ok: boolean | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentVersion {
+  id: number;
+  document_id: number;
+  label: string;
+  model: string;
+  latex: string;
+  created_at: string;
+}
+
+export interface TemplateRecord {
+  id: number;
+  name: string;
+  kind: DocumentKind | "any";
+  engine: "pdflatex" | "xelatex" | "lualatex";
+  preamble: string;
+  mapping: string;
+  notes: string;
+  created_at: string;
+}
+
+export interface AssetInfo {
+  id: number;
+  document_id: number;
+  name: string;
+  mime: string;
+  size: number;
+}
+
+export interface CompileError {
+  line: number | null;
+  message: string;
+}
+
+export interface CompileResult {
+  ok: boolean;
+  cancelled: boolean;
+  timed_out: boolean;
+  engine: string;
+  duration_ms: number;
+  errors: CompileError[];
+  log: string;
+  pdf_size: number | null;
+}
+
 export interface EntityMap {
+  document: DocumentRow;
+  document_version: DocumentVersion;
+  template: TemplateRecord;
   profile: Profile;
   education: Education;
   experience: Experience;

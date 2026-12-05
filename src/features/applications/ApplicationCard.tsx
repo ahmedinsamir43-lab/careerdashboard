@@ -1,4 +1,4 @@
-import { CalendarClock, Flag, ListTodo, MapPin, StickyNote, TriangleAlert } from "lucide-react";
+import { CalendarClock, Files, Flag, ListTodo, MapPin, StickyNote, TriangleAlert } from "lucide-react";
 import type { ApplicationOverview } from "@/lib/types";
 import { MAX_STAGE, REMOTE_LABELS, statusMeta } from "@/lib/domain/status";
 import { fmtDateTime, fmtShortDate, relativeDays, todayIso } from "@/lib/domain/format";
@@ -88,6 +88,11 @@ export function ApplicationCard({ app, onOpen, dragging }: { app: ApplicationOve
         {app.open_tasks > 0 && (
           <span className="flex items-center gap-1" title={`${app.open_tasks} offene Aufgabe(n)`}>
             <ListTodo className="size-3.5" /> {app.open_tasks}
+          </span>
+        )}
+        {app.documents_count > 0 && (
+          <span className="flex items-center gap-1" title={`${app.documents_count} Dokument(e)`}>
+            <Files className="size-3.5" /> {app.documents_count}
           </span>
         )}
         {app.notes_count > 0 && (
