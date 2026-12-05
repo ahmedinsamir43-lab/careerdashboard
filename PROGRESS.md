@@ -1,6 +1,12 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert)
+
+### Portalsuche (Opt-in, Nutzerentscheidung)
+- StepStone, Indeed, LinkedIn: öffentliche Ergebnisliste über den Sidecar, Parser in Rust (DOM, eingebettete Daten, JSON-LD, Link-Fallback), Einwilligung mit Risikohinweis, ≤ 2 Seiten je Portal/Lauf, 10–20 s Abstand, Cache, Sperre ⇒ 24 h Pause, keine Umgehung.
+- Tests: `cargo test` 86/86 (+2 zuschaltbar) · Clippy sauber · Vitest 40/40 · Build OK · `e2e/desktop-portals.mjs` mit echtem Chromium gegen Portal-Attrappe 21/21, 3 Läufe stabil; `desktop-discovery.mjs` weiterhin bestanden.
+- Behoben: Deadlock in `discovery_sources` (DB-Sperre doppelt angefordert) – vom E2E gefunden; veralteter Hinweis im Bewerbungsformular.
+- Nicht verifiziert: echte Portalseiten (Struktur, Sperrverhalten) – im Container kein Zugriff; Parser können bei Layoutänderungen ausfallen (wird als Fehler gemeldet).
 
 ### Phase 4 – Inbox & Kalender
 - Optionale Google-Anbindung: Desktop-OAuth (PKCE S256, Loopback, 5 min, abbrechbar), eigener Client des Nutzers, Tokens/Secret im OS-Schlüsselspeicher, Refresh, Widerruf beim Trennen, Host-Allowlist.
@@ -83,4 +89,4 @@
 3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed).
 4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen).
 5. Google-Client anlegen (README) und Verbindung mit echtem Konto testen; unter Windows `cargo test keyring_roundtrip_real -- --ignored`.
-6. Nächstes Paket: optionale Portal-Suche (öffentliche Ergebnisse StepStone/Indeed/LinkedIn, standardmäßig aus, Risikohinweis), danach Phase 5.
+6. Nächstes Paket: GMX-Anbindung (IMAP/SMTP, Nutzerwunsch), danach Phase 5 (Workflow Center).

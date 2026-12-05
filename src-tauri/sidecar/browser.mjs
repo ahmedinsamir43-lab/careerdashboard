@@ -1,8 +1,9 @@
 // CAREER OS – Browser-Sidecar (Playwright). Wird von der App bei Bedarf gestartet und nach
 // Leerlauf beendet. Protokoll: eine JSON-Anfrage pro Zeile auf stdin, eine JSON-Antwort pro Zeile
 // auf stdout ({id, ok, ...}). Höchstens ein Browser, höchstens zwei Seiten (assistiert + Abruf).
-// Keine Formularbefüllung, keine Klicks, keine Captcha-Umgehung: der Nutzer navigiert im
-// assistierten Modus selbst; „capture“ liest nur die aktuell geöffnete Seite.
+// Keine Formularbefüllung, keine Klicks, keine Captcha-Umgehung, keine Tarnung (User-Agent unverändert):
+// der Nutzer navigiert im assistierten Modus selbst; „capture“ liest nur die aktuell geöffnete Seite;
+// „fetch“ lädt genau eine Seite (Karriereseite bzw. – nur nach Einwilligung – eine Portal-Ergebnisliste).
 import { createRequire } from 'node:module';
 import readline from 'node:readline';
 
@@ -43,8 +44,8 @@ async function snapshot(page, status) {
   if (truncated) html = html.slice(0, MAX_HTML);
   const title = await page.title();
   const text = await page.evaluate(() => document.body ? document.body.innerText.slice(0, 20000) : '');
-  const blocked = status === 403 || status === 429 || BLOCK_RE.test(title) || BLOCK_RE.test(text.slice(0, 3000));
-  return { url: page.url(), title, html, truncated, status, blocked };
+  const blocked = status === 403 || status === 429 || status === 999 || BLOCK_RE.test(title) || BLOCK_RE.test(text.slice(0, 3000));
+  return { url: page.url(), title, html, truncated, status, blocked, text: text.slice(0, 3000) };
 }
 
 async function handle(msg) {
@@ -75,7 +76,14 @@ async function handle(msg) {
       const ctx = await newContext(b);
       const page = await ctx.newPage();
       try {
-        const resp = await page.goto(msg.url, { waitUntil: 'networkidle', timeout: 45000 });
+        if (msg.light) {
+          // Speicher/Datenmenge sparen: keine Bilder, Medien, Schriften
+          await page.route('**/*', (route) => (['image', 'media', 'font'].includes(route.request().resourceType()) ? route.abort() : route.continue()));
+        }
+        const wait = ['load', 'domcontentloaded', 'networkidle'].includes(msg.wait) ? msg.wait : 'networkidle';
+        const resp = await page.goto(msg.url, { waitUntil: wait, timeout: 45000 });
+        const settle = Math.min(Math.max(Number(msg.settle) || 0, 0), 5000);
+        if (settle) await page.waitForTimeout(settle);
         return await snapshot(page, resp ? resp.status() : 0);
       } finally {
         await ctx.close().catch(() => {});

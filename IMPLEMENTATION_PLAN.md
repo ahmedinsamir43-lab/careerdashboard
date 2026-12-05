@@ -61,8 +61,14 @@ Status: ✅ erledigt & getestet · 🟡 teilweise · ⬜ offen. Spezifikations-I
 6. ✅ UI: Inbox (Filter, Detail, Vorschläge, Termine, Entwürfe), Kalender, Einstellungen → Integrationen (Einrichtung, Grenzen, Regeln, Intervall), Reiter „E-Mails“ je Bewerbung; Job-Alert-Import standardmäßig ausgeblendet
 - ⬜ Test mit echtem Google-Konto und Windows-Anmeldeinformationsspeicher (`cargo test keyring_roundtrip_real -- --ignored` unter Windows) · ⬜ Anhänge herunterladen · ⬜ native OS-Benachrichtigungen
 
-## Portal-Suche (Nutzerentscheidung, nach Phase 4) ⬜
-Öffentliche Suchergebnisse StepStone/Indeed/LinkedIn über den vorhandenen Browser-Sidecar: ohne Login, gedrosselt, standardmäßig aus, Risikohinweis (AGB), Abbruch bei Captcha/Sperre.
+## Portal-Suche (Nutzerentscheidung) ✅ (gegen echte Portale nicht verifiziert ⬜)
+1. ✅ `discovery/portals.rs`: Einwilligung (Zeitstempel, nur per eigenem Command), Such-URLs, Parser StepStone/Indeed/LinkedIn (DOM via `dom_query`, eingebettete Daten, JSON-LD, Link-Fallback), Host-Allowlist für Treffer-Links
+2. ✅ Selbstbeschränkung: ≤ 2 Ergebnisseiten je Portal und Lauf, 10–20 s Abstand, 30-min-Cache, keine Detailseiten, flüchtiges Profil, User-Agent unverändert; Sperre (403/429/999, Login-Wand, Captcha) ⇒ 24 h Pause
+3. ✅ Sidecar: `fetch` mit `wait`/`settle`/`light` (keine Bilder/Medien/Schriften), Seitentext für die Sperr-Erkennung
+4. ✅ UI: Einwilligungsdialog mit Risiken, Portale im Suchprofil, Pause-Anzeige; Desktop-E2E mit echtem Chromium gegen Portal-Attrappe
+
+## GMX (IMAP/SMTP) ⬜
+Nutzerwunsch 2026-12-05: Hauptkonto GMX. IMAP lesend (eingeschränkte Suche), SMTP nur für freigegebene Entwürfe, Passwort im Schlüsselspeicher.
 
 ## Phase 5 – Workflow Center (W) ⬜ · Phase 6 – Interview Center (V) ⬜ · Phase 7 – Analytics, Kosten, Portfolio, EN-UI (B, K, O) ⬜
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests ⬜ · Phase 9 – Installer & Release (X) ⬜

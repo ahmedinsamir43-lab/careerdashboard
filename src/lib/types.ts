@@ -481,6 +481,10 @@ export interface JobSource {
   last_status: "idle" | "ok" | "error" | "blocked" | "skipped";
   last_error: string;
   last_run_at: string | null;
+  /** Opt-in-Portalsuche verfügbar (StepStone, Indeed, LinkedIn) */
+  portal_search?: boolean;
+  /** Pause nach erkannter Sperre bis (UTC) */
+  blocked_until?: string | null;
 }
 
 export interface SourceResult {

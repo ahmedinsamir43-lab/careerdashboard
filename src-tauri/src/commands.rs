@@ -131,6 +131,9 @@ pub async fn settings_set(state: State<'_, AppState>, key: String, value: Value)
     if !valid_key(&key) {
         return validation("Ungültiger Einstellungsschlüssel");
     }
+    if key.starts_with("discovery.portal_") {
+        return validation("Die Portalsuche wird nur über den Einwilligungsdialog geschaltet");
+    }
     let json = serde_json::to_string(&value)?;
     if json.len() > 100_000 {
         return validation("Einstellungswert ist zu groß");

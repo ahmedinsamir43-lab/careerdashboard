@@ -12,6 +12,7 @@ Document Studio (WYSIWYG → LaTeX → PDF), Job Discovery, Profil-Matching und 
 - **My Profile:** Personendaten, Ausbildung, Berufserfahrung mit Experience Library, Projekte, Zertifikate, Skills, Sprachen; Lebenslauf-Import (PDF/DOCX/TEX/TXT, mit lokaler KI, Vorschau vor Übernahme).
 - **Matching:** regelbasierte Kompetenzmatrix je Bewerbung (ohne KI), editierbare Gewichte, optional KI-Einschätzung mit Belegprüfung (Hybrid 60/40) – kein „ATS-Score“.
 - **Lokale KI (optional, 0 €):** Ollama mit sequenzieller Warteschlange (Workflow Center), Job Analyst, Dokument-Assistent im Editor als annehm-/verwerfbare Vorschläge, Modi Eco/Balanced/Performance.
+- **Portalsuche (Opt-in):** liest auf Wunsch öffentliche Ergebnislisten von StepStone, Indeed und LinkedIn (ohne Login, gedrosselt, Pause bei Sperre). Verstößt gegen deren Nutzungsbedingungen – standardmäßig aus, Aktivierung nur mit Risikobestätigung; benötigt die Browser-Einrichtung (Node.js + playwright-core).
 - **Inbox:** E-Mails einfügen/.eml importieren oder (optional) aus Gmail abrufen; regelbasierte Klassifikation mit Begründung, Zuordnung zur Bewerbung, Statusvorschläge (automatisch nur per Regel), erkannte Termine, Antwortentwürfe mit Freigabe vor dem Versand, Sync-Verlauf.
 - **Calendar:** Monat/Woche/Tag/Liste mit Interviews, Fristen, Aufgaben, Vorbereitungszeiten, Konfliktprüfung, Erinnerungen, ICS-Import/-Export, optional Google-Kalender-Abgleich.
 - **Settings:** Dark/Light, Schriftgröße, Systemprüfung (SQLite, RAM, Speicher, Ollama, Modell, LaTeX), Datenbank-Backup.

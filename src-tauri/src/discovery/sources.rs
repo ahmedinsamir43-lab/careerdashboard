@@ -65,7 +65,7 @@ pub const SOURCES: &[SourceInfo] = &[
         kind: "mail",
         access: Access::Import,
         verified: true,
-        note: "Import von Job-Alert-E-Mails (Text, HTML oder .eml) der Portale. Gmail-Synchronisation folgt mit Phase 4.",
+        note: "Manueller Import von Job-Alert-E-Mails (Text, HTML oder .eml). Standardmäßig ausgeblendet; kein automatischer Import aus Gmail (Nutzerentscheidung).",
         assist_url: None,
     },
     SourceInfo {
@@ -74,7 +74,7 @@ pub const SOURCES: &[SourceInfo] = &[
         kind: "portal",
         access: Access::ImportOnly,
         verified: false,
-        note: "Keine Browser-Automatisierung (Nutzungsbedingungen untersagen automatisiertes Auslesen; Stand Kenntnis, nicht live geprüft). Wege: Indeed-MCP-Connector in Claude (Ergebnis importieren), Job-Alert-E-Mails, assistierter Modus, manueller Import.",
+        note: "Nutzungsbedingungen untersagen automatisiertes Auslesen (Stand Kenntnis, nicht live geprüft). Standard: Indeed-MCP-Export, assistierter Modus, manueller Import. Optional nach Einwilligung: Portalsuche liest die öffentliche Ergebnisliste (Risiko beim Nutzer).",
         assist_url: Some("https://de.indeed.com/jobs?q={q}&l={l}&radius={r}"),
     },
     SourceInfo {
@@ -83,7 +83,7 @@ pub const SOURCES: &[SourceInfo] = &[
         kind: "portal",
         access: Access::ImportOnly,
         verified: false,
-        note: "Keine Automatisierung (automatisierte Abfragen laut Nutzungsbedingungen nicht gestattet, nicht live geprüft). Job-Alerts, assistierter Modus oder manueller Import.",
+        note: "Automatisierte Abfragen laut Nutzungsbedingungen nicht gestattet (nicht live geprüft). Standard: assistierter Modus oder manueller Import. Optional nach Einwilligung: Portalsuche liest die öffentliche Ergebnisliste (Risiko beim Nutzer).",
         assist_url: Some("https://www.stepstone.de/jobs/{q}/in-{l}?radius={r}"),
     },
     SourceInfo {
@@ -92,7 +92,7 @@ pub const SOURCES: &[SourceInfo] = &[
         kind: "portal",
         access: Access::ImportOnly,
         verified: false,
-        note: "Keine Automatisierung (Nutzervereinbarung untersagt Bots und Scraping; nicht live geprüft). Job-Alert-E-Mails, assistierter Modus oder manueller Import.",
+        note: "Nutzervereinbarung untersagt Bots und Scraping (nicht live geprüft). Standard: assistierter Modus oder manueller Import. Optional nach Einwilligung: Portalsuche liest die öffentliche Gastansicht ohne Login (Risiko beim Nutzer; Konto wird nie verwendet).",
         assist_url: Some("https://www.linkedin.com/jobs/search/?keywords={q}&location={l}&distance={r}"),
     },
     SourceInfo {

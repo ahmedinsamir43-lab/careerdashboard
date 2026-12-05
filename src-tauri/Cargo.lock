@@ -390,6 +390,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "dom_query",
  "getrandom 0.2.17",
  "keyring",
  "quick-xml 0.37.5",
@@ -866,6 +867,7 @@ dependencies = [
  "cssparser",
  "foldhash",
  "html5ever",
+ "memchr",
  "precomputed-hash",
  "selectors",
  "tendril",

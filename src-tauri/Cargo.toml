@@ -24,6 +24,8 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 base64 = "0.22"
 tauri-plugin-dialog = "2"
 regex = "1"
+# HTML-DOM für Portal-Ergebnisseiten (bereits über tauri-utils im Abhängigkeitsbaum)
+dom_query = "0.30"
 quick-xml = "0.37"
 tauri-plugin-opener = "2"
 ureq = { version = "2", default-features = false, features = ["tls"] }

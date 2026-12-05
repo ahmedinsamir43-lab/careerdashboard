@@ -3,6 +3,7 @@
 pub mod adapters;
 pub mod browser;
 pub mod matching;
+pub mod portals;
 pub mod runner;
 pub mod sources;
 

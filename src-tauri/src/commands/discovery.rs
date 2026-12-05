@@ -3,7 +3,7 @@
 
 use super::AppState;
 use crate::db::applications;
-use crate::discovery::{adapters, html_to_text, runner, sources, split_sections, JobPosting};
+use crate::discovery::{adapters, html_to_text, portals, runner, sources, split_sections, JobPosting};
 use crate::error::{validation, AppError, AppResult};
 use crate::net;
 use rusqlite::{params, OptionalExtension};
@@ -51,6 +51,8 @@ where
 
 #[tauri::command]
 pub async fn discovery_sources(state: State<'_, AppState>) -> AppResult<Vec<Value>> {
+    // Vor dem Sperren der Verbindung ermitteln (blocked_until öffnet sie selbst)
+    let blocked: Vec<(&str, Option<String>)> = portals::PORTALS.iter().map(|k| (*k, portals::blocked_until(&state.db, k))).collect();
     let conn = state.db.conn();
     let mut out = Vec::new();
     for s in sources::SOURCES {
@@ -64,9 +66,17 @@ pub async fn discovery_sources(state: State<'_, AppState>) -> AppResult<Vec<Valu
         v["last_status"] = json!(last_status);
         v["last_error"] = json!(last_error);
         v["last_run_at"] = json!(last_run_at);
+        v["portal_search"] = json!(portals::is_portal(s.key));
+        v["blocked_until"] = json!(blocked.iter().find(|(k, _)| *k == s.key).and_then(|(_, b)| b.clone()));
         out.push(v);
     }
     Ok(out)
+}
+
+/// Opt-in-Portalsuche ein-/ausschalten. Einschalten nur mit ausdrücklicher Bestätigung der Risiken.
+#[tauri::command]
+pub async fn discovery_portal_consent(state: State<'_, AppState>, enabled: bool, accepted: bool) -> AppResult<Value> {
+    portals::set_consent(&state.db, enabled, accepted)
 }
 
 #[tauri::command]

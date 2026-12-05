@@ -3,7 +3,7 @@
 
 use super::adapters::{self, BaQuery};
 use super::matching::{Matcher, SearchProfile};
-use super::{browser::Browser, mark_expired, sources, upsert_postings, JobPosting, UpsertStats};
+use super::{browser::Browser, mark_expired, portals, sources, upsert_postings, JobPosting, UpsertStats};
 use crate::db::Db;
 use crate::error::{validation, AppError, AppResult};
 use crate::net;
@@ -62,6 +62,8 @@ pub struct Discovery {
     cache: Mutex<HashMap<String, (Instant, String)>>,
     robots: Mutex<HashMap<String, (Instant, String)>>,
     pub browser: Browser,
+    /// Zeitpunkt des letzten Portal-Seitenaufrufs (Drosselung über alle Portale)
+    last_portal: Mutex<Option<Instant>>,
 }
 
 struct RunGuard<'a>(&'a AtomicBool);
@@ -247,6 +249,68 @@ impl Discovery {
         Ok(jobs)
     }
 
+    /// Wartet den Mindestabstand seit dem letzten Portal-Seitenaufruf ab (abbrechbar).
+    fn portal_wait(&self) {
+        let wait = portals::delay();
+        let since = self.last_portal.lock().unwrap().map(|t| t.elapsed()).unwrap_or(wait);
+        let mut left = wait.saturating_sub(since);
+        while !left.is_zero() && !self.cancelled() {
+            let step = left.min(Duration::from_millis(200));
+            std::thread::sleep(step);
+            left = left.saturating_sub(step);
+        }
+    }
+
+    /// Opt-in-Portalsuche (siehe `portals.rs`): je Jobtitel eine Ergebnisseite, höchstens zwei, gedrosselt.
+    fn fetch_portal(&self, db: &Db, data_dir: &Path, key: &str, p: &SearchProfile, status: &dyn Fn(String)) -> AppResult<Vec<JobPosting>> {
+        let titles: Vec<String> = if p.titles.is_empty() { p.keywords.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect() } else { p.titles.clone() };
+        if titles.is_empty() {
+            return validation("Suchprofil ohne Jobtitel/Stichworte");
+        }
+        let region = p.regions.first().cloned().unwrap_or_default();
+        let path = setting(db, "discovery.browser_path");
+        let mut out = Vec::new();
+        let mut recognized = false;
+        for t in titles.iter().take(portals::MAX_QUERIES) {
+            if self.cancelled() {
+                break;
+            }
+            let url = portals::search_url(key, t, &region, p.radius_km)?;
+            let cached = self.cache.lock().unwrap().get(&url).filter(|(at, _)| at.elapsed() < CACHE_TTL).map(|(_, h)| h.clone());
+            let (html, final_url) = match cached {
+                Some(h) => (h, url.clone()),
+                None => {
+                    status(format!("{}: warte auf Mindestabstand …", sources::info(key).map(|s| s.name).unwrap_or(key)));
+                    self.portal_wait();
+                    if self.cancelled() {
+                        break;
+                    }
+                    status(format!("{}: Ergebnisseite „{t}“ wird gelesen …", sources::info(key).map(|s| s.name).unwrap_or(key)));
+                    let r = self.browser.request(data_dir, &path, json!({"cmd": "fetch", "url": url, "wait": "load", "settle": 2500, "light": true}), Duration::from_secs(75));
+                    *self.last_portal.lock().unwrap() = Some(Instant::now());
+                    let r = r?;
+                    let final_url = r["url"].as_str().unwrap_or(&url).to_string();
+                    if let Some(reason) = portals::block_reason(r["status"].as_u64().unwrap_or(0), &final_url, r["title"].as_str().unwrap_or(""), r["text"].as_str().unwrap_or(""), r["blocked"].as_bool() == Some(true)) {
+                        portals::mark_blocked(db, key, &reason)?;
+                        return Err(AppError::Internal(format!("blockiert: {reason} – Portal pausiert 24 h, keine Umgehung")));
+                    }
+                    let h = r["html"].as_str().unwrap_or("").to_string();
+                    let mut c = self.cache.lock().unwrap();
+                    c.retain(|_, (at, _)| at.elapsed() < CACHE_TTL);
+                    c.insert(url.clone(), (Instant::now(), h.clone()));
+                    (h, final_url)
+                }
+            };
+            let parsed = portals::parse(key, &html, &final_url);
+            recognized |= parsed.recognized;
+            out.extend(parsed.jobs);
+        }
+        if !recognized && !self.cancelled() {
+            return Err(AppError::Internal("Seitenstruktur nicht erkannt – das Portal hat sein Layout vermutlich geändert; nichts übernommen".into()));
+        }
+        Ok(out)
+    }
+
     fn fetch_watchlist(&self, db: &Db, data_dir: &Path) -> AppResult<Vec<JobPosting>> {
         let entries: Vec<(i64, String, String, String, String)> = {
             let conn = db.conn();
@@ -371,6 +435,14 @@ impl Discovery {
                     "watchlist" => self.fetch_watchlist(db, data_dir),
                     "rss" => self.fetch_rss(db),
                     _ => Ok(vec![]),
+                },
+                Some(sources::Access::ImportOnly) if portals::is_portal(key) => match portals::skip_reason(db, key, Self::source_enabled(db, key)) {
+                    Some(reason) => {
+                        res.status = "skipped".into();
+                        res.error = reason;
+                        Ok(vec![])
+                    }
+                    None => self.fetch_portal(db, data_dir, key, &profile, &|m| emit(Progress { run_id, phase: "source".into(), source: key.clone(), message: m, step: i + 1, total })),
                 },
                 Some(_) => {
                     res.status = "skipped".into();

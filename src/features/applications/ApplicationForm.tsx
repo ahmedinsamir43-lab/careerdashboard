@@ -152,7 +152,7 @@ export function NewApplicationDialog() {
             </Select>
           )}
         </Field>
-        <Field label="Stellenanzeige (Text)" hint="Eingefügter Text wird lokal gespeichert. Automatische Analyse folgt mit Quick Apply (Phase 3/4).">
+        <Field label="Stellenanzeige (Text)" hint="Eingefügter Text wird lokal gespeichert und ist im Bewerbungsdetail Grundlage für Matching und Job Analyst.">
           {(id) => <Textarea id={id} rows={6} value={form.job_description} onChange={(e) => setForm((f) => ({ ...f, job_description: e.target.value }))} placeholder="Text der Stellenanzeige hier einfügen …" />}
         </Field>
         <button type="submit" className="hidden" />

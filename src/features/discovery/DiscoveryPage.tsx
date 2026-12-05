@@ -441,6 +441,7 @@ function ProfilesView({ profiles, onRun, running }: { profiles: SearchProfile[];
 
 function ProfileDialog({ profile, onClose }: { profile: SearchProfile | null; onClose: () => void }) {
   const sources = useData(() => api.discoverySources(), []);
+  const portalOn = usePortalConsent().on;
   const [f, setF] = useState(() => ({
     name: profile?.name ?? "",
     titles: parseList(profile?.titles).join("\n"),
@@ -553,7 +554,20 @@ function ProfileDialog({ profile, onClose }: { profile: SearchProfile | null; on
                 className={cn("rounded-lg border px-2 py-1 text-[0.786rem]", f.sources.includes(s.key) ? "border-primary bg-primary/14 text-fg" : "border-line text-muted")}>{s.name}</button>
             ))}
           </div>
-          <p className="mt-1 text-[0.714rem] text-subtle">Portale wie Indeed, StepStone, LinkedIn oder XING werden nicht automatisiert abgefragt (Nutzungsbedingungen) – dafür Import oder assistierter Modus.</p>
+          {portalOn ? (
+            <>
+              <p className="mt-2.5 mb-1.5 flex items-center gap-1 text-[0.786rem] font-medium text-warning"><TriangleAlert className="size-3.5" />Portalsuche (Opt-in, gegen die AGB der Portale)</p>
+              <div className="flex flex-wrap gap-1.5" data-testid="profile-portals">
+                {(sources.data ?? []).filter((s) => s.portal_search).map((s) => (
+                  <button key={s.key} type="button" aria-pressed={f.sources.includes(s.key)} onClick={() => toggle("sources", s.key)}
+                    className={cn("rounded-lg border px-2 py-1 text-[0.786rem]", f.sources.includes(s.key) ? "border-warning bg-warning/14 text-fg" : "border-line text-muted")}>{s.name}</button>
+                ))}
+              </div>
+              <p className="mt-1 text-[0.714rem] text-subtle">Je Portal höchstens zwei Ergebnisseiten pro Lauf (erste zwei Jobtitel, erste Region), 10–20 s Abstand. XING und stellenanzeigen.de nur Import/assistiert.</p>
+            </>
+          ) : (
+            <p className="mt-1 text-[0.714rem] text-subtle">Portale wie Indeed, StepStone, LinkedIn oder XING werden standardmäßig nicht automatisiert abgefragt (Nutzungsbedingungen) – dafür Import, assistierter Modus oder die Opt-in-Portalsuche unter „Quellen“.</p>
+          )}
         </div>
         <LabeledSwitch checked={f.enabled} onChange={(v) => set("enabled", v)} label="Aktiv" />
       </div>
@@ -642,8 +656,10 @@ export function SourcesView() {
   const settings = useData(() => api.settingsGetAll(), []);
   const showAlert = settings.data?.[SETTING_SHOW_ALERT_IMPORT] === true;
   const [feedsFor, setFeedsFor] = useState<JobSource | null>(null);
+  const portal = usePortalConsent();
   return (
     <div className="space-y-4">
+      <PortalSearchCard consent={portal} />
       <div className="grid gap-3 lg:grid-cols-2">
         {(sources.data ?? []).filter((s) => s.key !== "mail" || showAlert).map((s) => (
           <Card key={s.key} className="p-4">
@@ -653,7 +669,9 @@ export function SourcesView() {
                   <h3 className="font-semibold">{s.name}</h3>
                   <Badge color={ACCESS[s.access].color}>{ACCESS[s.access].label}</Badge>
                   {s.verified ? <Badge color="var(--c-success)"><BadgeCheck className="size-3" />geprüft</Badge> : <Badge title="Gegen den echten Dienst nicht live verifiziert">nicht live verifiziert</Badge>}
+                  {s.portal_search && portal.on && <Badge color="var(--c-warning)">Portalsuche aktiv</Badge>}
                 </div>
+                {s.blocked_until && <p className="mt-1 text-[0.714rem] text-danger">Nach Sperre pausiert bis {fmtDateTime(s.blocked_until)} – wird nicht umgangen.</p>}
                 <p className="mt-1.5 text-[0.786rem] text-muted">{s.note}</p>
                 {s.last_run_at && (
                   <p className={cn("mt-1 text-[0.714rem]", s.last_status === "error" || s.last_status === "blocked" ? "text-danger" : "text-subtle")}>
@@ -664,8 +682,8 @@ export function SourcesView() {
                   <Button variant="ghost" size="sm" className="mt-1 -ml-2" onClick={() => setFeedsFor(s)}>Feeds bearbeiten ({s.config.feeds?.length ?? 0})</Button>
                 )}
               </div>
-              {s.access === "automated" && (
-                <Switch checked={s.enabled} onChange={(v) => void mutate(() => api.discoverySourceSet(s.key, v))} label="aktiv" />
+              {(s.access === "automated" || (s.portal_search && portal.on)) && (
+                <Switch checked={s.enabled} onChange={(v) => void mutate(() => api.discoverySourceSet(s.key, v))} label={`${s.name} aktiv`} />
               )}
             </div>
           </Card>
@@ -674,6 +692,66 @@ export function SourcesView() {
       <BrowserSetupCard />
       {feedsFor && <FeedsDialog source={feedsFor} onClose={() => setFeedsFor(null)} />}
     </div>
+  );
+}
+
+const PORTAL_ENABLED = "discovery.portal_search";
+const PORTAL_CONSENT = "discovery.portal_consent_at";
+
+function usePortalConsent() {
+  const settings = useData(() => api.settingsGetAll(), []);
+  const at = settings.data?.[PORTAL_CONSENT];
+  return { on: settings.data?.[PORTAL_ENABLED] === true && typeof at === "string" && at !== "", at: typeof at === "string" ? at : null };
+}
+
+const RISKS = [
+  "StepStone, Indeed und LinkedIn untersagen automatisiertes Auslesen in ihren Nutzungsbedingungen. Die Nutzung verstößt dagegen; das Risiko (z. B. Sperre der IP-Adresse oder eines Kontos, rechtliche Folgen) trägt allein der Nutzer.",
+  "Gelesen wird nur die öffentliche Ergebnisliste ohne Anmeldung – nie mit deinem Konto. Keine Detailseiten, keine Bewerbungen, kein Versand.",
+  "Höchstens zwei Ergebnisseiten je Portal und Suchlauf, 10–20 Sekunden Abstand zwischen Seitenaufrufen, 30 Minuten Zwischenspeicher.",
+  "Captcha, Login-Aufforderung oder Sperre (HTTP 403/429/999) beenden die Abfrage sofort; das Portal pausiert dann 24 Stunden. Es gibt keine Umgehung und keine Tarnung des Browsers.",
+  "Die Erkennung beruht auf dem Seitenaufbau der Portale (nicht live verifiziert) und kann bei Layoutänderungen ausfallen – dann wird das gemeldet, nichts erfunden.",
+];
+
+function PortalSearchCard({ consent }: { consent: { on: boolean; at: string | null } }) {
+  const [open, setOpen] = useState(false);
+  const [accepted, setAccepted] = useState(false);
+  const enable = async () => {
+    const r = await mutate(() => api.discoveryPortalConsent(true, accepted), "Portalsuche aktiviert");
+    if (r) {
+      setOpen(false);
+      setAccepted(false);
+    }
+  };
+  return (
+    <Card className={cn("p-4", consent.on && "border-warning/50")} data-testid="portal-search-card">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-semibold">Portalsuche: StepStone, Indeed, LinkedIn (Opt-in)</h3>
+            <Badge color={consent.on ? "var(--c-warning)" : "var(--c-muted)"}>{consent.on ? "aktiv" : "aus"}</Badge>
+            <Badge title="Gegen die echten Portale nicht live verifiziert">nicht live verifiziert</Badge>
+          </div>
+          <p className="mt-1.5 text-[0.786rem] text-muted">
+            Liest bei Suchläufen die öffentlichen Ergebnislisten der Portale über den lokalen Browser (Einrichtung unten). Verstößt gegen deren Nutzungsbedingungen – nur auf eigenes Risiko.
+            {consent.on && consent.at && <> Eingewilligt am {fmtDateTime(consent.at)}. Portale im Suchprofil auswählen.</>}
+          </p>
+        </div>
+        {consent.on
+          ? <Button size="sm" onClick={() => void mutate(() => api.discoveryPortalConsent(false, false), "Portalsuche deaktiviert")}>Deaktivieren</Button>
+          : <Button size="sm" variant="ghost" onClick={() => setOpen(true)}><TriangleAlert className="size-3.5 text-warning" />Aktivieren …</Button>}
+      </div>
+      <Dialog open={open} onOpenChange={setOpen} title="Portalsuche aktivieren?" className="w-[min(640px,94vw)]"
+        description="Bitte lies die folgenden Punkte. Ohne Bestätigung bleibt die Funktion aus; du kannst sie jederzeit wieder deaktivieren."
+        footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Abbrechen</Button><Button variant="primary" disabled={!accepted} onClick={() => void enable()}>Auf eigenes Risiko aktivieren</Button></>}>
+        <div className="space-y-3 text-[0.857rem]" data-testid="portal-consent">
+          <ul className="list-disc space-y-1.5 pl-5 text-muted">{RISKS.map((r) => <li key={r}>{r}</li>)}</ul>
+          <label className={cn("flex items-start gap-2 rounded-lg p-2", accepted ? "bg-warning/10" : "bg-hover")}>
+            <input type="checkbox" className="mt-0.5 accent-[var(--c-warning)]" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+            <span>Ich habe die Risiken verstanden und nutze die Portalsuche auf eigene Verantwortung.</span>
+          </label>
+        </div>
+      </Dialog>
+    </Card>
   );
 }
 

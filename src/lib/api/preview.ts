@@ -334,6 +334,9 @@ export function createPreviewBackend(): Backend {
     async discoverySourceSet() {
       throw desktopOnly("Quelleneinstellungen");
     },
+    async discoveryPortalConsent() {
+      throw desktopOnly("Portalsuche");
+    },
     async discoveryRun() {
       throw desktopOnly("Suchläufe");
     },

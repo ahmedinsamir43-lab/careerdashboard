@@ -19,7 +19,7 @@
 │ latex.rs      Compiler-Runner (eine Instanz, Timeout, kein Shell-Escape)       │
 │ net.rs        SSRF-sicherer HTTP-Client (ureq, DNS-Filter) · robots.txt         │
 │ discovery/    sources (Register + Zulässigkeit) · adapters (BA, ATS, JSON-LD,   │
-│               RSS, Job-Alerts, MCP-Export) · matching · runner (Läufe, Cache,   │
+│               RSS, Job-Alerts, MCP-Export) · portals (Opt-in) · matching · runner │
 │               Zeitplan) · browser (Playwright-Sidecar, Node, optional)         │
 │ ai/           Ollama-Provider · Agenten · Warteschlange · matching.rs          │
 │ google/       OAuth PKCE · Schlüsselspeicher · Gmail · Kalender-Abgleich       │
@@ -62,6 +62,7 @@
 | 26 | **Freigabe-Zustandsautomat für Versand** (draft → approved → sent/failed; Änderung hebt Freigabe auf; Platzhalter sperren; Backend prüft erneut) | „Kein Versand ohne ausdrückliche Freigabe“ technisch erzwungen, nicht nur in der UI | Senden-Knopf ohne Zwischenschritt |
 | 27 | **Kalender lokal führend**, Google-Abgleich: eigene Termine hochladen (markiert per `extendedProperties.private.careerOsId`), fremde 60 Tage schreibgeschützt; beim Trennen werden nur fremde Kopien entfernt | Ohne Konto vollständig nutzbar; keine Fremdtermine verändert | Zwei-Wege-Sync aller Termine |
 | 28 | **Hintergrundaufgaben nur bei sichtbarem Fenster** (Abgleich-Intervall, Erinnerungen, Zähler; 60-s-Takt im Frontend) | 8-GB-Regel; Verhalten bei geschlossener App ehrlich: nichts läuft | Windows-Dienst/Autostart |
+| 29 | **Opt-in-Portalsuche** (StepStone/Indeed/LinkedIn) über den vorhandenen Sidecar; Parsing in Rust (`dom_query`), Einwilligung nur per eigenem Command, Sperre ⇒ 24 h Pause | Nutzerentscheidung trotz AGB; Risiko begrenzt und transparent, Parser ohne Browser testbar; keine Umgehung/Tarnung | Python-Scraper; Stealth-Plugins; Login mit Nutzerkonto |
 
 ## Geplante Bausteine (ab Phase 2)
 

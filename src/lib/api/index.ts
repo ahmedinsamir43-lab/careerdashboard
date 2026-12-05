@@ -92,6 +92,7 @@ export interface Backend {
   // Job Discovery
   discoverySources(): Promise<JobSource[]>;
   discoverySourceSet(key: string, enabled: boolean, config?: { feeds: string[] }): Promise<void>;
+  discoveryPortalConsent(enabled: boolean, accepted: boolean): Promise<{ enabled: boolean; consent_at: string | null }>;
   discoveryRun(profileId: number): Promise<void>;
   discoveryCancel(): Promise<void>;
   discoveryStatus(): Promise<{ running: boolean; new_jobs: number }>;
@@ -223,6 +224,7 @@ function createTauriBackend(): Backend {
     documentImportZip: (kind) => call("document_import_zip", { kind }),
     discoverySources: () => call("discovery_sources"),
     discoverySourceSet: (key, enabled, config) => call("discovery_source_set", { key, enabled, config: config ?? null }),
+    discoveryPortalConsent: (enabled, accepted) => call("discovery_portal_consent", { enabled, accepted }),
     discoveryRun: (profileId) => call("discovery_run", { profileId }),
     discoveryCancel: () => call("discovery_cancel"),
     discoveryStatus: () => call("discovery_status"),

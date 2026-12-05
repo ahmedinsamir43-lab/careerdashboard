@@ -65,6 +65,7 @@ pub fn run() {
             commands::document_import_zip,
             commands::discovery::discovery_sources,
             commands::discovery::discovery_source_set,
+            commands::discovery::discovery_portal_consent,
             commands::discovery::discovery_run,
             commands::discovery::discovery_cancel,
             commands::discovery::discovery_status,
