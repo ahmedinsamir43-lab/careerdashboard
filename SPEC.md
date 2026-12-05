@@ -99,6 +99,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 ## 9 Multi-Agenten-System (M)
 
 - M1 Agenten: Job Analyst, Profile Matching, Research, CV Optimizer, Cover Letter, Document Layout, Quality Assurance, Email, Interview Coach, Scheduling, Analytics, Supervisor.
+- Stand Phase 8: Quality Assurance (Lektorat mit wörtlichem Zitat je Hinweis, Regelprüfung ohne KI im Reiter „Prüfen“) und Analytics ausführbar; CV Optimizer/Document Layout/Scheduling/Supervisor sind durch Regeln (Anpassung an die Anzeige, Vorlagen, Termin-Konfliktprüfung, Workflow Center) abgedeckt.
 - M2 Je Agent: Systemprompt, Aufgaben, Ein-/Ausgabeschema, Werkzeuge, begrenzte Berechtigungen, Ausführungshistorie.
 - M3 Gemeinsames lokales Ollama-Modell; sequenzielle Inferenz als Standard; persistente Warteschlange mit Priorität, Pause, Fortsetzen, Abbruch; Timeouts, begrenzte Retries, Caching, Zwischenergebnisse; kleine Kontexte; Parallelität nur bei Ressourcen.
 - M4 Provider-Abstraktion: Ollama, optional Gemini, Claude, OpenAI, externe Ollama-kompatible Server.
@@ -120,7 +121,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - B1 Funnel, Erfolgsquoten, Rückmeldezeiten, Branchen, Stellen, Matching, Skill-Gaps, Prozesszeiten, automatisierte Aufgaben, Kosten.
 - B2 Business Impact: Referenzzeiten (manuell) vs. gemessene Zeiten, Zeitersparnis h/%, Automatisierungsgrad, Nutzen × Stundensatz, Betriebskosten, Kosten je Bewerbung.
 - B3 Gemessene, geschätzte und simulierte Werte unterscheiden; nichts erfinden.
-- Stand Phase 7: B1–B3 umgesetzt. Zeitmessung = aktive Zeit je Bereich (sichtbar, fokussiert, Eingabe ≤ 60 s), abschaltbar; Referenzzeiten ohne Vorgabewerte (ohne Referenz keine Ersparnis). Analytics-Agent folgt in Phase 8.
+- Stand Phase 7: B1–B3 umgesetzt. Zeitmessung = aktive Zeit je Bereich (sichtbar, fokussiert, Eingabe ≤ 60 s), abschaltbar; Referenzzeiten ohne Vorgabewerte (ohne Referenz keine Ersparnis). Analytics-Agent ✅ Phase 8: Textbericht nur aus Kennzahlen M1…, jede Aussage mit Verweis, unbelegte Zahlen entfernt.
 
 ## 12 Ressourcen & Kosten (K)
 

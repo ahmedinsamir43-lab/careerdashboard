@@ -5,6 +5,7 @@ pub mod agents;
 pub mod letter;
 pub mod ollama;
 pub mod queue;
+pub mod review;
 pub mod schema;
 
 use crate::db::Db;

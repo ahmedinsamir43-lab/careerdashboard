@@ -96,4 +96,5 @@ Nutzerwunsch 2026-12-05: Hauptkonto GMX.
 6. Verschoben auf Phase 8: Agenten Quality Assurance und Analytics; vollständige EN-Übersetzung aller Bereiche
 ## Phase 8 – Funktions-, Sicherheits-, Performance-, Integrationstests 🔄 · Phase 9 – Installer & Release (X) ⬜
 1. ✅ Unterlagen nach Muster an die Anzeige anpassen (Nutzerwunsch 2026-12-05): `tailor.rs`, Reiter „Anzeige“, Ein-Klick in der Bewerbung, Workflow-Baustein
-2. ⬜ Agenten Quality Assurance und Analytics · 3. ⬜ vollständige EN-Übersetzung · 4. ⬜ Sicherheits-/Performance-/Integrationstests
+2. ✅ Agenten Quality Assurance (Reiter „Prüfen“, Workflow-Knoten `agent.quality_assurance`) und Analytics (KI-Bericht); Regelprüfung als Modul `qa.rs`
+3. ⬜ vollständige EN-Übersetzung · 4. ⬜ Sicherheits-/Performance-/Integrationstests

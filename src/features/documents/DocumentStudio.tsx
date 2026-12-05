@@ -18,10 +18,11 @@ import { FilesPanel, LayoutPanel, LogPanel, MetaPanel, VersionsPanel } from "./p
 import { CoverLetterPanel } from "@/features/ai/CoverLetterPanel";
 import { AiTextPanel } from "../ai/AiTextPanel";
 import { TailorPanel } from "./TailorPanel";
+import { ReviewPanel } from "./ReviewPanel";
 import type { TailorApplied } from "@/lib/types";
 
 type View = "visual" | "split" | "source" | "pdf";
-type Side = "meta" | "layout" | "files" | "versions" | "log" | "ai" | "tailor" | null;
+type Side = "meta" | "layout" | "files" | "versions" | "log" | "ai" | "tailor" | "review" | null;
 
 const AUTOSAVE_MS = 800;
 const AUTOCOMPILE_MS = 2500;
@@ -301,6 +302,22 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     toast("success", "Version wiederhergestellt");
   };
 
+  /** Zitat eines Prüfhinweises im visuellen Editor markieren. */
+  const selectQuote = (quote: string) => {
+    const ed = editorRef.current;
+    if (!ed || ed.isDestroyed) return;
+    const q = quote.trim().toLowerCase();
+    let hit: { from: number; to: number } | null = null;
+    ed.state.doc.descendants((node, pos) => {
+      if (hit || !node.isTextblock) return !hit;
+      const i = node.textContent.toLowerCase().indexOf(q);
+      if (i >= 0) hit = { from: pos + 1 + i, to: pos + 1 + i + q.length };
+      return false;
+    });
+    if (hit) ed.chain().focus().setTextSelection(hit).scrollIntoView().run();
+    else toast("info", "Stelle im Editor nicht gefunden (z. B. in den Kopfdaten)");
+  };
+
   const applyTailored = (r: TailorApplied) => {
     if (isLatexProject) setLatexSource(r.latex_source);
     else {
@@ -423,6 +440,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     { id: "log", label: "Protokoll" },
     { id: "ai", label: "KI", hidden: isLatexProject },
     { id: "tailor", label: "Anzeige", hidden: row?.application_id == null },
+    { id: "review", label: "Prüfen" },
   ];
   const showEditor = !isLatexProject && (view === "visual" || view === "split");
   const showSource = view === "source" || (isLatexProject && view === "split");
@@ -577,6 +595,7 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
             {side === "ai" && !isLatexProject && (row.kind === "cover_letter" || row.kind === "motivation") && row.application_id != null && (
               <div className="mt-3"><CoverLetterPanel getEditor={() => editorRef.current} applicationId={row.application_id} /></div>
             )}
+            {side === "review" && <ReviewPanel documentId={row.id} beforeLoad={flush} onQuote={showEditor ? selectQuote : undefined} />}
             {side === "tailor" && <TailorPanel documentId={row.id} beforeLoad={flush} onApplied={applyTailored} />}
             {side === "log" && <LogPanel result={result} onGoto={(line) => { if (view !== "source" && !isLatexProject) enterView("source"); setTimeout(() => sourceRef.current?.gotoLine(line), 50); }} />}
           </div>

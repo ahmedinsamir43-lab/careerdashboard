@@ -3,6 +3,7 @@ import type {
   AttachmentRow,
   BundleBuild,
   TailorApplied,
+  QaRuleIssue,
   TailorPlan,
   TailorPrepared,
   BundleItem,
@@ -227,6 +228,12 @@ export interface Backend {
   demoSet(enabled: boolean, reset?: boolean): Promise<DemoStatus>;
   coverLetterEnqueue(applicationId: number, language: IvLanguage, fresh?: boolean): Promise<AiJob>;
   coverLetterLatest(applicationId: number): Promise<AiJob | null>;
+  /** Regelprüfung eines Dokuments (ohne KI) */
+  documentCheck(documentId: number): Promise<QaRuleIssue[]>;
+  qaEnqueue(documentId: number, fresh?: boolean): Promise<AiJob>;
+  qaLatest(documentId: number): Promise<AiJob | null>;
+  analyticsAiEnqueue(from: string | null, to: string | null, fresh?: boolean): Promise<AiJob>;
+  analyticsAiLatest(): Promise<AiJob | null>;
 
   // Bewerbungsmappe
   attachmentList(): Promise<AttachmentRow[]>;
@@ -434,6 +441,11 @@ function createTauriBackend(): Backend {
     demoSet: (enabled, reset) => call("demo_set", { enabled, reset: reset ?? false }),
     coverLetterEnqueue: (applicationId, language, fresh) => call("cover_letter_enqueue", { applicationId, language, fresh: fresh ?? false }),
     coverLetterLatest: (applicationId) => call("cover_letter_latest", { applicationId }),
+    documentCheck: (documentId) => call("document_check", { documentId }),
+    qaEnqueue: (documentId, fresh) => call("qa_enqueue", { documentId, fresh: fresh ?? false }),
+    qaLatest: (documentId) => call("qa_latest", { documentId }),
+    analyticsAiEnqueue: (from, to, fresh) => call("analytics_ai_enqueue", { from, to, fresh: fresh ?? false }),
+    analyticsAiLatest: () => call("analytics_ai_latest", {}),
     attachmentList: () => call("attachment_list"),
     attachmentAdd: (fileName, data, kind, applicationId) => call("attachment_add", { fileName, dataBase64: toBase64(data), kind, applicationId }),
     attachmentUpdate: (id, title, kind, applicationId) => call("attachment_update", { id, title, kind, applicationId }),

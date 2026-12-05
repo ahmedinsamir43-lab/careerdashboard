@@ -16,6 +16,36 @@ function dataBlock(content, label) {
 function reply(body) {
   const req = body.format?.required ?? [];
   const user = body.messages?.[1]?.content ?? '';
+  if (req.includes('issues')) {
+    // Lektorat: ein Zitat aus dem Dokument (mit erfundener Zahl im Vorschlag), ein erfundenes Zitat
+    const doc = dataBlock(user, 'Dokument');
+    const words = doc.split(/\s+/).filter(Boolean);
+    const line = doc.split('\n').find((l) => l.split(' ').length >= 8) ?? doc;
+    const quote = line.split(' ').slice(2, 6).join(' ');
+    return {
+      summary: 'Solider Entwurf mit einigen Floskeln.',
+      issues: [
+        { severity: 'hint', category: 'style', quote, message: 'Formulierung ist allgemein.', suggestion: 'Konkreter: Ergebnis um 35 % verbessert.' },
+        { severity: 'warning', category: 'claim', quote: 'zehn Jahre Führungserfahrung in Konzernen', message: 'Nicht belegt.' },
+        { severity: 'warning', category: 'relevance', quote: words.slice(0, 3).join(' '), message: 'Bezug zur Stelle fehlt.', suggestion: 'Stelle direkt nennen.' },
+      ],
+    };
+  }
+  if (req.includes('insights')) {
+    // Analytics: eine belegte Aussage, eine mit erfundener Zahl, eine ohne gültigen Verweis
+    const facts = [...dataBlock(user, 'Kennzahlen').matchAll(/^\[(M\d+)\] (.*)$/gm)];
+    const total = facts.find(([, , t]) => t.startsWith('Bewerbungen im Zeitraum'));
+    const n = total ? total[2].match(/\d+/)[0] : '0';
+    return {
+      summary: `Im Zeitraum gab es ${n} Bewerbungen.`,
+      insights: [
+        { text: `Du hast ${n} Bewerbungen angelegt.`, refs: [total?.[1] ?? 'M1'] },
+        { text: 'Die Interviewquote liegt 25 % über dem Branchenschnitt.', refs: [total?.[1] ?? 'M1'] },
+        { text: 'Software ist die beste Branche.', refs: ['M99'] },
+      ],
+      next_steps: [{ text: 'Weiter regelmäßig Status pflegen.', refs: [total?.[1] ?? 'M1'] }],
+    };
+  }
   if (req.includes('paragraphs')) {
     // Anschreiben: ein belegter Absatz, ein Satz mit erfundener Zahl, ein Satz mit fehlender Qualifikation
     return {

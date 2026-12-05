@@ -1,7 +1,8 @@
 // Desktop-E2E „An Anzeige anpassen“: Master-Lebenslauf und -Anschreiben als Muster, Kopie je Bewerbung,
 // Platzhalter/Datum/Reihenfolge/Profil-Skills, alte Firma nur auf Wunsch, Version vor Übernahme,
-// bearbeitete Kopien bleiben unangetastet, LaTeX-Projekt (maskiert), Workflow-Baustein.
-// Start: xvfb-run tauri-driver &  ·  CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-tailor.mjs
+// bearbeitete Kopien bleiben unangetastet, LaTeX-Projekt (maskiert), Workflow-Baustein; Phase 8: Regelprüfung,
+// KI-Lektorat (Zitate geprüft) und Analytics-Bericht (Zahlen geprüft) gegen Mock-Ollama.
+// Start: MOCK_OLLAMA_PORT=11500 node e2e/mock-ollama.mjs &  ·  CAREER_OS_OLLAMA_ADDR=127.0.0.1:11500 xvfb-run tauri-driver &  ·  CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-tailor.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -218,6 +219,48 @@ try {
   R.workflow_lauf_ok = run?.status === 'ok' || `${run?.status}`;
   const d3 = await ok('entity_list', { entity: 'document', filter: { application_id: app3.id } });
   R.workflow_angepasst = d3.length === 2 && d3.every((d) => !d.model.includes('{{')) && d3.some((d) => d.model.includes('Kranich Logistik'));
+
+  // --- Phase 8: Regelprüfung und KI-Lektorat ---
+  const bad = await ok('entity_create', { entity: 'document', data: { title: 'Prüfling', kind: 'cover_letter', application_id: app.id, mode: 'visual', model: JSON.stringify({ ...letterModel,
+    meta: { ...letterModel.meta, date: '01.03.2026', recipient: 'Nordlicht & Partner', subject: 'Bewerbung als Data Analyst (m/w/d)' },
+    content: { type: 'doc', content: [p('Sehr geehrte Damen und Herren,'), p('mit großem Interesse habe ich die die Anzeige gelesen und bewerbe mich bei der Musterhandel AG als Data Analyst (m/w/d) bei Nordlicht & Partner.'), p('Mit freundlichen Grüßen')] } }) } });
+  const rules = await ok('document_check', { documentId: bad.id });
+  const rmsg = rules.map((r) => r.message).join(' | ');
+  R.regel_doppelt = rmsg.includes('„die die“');
+  R.regel_alte_firma = rmsg.includes('Musterhandel AG') && rmsg.includes('anderen Bewerbung');
+  R.regel_datum = /Briefdatum 01\.03\.2026 liegt \d+ Tage zurück/.test(rmsg);
+  const qa = await ok('qa_enqueue', { documentId: bad.id, fresh: true });
+  let qj = null;
+  for (let i = 0; i < 120; i++) { qj = await ok('ai_job', { id: qa.id }); if (!['queued', 'running'].includes(qj.status)) break; await sleep(500); }
+  R.qa_fertig = qj.status === 'done' || `${qj.status}: ${qj.error}`;
+  const qo = qj.output ?? {};
+  R.qa_erfundenes_zitat_verworfen = (qo.issues ?? []).length === 2 && !JSON.stringify(qo.issues).includes('Führungserfahrung');
+  R.qa_zahl_im_vorschlag_geleert = qo.issues?.[0]?.suggestion === '' && (qo._warnings ?? []).length === 2;
+  // UI: Reiter „Prüfen“
+  await ok('entity_update', { entity: 'company', id: app.company_id, data: { name: 'Nordlicht Analytics GmbH' } });
+  await js("document.querySelector('button svg.lucide-arrow-left').closest('button').click(); return true;");
+  await click("(//*[normalize-space()='Prüfling'])[1]");
+  await waitFor("return [...document.querySelectorAll('aside button')].some((b) => b.innerText.trim() === 'Prüfen')", 'Studio Prüfling');
+  await click("//aside//button[normalize-space()='Prüfen']");
+  await waitFor("return !!document.querySelector('[data-testid=review-rules]') && document.querySelectorAll('[data-testid=qa-issue]').length === 2", 'Prüfen-Reiter', 15000);
+  R.ui_regeln = await js("return document.querySelector('[data-testid=review-rules]').innerText.includes('die die')");
+  await click("(//*[@data-testid='qa-issue']//button)[1]");
+  await sleep(300);
+  R.ui_zitat_markiert = (await js("return window.getSelection().toString()")).length > 3;
+  await shot('review-panel');
+
+  // --- Phase 8: Analytics-Bericht ---
+  const an = await ok('analytics_ai_enqueue', { from: null, to: null, fresh: true });
+  let aj = null;
+  for (let i = 0; i < 120; i++) { aj = await ok('ai_job', { id: an.id }); if (!['queued', 'running'].includes(aj.status)) break; await sleep(500); }
+  R.analytics_fertig = aj.status === 'done' || `${aj.status}: ${aj.error}`;
+  const ao = aj.output ?? {};
+  R.analytics_belegt_bleibt = (ao.insights ?? []).length === 1 && ao.insights[0].text.includes('3 Bewerbungen') && (ao.next_steps ?? []).length === 1;
+  R.analytics_kleine_fallzahl = (ao._warnings ?? []).some((w) => w.includes('Kleine Fallzahl'));
+  await nav('Analytics');
+  await waitFor("return !!document.querySelector('[data-testid=an-ai-insights]')", 'KI-Bericht sichtbar', 15000);
+  R.ui_analytics_bericht = true;
+  R.qa_baustein = JSON.stringify(cat).includes('agent.quality_assurance');
 } catch (e) {
   R.fehler = String(e.message ?? e);
   try { R.seite = (await text()).slice(0, 1500); } catch { /* ignorieren */ }

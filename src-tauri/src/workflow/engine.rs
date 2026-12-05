@@ -683,6 +683,11 @@ fn ai_result(ctx: &Ctx, rc: &RunCtx, n: &GNode, job_id: i64, partial: &Value) ->
                     out["analysis"] = job["output"].clone();
                     format!("{} Muss-, {} Kann-Anforderungen erkannt", job["output"]["must_have"].as_array().map_or(0, Vec::len), job["output"]["nice_to_have"].as_array().map_or(0, Vec::len))
                 }
+                "agent.quality_assurance" => {
+                    out["review"] = job["output"].clone();
+                    let issues = job["output"]["issues"].as_array().map_or(0, Vec::len);
+                    format!("Lektorat: {issues} Hinweis(e) mit Zitat – im Document Studio unter „Prüfen“")
+                }
                 "agent.cover_letter" => {
                     out["proposal"] = job["output"].clone();
                     let n = job["output"]["paragraphs"].as_array().map_or(0, Vec::len);
@@ -842,6 +847,19 @@ fn exec(ctx: &Ctx, rc: &mut RunCtx, n: &GNode) -> AppResult<Out> {
             };
             let job = enqueue(ctx, "cover_letter", input, "application", app)?;
             ai_wait(ctx, rc, n, job, json!({}))
+        }
+
+        "agent.quality_assurance" => {
+            let app = rc.subject.application.unwrap_or_default();
+            let kind = cfg(n, "kind");
+            let doc: Option<i64> = ctx.db.conn().query_row("SELECT id FROM documents WHERE application_id = ?1 AND kind = ?2 ORDER BY id LIMIT 1", params![app, kind], |r| r.get(0)).optional()?;
+            let Some(doc) = doc else { return Ok(Out::Skip("Kein passendes Dokument zur Bewerbung – übersprungen".into())) };
+            let input = match crate::ai::review::qa_input(&ctx.db.conn(), doc) {
+                Ok(i) => i,
+                Err(e) => return Ok(Out::Err(e.to_string())),
+            };
+            let job = enqueue(ctx, "quality_assurance", input, "document", doc)?;
+            ai_wait(ctx, rc, n, job, json!({"document_id": doc}))
         }
 
         "agent.email_reply" => {
@@ -1106,82 +1124,14 @@ fn tailor_documents(conn: &mut Connection, app: i64) -> AppResult<Out> {
     Ok(Out::Ok(json!({"documents": done, "kept": kept, "changes": total, "coverage": coverage}), msg))
 }
 
-fn collect_text(v: &Value, out: &mut String) {
-    match v {
-        Value::Object(o) => {
-            if let Some(Value::String(t)) = o.get("text") {
-                out.push_str(t);
-                out.push(' ');
-            }
-            for (k, x) in o {
-                if k != "text" {
-                    collect_text(x, out);
-                }
-            }
-        }
-        Value::Array(a) => a.iter().for_each(|x| collect_text(x, out)),
-        Value::String(s) => {
-            out.push_str(s);
-            out.push(' ');
-        }
-        _ => {}
-    }
-}
-
-/// id, Titel, Art, Modus, Modell, LaTeX-Quelle, letzte Übersetzung, Übersetzung erfolgreich
-type DocRow = (i64, String, String, String, String, String, Option<String>, Option<bool>);
 
 pub fn qa_documents(conn: &Connection, app: i64) -> AppResult<Out> {
-    let (position, company): (String, String) = conn.query_row("SELECT a.position, c.name FROM applications a JOIN companies c ON c.id = a.company_id WHERE a.id = ?1", [app], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let docs: Vec<DocRow> = {
-        let mut st = conn.prepare("SELECT id, title, kind, mode, model, latex_source, last_compiled_at, last_compile_ok FROM documents WHERE application_id = ?1 ORDER BY id")?;
-        let v = st.query_map([app], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)))?.collect::<Result<_, _>>()?;
-        v
-    };
-    let mut issues: Vec<Value> = Vec::new();
-    let mut push = |doc: &str, sev: &str, msg: String| issues.push(json!({"document": doc, "severity": sev, "message": msg}));
-    if docs.is_empty() {
-        push("", "warning", "Keine Unterlagen zu dieser Bewerbung".into());
-    }
-    let (email, phone): (String, String) = conn.query_row("SELECT email, phone FROM profile WHERE id = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).optional()?.unwrap_or_default();
-    if email.trim().is_empty() || phone.trim().is_empty() {
-        push("", "warning", "Kontaktdaten im Profil unvollständig (E-Mail/Telefon)".into());
-    }
-    let placeholder = regex::Regex::new(r"\[[^\]\n]{2,40}\]|\bTODO\b|\bXXX\b|Lorem ipsum").unwrap();
-    for (_, title, kind, mode, model, latex, compiled, ok) in &docs {
-        let mut text = String::new();
-        if mode == "latex" {
-            text = latex.clone();
-        } else {
-            collect_text(&serde_json::from_str(model).unwrap_or(Value::Null), &mut text);
-        }
-        let found: Vec<String> = placeholder.find_iter(&text).take(5).map(|m| m.as_str().to_string()).collect();
-        // LaTeX-Optionen wie [utf8] sind keine Platzhalter
-        let found: Vec<String> = if mode == "latex" { found.into_iter().filter(|f| f.contains(' ') || !f.starts_with('[')).collect() } else { found };
-        if !found.is_empty() {
-            push(title, "error", format!("Platzhalter/Entwurfsreste: {}", found.join(", ")));
-        }
-        let lower = text.to_lowercase();
-        if matches!(kind.as_str(), "cover_letter" | "motivation") {
-            let key = crate::inbox::company_key(&company);
-            if !key.is_empty() && !lower.contains(&company.to_lowercase()) && !lower.contains(&key) {
-                push(title, "warning", format!("Unternehmen „{company}“ wird nicht genannt"));
-            }
-            if !position.trim().is_empty() && !lower.contains(&position.to_lowercase()) {
-                push(title, "warning", format!("Position „{position}“ wird nicht genannt"));
-            }
-        }
-        match (compiled, ok) {
-            (None, _) => push(title, "info", "Noch kein PDF erzeugt".into()),
-            (_, Some(false)) => push(title, "error", "Letzte Kompilierung fehlgeschlagen".into()),
-            _ => {}
-        }
-    }
-    let errors = issues.iter().filter(|i| i["severity"] == "error").count();
-    let count = issues.iter().filter(|i| i["severity"] != "info").count();
+    let (issues, checked) = crate::qa::check_application(conn, app)?;
+    let errors = issues.iter().filter(|i| i.severity == "error").count();
+    let count = issues.iter().filter(|i| i.severity != "info").count();
     Ok(Out::Ok(
-        json!({"issues": issues, "issues_count": count, "errors": errors, "checked": docs.len()}),
-        if count == 0 { format!("{} Dokument(e) geprüft – keine Auffälligkeiten (Regelprüfung)", docs.len()) } else { format!("{count} Hinweis(e), davon {errors} kritisch") },
+        json!({"issues": issues, "issues_count": count, "errors": errors, "checked": checked}),
+        if count == 0 { format!("{checked} Dokument(e) geprüft – keine Auffälligkeiten (Regelprüfung)") } else { format!("{count} Hinweis(e), davon {errors} kritisch") },
     ))
 }
 

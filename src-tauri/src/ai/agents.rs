@@ -21,10 +21,10 @@ pub const AGENTS: &[AgentInfo] = &[
     AgentInfo { key: "cv_import", name: "Lebenslauf-Import", description: "Überführt einen vorhandenen Lebenslauf in Profilfelder (Vorschau vor Übernahme).", phase: None },
     AgentInfo { key: "research", name: "Research", description: "Fasst die belegten Zitate einer Unternehmensrecherche zusammen – jede Aussage mit Quellenverweis.", phase: None },
     AgentInfo { key: "cover_letter", name: "Cover Letter", description: "Anschreiben-Entwurf aus belegten Profilfakten und Recherche – Sätze ohne Beleg werden entfernt, Einfügen nur nach Prüfung.", phase: None },
-    AgentInfo { key: "quality_assurance", name: "Quality Assurance", description: "KI-Prüfung von Unterlagen (regelbasierte Prüfung bereits im Workflow Center)", phase: Some(8) },
+    AgentInfo { key: "quality_assurance", name: "Quality Assurance", description: "Lektorat von Lebenslauf/Anschreiben: Sprache, Stil, Bezug zur Stelle, unbelegte Behauptungen – jeder Hinweis mit wörtlichem Zitat, sonst verworfen.", phase: None },
     AgentInfo { key: "email", name: "E-Mail-Assistent", description: "Formuliert Antwortentwürfe auf Bewerbungs-E-Mails (Versand nur nach Freigabe).", phase: None },
     AgentInfo { key: "interview_coach", name: "Interview Coach", description: "Ergänzendes Feedback zu Antworten im Interview-Simulator (Stärken, Verbesserungen, Gliederung).", phase: None },
-    AgentInfo { key: "analytics", name: "Analytics", description: "Textberichte zu Kennzahlen (Kennzahlen selbst werden regelbasiert berechnet)", phase: Some(8) },
+    AgentInfo { key: "analytics", name: "Analytics", description: "Kurzbericht zu den regelbasiert berechneten Kennzahlen – jede Aussage mit Kennzahlbeleg, unbelegte Zahlen werden entfernt.", phase: None },
 ];
 
 pub fn info(key: &str) -> Option<&'static AgentInfo> {
@@ -115,6 +115,8 @@ pub fn schema(agent: &str) -> Value {
             "properties": {"strengths": s_arr(4), "improvements": s_arr(4), "outline": s_arr(5)}
         }),
         "cover_letter" => super::letter::schema(),
+        "quality_assurance" => super::review::qa_schema(),
+        "analytics" => super::review::analytics_schema(),
         _ => json!({}),
     }
 }
@@ -244,6 +246,14 @@ pub fn prepare(agent: &str, input: &Value, ctx_chars: usize) -> Result<Prepared,
             let (system, user) = super::letter::messages(input, ctx_chars, wrap, DATA_RULE)?;
             (system, user, 0.4, 1100)
         }
+        "quality_assurance" => {
+            let (system, user) = super::review::qa_messages(input, ctx_chars, wrap, DATA_RULE)?;
+            (system, user, 0.2, 1200)
+        }
+        "analytics" => {
+            let (system, user) = super::review::analytics_messages(input, ctx_chars, wrap, DATA_RULE)?;
+            (system, user, 0.2, 800)
+        }
         _ => return Err("Agent ist nicht ausführbar".into()),
     };
     Ok(Prepared { messages: vec![json!({"role": "system", "content": system}), json!({"role": "user", "content": user})], schema: schema(agent), temperature, num_predict })
@@ -269,8 +279,11 @@ fn numbers(s: &str) -> std::collections::HashSet<String> {
 
 /// Nachprüfung der Antwort: entfernt nicht belegte Angaben und ergänzt Warnungen (`_warnings`).
 pub fn postprocess(agent: &str, input: &Value, mut out: Value) -> Value {
-    if agent == "cover_letter" {
-        return super::letter::postprocess(input, out);
+    match agent {
+        "cover_letter" => return super::letter::postprocess(input, out),
+        "quality_assurance" => return super::review::qa_postprocess(input, out),
+        "analytics" => return super::review::analytics_postprocess(input, out),
+        _ => {}
     }
     let mut warn: Vec<String> = Vec::new();
     match agent {
@@ -405,6 +418,8 @@ mod tests {
         assert!(prepare("job_analyst", &json!({"text": "kurz"}), 4000).is_err());
         assert!(prepare("research", &json!({}), 4000).is_err());
         assert!(prepare("analytics", &json!({}), 4000).is_err());
+        assert!(prepare("quality_assurance", &json!({}), 4000).is_err());
+        assert!(prepare("unbekannt", &json!({"text": "x"}), 4000).is_err());
     }
 
     #[test]

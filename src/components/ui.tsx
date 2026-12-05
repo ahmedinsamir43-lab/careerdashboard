@@ -256,7 +256,7 @@ export function Tooltip({ content, children, side = "top" }: { content: ReactNod
 
 export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode }[]; className?: string }) {
   return (
-    <div role="tablist" className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] border border-line bg-bg/50 p-0.5", className)}>
+    <div role="tablist" className={cn("inline-flex max-w-full flex-wrap gap-0.5 rounded-[10px] border border-line bg-bg/50 p-0.5", className)}>
       {items.map((it) => (
         <button key={it.id} role="tab" aria-selected={value === it.id} type="button" onClick={() => onChange(it.id)}
           className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1 text-[0.857rem] whitespace-nowrap transition-colors", value === it.id ? "bg-elevated text-fg shadow-sm" : "text-muted hover:text-fg")}>

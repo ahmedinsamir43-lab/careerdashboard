@@ -450,3 +450,52 @@ pub async fn cover_letter_latest(app: AppHandle, application_id: i64) -> AppResu
     })
     .await
 }
+
+/// Lektorat eines Dokuments durch den Agenten „Quality Assurance“ (Hinweise nur mit wörtlichem Zitat).
+#[tauri::command]
+pub async fn qa_enqueue(app: AppHandle, document_id: i64, fresh: Option<bool>) -> AppResult<Value> {
+    blocking(&app, move |st| {
+        let input = crate::ai::review::qa_input(&st.db.conn(), document_id)?;
+        st.ai.enqueue(&st.db, queue::EnqueueRequest { agent: "quality_assurance".into(), input, priority: 1, ref_type: "document".into(), ref_id: Some(document_id), fresh: fresh.unwrap_or(false) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn qa_latest(app: AppHandle, document_id: i64) -> AppResult<Option<Value>> {
+    blocking(&app, move |st| {
+        let id: Option<i64> = st
+            .db
+            .conn()
+            .query_row("SELECT id FROM ai_jobs WHERE agent = 'quality_assurance' AND ref_type = 'document' AND ref_id = ?1 ORDER BY id DESC LIMIT 1", [document_id], |r| r.get(0))
+            .optional()?;
+        id.map(|id| queue::get(&st.db, id)).transpose()
+    })
+    .await
+}
+
+/// Regelbasierte Prüfung eines Dokuments (ohne KI).
+#[tauri::command]
+pub async fn document_check(app: AppHandle, document_id: i64) -> AppResult<Vec<crate::qa::Issue>> {
+    blocking(&app, move |st| crate::qa::check_document(&st.db.conn(), document_id)).await
+}
+
+/// Textbericht zu den Kennzahlen eines Zeitraums (Agent „Analytics“).
+#[tauri::command]
+pub async fn analytics_ai_enqueue(app: AppHandle, from: Option<String>, to: Option<String>, fresh: Option<bool>) -> AppResult<Value> {
+    blocking(&app, move |st| {
+        let rep = crate::analytics::report(&st.db.conn(), &crate::analytics::Period::new(from, to)?)?;
+        let input = crate::ai::review::analytics_input(&rep)?;
+        st.ai.enqueue(&st.db, queue::EnqueueRequest { agent: "analytics".into(), input, priority: 1, ref_type: String::new(), ref_id: None, fresh: fresh.unwrap_or(false) })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn analytics_ai_latest(app: AppHandle) -> AppResult<Option<Value>> {
+    blocking(&app, move |st| {
+        let id: Option<i64> = st.db.conn().query_row("SELECT id FROM ai_jobs WHERE agent = 'analytics' ORDER BY id DESC LIMIT 1", [], |r| r.get(0)).optional()?;
+        id.map(|id| queue::get(&st.db, id)).transpose()
+    })
+    .await
+}

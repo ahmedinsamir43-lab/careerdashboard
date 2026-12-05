@@ -1327,3 +1327,18 @@ export interface TailorApplied { applied: string[]; model: string; latex_source:
 export interface TailorPrepared {
   documents: { kind: string; document_id?: number; status: "no_master" | "kept" | "tailored"; applied?: number; message: string }[];
 }
+
+// ----------------------------------------------------------------------------- Prüfung (Regeln + Agent Quality Assurance) und Analytics-Bericht
+export interface QaRuleIssue { document: string; document_id: number | null; severity: "error" | "warning" | "info"; message: string; quote: string | null }
+export type QaCategory = "spelling" | "grammar" | "style" | "consistency" | "relevance" | "claim" | "format";
+export interface QaOutput {
+  issues: { severity: "error" | "warning" | "hint"; category: QaCategory; quote: string; message: string; suggestion?: string }[];
+  summary: string;
+  _warnings?: string[];
+}
+export interface AnalyticsAiOutput {
+  summary: string;
+  insights: { text: string; refs: string[] }[];
+  next_steps: { text: string; refs: string[] }[];
+  _warnings?: string[];
+}

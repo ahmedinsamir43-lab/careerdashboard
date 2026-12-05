@@ -592,6 +592,21 @@ export function createPreviewBackend(): Backend {
     async coverLetterEnqueue() {
       throw desktopOnly("KI-Anschreiben");
     },
+    async documentCheck() {
+      throw desktopOnly("Prüfungen");
+    },
+    async qaEnqueue() {
+      throw desktopOnly("KI-Funktionen");
+    },
+    async qaLatest() {
+      return null;
+    },
+    async analyticsAiEnqueue() {
+      throw desktopOnly("KI-Funktionen");
+    },
+    async analyticsAiLatest() {
+      return null;
+    },
     async coverLetterLatest() {
       return null;
     },

@@ -34,6 +34,7 @@
 | PDF-Anlagen / Mappe | Daten aus dem Dateiauswahldialog als Base64 (keine Pfade), Signaturprüfung, ≤ 20 MB/Datei, ≤ 80 MB/Mappe, ≤ 200 Seiten/Datei, passwortgeschützte PDFs abgelehnt, Parser-Panics abgefangen; Quell-Kataloge (OpenAction, JavaScript, AcroForm) und Seitenaktionen (`/AA`) werden nicht übernommen; Export nur per nativem Speichern-Dialog; Anzeige über PDF.js (kein Skript) |
 | Anschreiben-Agent | Eingabe nur belegte Profilfakten/Recherchezitate; Sätze mit fremden Zahlen oder nicht erfüllten Anforderungen werden entfernt und angezeigt; Einfügen ins Dokument nur per Klick |
 | Anpassung an die Anzeige | Werte aus der Bewerbung werden in LaTeX-Projekten maskiert (`\& \% \$ \# \_ \{ \}` …), nur bekannte Platzhalternamen ersetzt (LaTeX-Optionen wie `[utf8]` bleiben); Version vor jeder Übernahme in derselben Transaktion; nur Umordnen/Ergänzen aus dem Profil, keine neuen Inhalte; Auswahl-IDs begrenzt und gegen den berechneten Plan geprüft |
+| Prüf-/Berichtsagenten | Dokument- und Profiltext als markierte Daten (Injection-Schutz wie übrige Agenten); QA verändert das Dokument nie, Hinweise nur mit verifiziertem Zitat; Analytics erhält nur aggregierte Kennzahlen (keine Namen außer Branchen/Quellen/Positionen), Zahlen gegen Kennzahlen geprüft |
 | Datenschutz | Keine Telemetrie, keine externe Übermittlung; Daten nur im lokalen App-Datenverzeichnis; Backups lokal |
 
 ## Geplant (mit den jeweiligen Phasen)

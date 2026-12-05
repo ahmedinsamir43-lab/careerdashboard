@@ -15,6 +15,7 @@ pub mod latex;
 pub mod mail;
 pub mod matching;
 pub mod net;
+pub mod qa;
 pub mod system;
 pub mod workflow;
 
@@ -130,6 +131,11 @@ pub fn run() {
             commands::ai::ai_clear,
             commands::ai::cover_letter_enqueue,
             commands::ai::cover_letter_latest,
+            commands::ai::qa_enqueue,
+            commands::ai::qa_latest,
+            commands::ai::document_check,
+            commands::ai::analytics_ai_enqueue,
+            commands::ai::analytics_ai_latest,
             commands::ai::match_weights,
             commands::ai::match_weights_set,
             commands::ai::match_analyze,
