@@ -309,6 +309,21 @@ pub static ENTITIES: &[EntityDef] = &[
         insertable: false,
         deletable: true,
     },
+    // Interviewfragen: Generierung in Rust (`interview::questions`); hier Bearbeiten/Ergänzen der Antworten.
+    EntityDef {
+        name: "interview_question",
+        table: "interview_questions",
+        columns: &[
+            ("application_id", Int), ("category", Text), ("question", Text), ("situation", Text),
+            ("task", Text), ("action", Text), ("result", Text), ("answer", Text),
+            ("experience_id", Int), ("language", Text), ("sort_order", Int),
+        ],
+        readonly_bool: &[],
+        order_by: "sort_order, id",
+        filters: &["application_id", "category"],
+        insertable: true,
+        deletable: true,
+    },
 ];
 
 pub fn def(name: &str) -> AppResult<&'static EntityDef> {

@@ -130,9 +130,15 @@ pub const NODES: &[NodeType] = &[
     NodeType { key: "agent.job_analysis", category: "agent", name: "Stellenanalyse (KI)", description: "Job Analyst extrahiert Aufgaben, Muss-/Kann-Anforderungen, Skills aus der Anzeige. Wartet auf die lokale KI-Warteschlange.", phase: None, fields: &[], outputs: &[""], needs: "application|job", uses_ai: true },
     NodeType { key: "agent.profile_matching", category: "agent", name: "Profil-Matching (KI)", description: "Regelbericht plus semantische Einschätzung je Anforderung mit Belegen aus dem Profil (Hybrid-Score).", phase: None, fields: &[], outputs: &[""], needs: "application|job", uses_ai: true },
     NodeType { key: "agent.email_reply", category: "agent", name: "Antwort überarbeiten (KI)", description: "E-Mail-Assistent überarbeitet den zuletzt erzeugten Antwortentwurf als Vorschlag. Kein Versand.", phase: None, fields: &[], outputs: &[""], needs: "email", uses_ai: true },
-    NodeType { key: "agent.research", category: "agent", name: "Unternehmensrecherche", description: "Quellenbasierte Recherche mit Links und Datum.", phase: Some(6), fields: &[], outputs: &[""], needs: "application", uses_ai: true },
-    NodeType { key: "agent.interview_questions", category: "agent", name: "Interviewfragen", description: "Fachliche, persönliche und situative Fragen mit STAR-Antworten.", phase: Some(6), fields: &[], outputs: &[""], needs: "application", uses_ai: true },
-    NodeType { key: "agent.self_presentation", category: "agent", name: "Selbstpräsentation", description: "Entwurf der Selbstpräsentation aus dem Profil.", phase: Some(6), fields: &[], outputs: &[""], needs: "application", uses_ai: true },
+    NodeType {
+        key: "agent.research", category: "agent", name: "Unternehmensrecherche",
+        description: "Ruft die Unternehmenswebsite (robots.txt, max. 8 Seiten, gedrosselt) und optional Wikipedia ab und ordnet wörtliche Zitate mit Quelle und Datum zu. Eine Recherche der letzten 24 Stunden wird wiederverwendet. Ergebnis im Interview Center.",
+        phase: None,
+        fields: &[Field { options: &[("web_wiki", "Website + Wikipedia + eigene Quellen"), ("web", "Website + eigene Quellen")], default: "web_wiki", required: true, help: "An Wikipedia wird nur der Unternehmensname übertragen.", ..f("sources", "Quellen", "select") }],
+        outputs: &[""], needs: "application", uses_ai: false,
+    },
+    NodeType { key: "agent.interview_questions", category: "agent", name: "Interviewfragen", description: "Erzeugt fachliche, persönliche, situative und Motivationsfragen sowie Rückfragen aus Anzeige, Matching, Profil und Recherche – STAR-Vorschläge wörtlich aus den Profilerfahrungen. Bearbeitete Fragen bleiben erhalten.", phase: None, fields: &[Field { options: &[("de", "Deutsch"), ("en", "Englisch")], default: "de", required: true, ..f("language", "Sprache", "select") }], outputs: &[""], needs: "application", uses_ai: false },
+    NodeType { key: "agent.self_presentation", category: "agent", name: "Selbstpräsentation", description: "Legt einen Entwurf der Selbstpräsentation (Deutsch und Englisch) aus dem Profil an, sofern noch keiner gespeichert ist; fehlende Angaben bleiben als [Platzhalter] markiert.", phase: None, fields: &[], outputs: &[""], needs: "application", uses_ai: false },
     NodeType { key: "agent.cover_letter", category: "agent", name: "Anschreiben schreiben (KI)", description: "KI-Entwurf eines Anschreibens.", phase: Some(7), fields: &[], outputs: &[""], needs: "application", uses_ai: true },
     // ------------------------------------------------------------------ Bedingungen & Daten
     NodeType {

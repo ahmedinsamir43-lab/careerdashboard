@@ -776,6 +776,57 @@ fn exec(ctx: &Ctx, rc: &mut RunCtx, n: &GNode) -> AppResult<Out> {
             ai_wait(ctx, rc, n, job, json!({"rule_score": stored.report.score}))
         }
 
+        "agent.research" => {
+            let app = rc.subject.application.unwrap_or_default();
+            let company: i64 = ctx.db.conn().query_row("SELECT company_id FROM applications WHERE id = ?1", [app], |r| r.get(0))?;
+            let recent: Option<(i64, String)> = ctx
+                .db
+                .conn()
+                .query_row(
+                    "SELECT id, created_at FROM company_research WHERE company_id = ?1 AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day') ORDER BY id DESC LIMIT 1",
+                    [company],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let r = match recent {
+                Some((id, _)) => crate::interview::research::get(&ctx.db.conn(), id)?,
+                None => crate::interview::research::run(ctx.db, company, cfg(n, "sources") != "web")?,
+            };
+            let quotes: usize = r["sections"].as_object().map(|o| o.values().filter_map(|v| v.as_array()).map(|a| a.len()).sum()).unwrap_or(0);
+            let ok_sources = r["sources"].as_array().map(|a| a.iter().filter(|s| s["status"] == "ok").count()).unwrap_or(0);
+            let msg = match (recent.is_some(), r["status"].as_str()) {
+                (true, _) => format!("Recherche vom {} wiederverwendet: {quotes} belegte Zitate", r["created_at"].as_str().unwrap_or("").get(..10).unwrap_or("")),
+                (false, Some("error")) => "Keine verwertbare Quelle erreichbar – Protokoll im Interview Center".to_string(),
+                _ => format!("{ok_sources} Quelle(n), {quotes} belegte Zitate"),
+            };
+            Ok(Out::Ok(json!({"research_id": r["id"], "quotes": quotes, "status": r["status"]}), msg))
+        }
+
+        "agent.interview_questions" => {
+            let app = rc.subject.application.unwrap_or_default();
+            let lang = if cfg(n, "language") == "en" { "en" } else { "de" };
+            let r = crate::interview::questions::regenerate(&mut ctx.db.conn(), app, lang)?;
+            Ok(Out::Ok(r.clone(), format!("{} neu, {} insgesamt (bearbeitete Fragen bleiben erhalten)", r["added"], r["total"])))
+        }
+
+        "agent.self_presentation" => {
+            let app = rc.subject.application.unwrap_or_default();
+            let conn = ctx.db.conn();
+            let prep = crate::interview::questions::prep_get(&conn, app)?;
+            if prep["pitch"].as_str().is_some_and(|p| !p.trim().is_empty()) {
+                return Ok(Out::Ok(json!({"created": false}), "Selbstpräsentation bereits vorhanden – unverändert".into()));
+            }
+            let d = &prep["draft"];
+            let saved = crate::interview::questions::prep_save(
+                &conn,
+                app,
+                &json!({"pitch": d["pitch"], "pitch_en": if prep["pitch_en"].as_str().unwrap_or("").is_empty() { d["pitch_en"].clone() } else { prep["pitch_en"].clone() },
+                    "motivation": if prep["motivation"].as_str().unwrap_or("").is_empty() { d["motivation"].clone() } else { prep["motivation"].clone() }, "notes": prep["notes"]}),
+            )?;
+            let placeholders = d["pitch"].as_str().unwrap_or("").matches("[Platzhalter").count();
+            Ok(Out::Ok(json!({"created": true, "seconds": saved["seconds"]["pitch"], "placeholders": placeholders}), format!("Entwurf angelegt (ca. {} s Sprechzeit, {placeholders} Platzhalter zu füllen)", saved["seconds"]["pitch"])))
+        }
+
         "agent.email_reply" => {
             let email = rc.subject.email.unwrap_or_default();
             let draft_id = rc.last("draft_id").and_then(Value::as_i64).or(ctx
@@ -1432,7 +1483,9 @@ mod tests {
     }
 
     #[test]
-    fn planned_nodes_pass_through_and_tasks_relative_to_appointment() {
+    fn interview_prep_and_tasks_relative_to_appointment() {
+        // Netzabrufe der Recherche auf einen geschlossenen Loopback-Port umleiten (kein echter Abruf im Test)
+        std::env::set_var("CAREER_OS_RESEARCH_MOCK", "127.0.0.1:9");
         let t = T::new();
         let wf = t.wf("interview_prep");
         workflow::set_enabled(&t.db.conn(), wf, true).unwrap();
@@ -1444,7 +1497,11 @@ mod tests {
         let run = t.last_run(wf);
         let s = t.steps(run);
         assert_eq!(t.run_status(run).0, "ok", "{s:?}");
-        assert!(s["research"].0 == "skipped" && s["research"].1.contains("Phase 6"));
+        assert_eq!(s["research"].0, "ok", "{s:?}");
+        assert_eq!(s["questions"].0, "ok", "{s:?}");
+        assert!(s["pitch"].1.contains("Entwurf angelegt"), "{s:?}");
+        assert!(t.count("SELECT COUNT(*) FROM interview_questions WHERE application_id = 1") >= 10);
+        assert_eq!(t.count("SELECT COUNT(*) FROM interview_preps WHERE application_id = 1 AND pitch LIKE 'Mein Name ist%'"), 1);
         let (start, kind): (String, String) = t.db.conn().query_row("SELECT starts_at, kind FROM appointments WHERE title = 'Vorbereitung: Muster GmbH'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!((start.as_str(), kind.as_str()), ("2027-01-19T10:00", "preparation"));
         let due: String = t.db.conn().query_row("SELECT due_on FROM tasks", [], |r| r.get(0)).unwrap();

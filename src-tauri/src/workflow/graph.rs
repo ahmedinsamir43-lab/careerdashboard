@@ -328,8 +328,8 @@ mod tests {
 
     #[test]
     fn planned_nodes_warn() {
-        let c = validate(&g(json!({"nodes": [{"id": "t", "type": "trigger.manual"}, {"id": "r", "type": "agent.research"}], "edges": [{"source": "t", "target": "r"}]}))).unwrap();
-        assert!(c.warnings.iter().any(|w| w.contains("Phase 6")));
+        let c = validate(&g(json!({"nodes": [{"id": "t", "type": "trigger.manual"}, {"id": "r", "type": "agent.cover_letter"}], "edges": [{"source": "t", "target": "r"}]}))).unwrap();
+        assert!(c.warnings.iter().any(|w| w.contains("Phase 7")));
     }
     #[test]
     fn defaults_fill_missing_but_not_explicit_empty() {

@@ -57,7 +57,7 @@ pub fn builtins() -> Vec<(&'static str, &'static str, &'static str, Value)> {
         (
             "interview_prep",
             "Interviewtermin → Vorbereitung",
-            "Neuer Interviewtermin → Recherche → Fragen → Selbstpräsentation (Interview Center, Phase 6) → Vorbereitungsblock am Vortag → Aufgabe.",
+            "Neuer Interviewtermin → Unternehmensrecherche → Interviewfragen → Selbstpräsentation (Interview Center) → Vorbereitungsblock am Vortag → Aufgabe.",
             json!({"nodes": [
                 {"id": "t", "type": "trigger.appointment_created", "x": 0, "y": 0, "config": {"kind": "interview"}},
                 {"id": "research", "type": "agent.research", "x": 0, "y": 110},

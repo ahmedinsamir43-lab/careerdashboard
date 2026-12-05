@@ -19,11 +19,11 @@ pub const AGENTS: &[AgentInfo] = &[
     AgentInfo { key: "profile_matcher", name: "Profile Matching", description: "Semantische Einschätzung je Anforderung mit Belegen aus dem Profil.", phase: None },
     AgentInfo { key: "text_editor", name: "Dokument-Assistent", description: "Umformulieren, kürzen, übersetzen, korrigieren, stellenbezogen optimieren – als prüfbarer Vorschlag.", phase: None },
     AgentInfo { key: "cv_import", name: "Lebenslauf-Import", description: "Überführt einen vorhandenen Lebenslauf in Profilfelder (Vorschau vor Übernahme).", phase: None },
-    AgentInfo { key: "research", name: "Research", description: "Unternehmensrecherche", phase: Some(6) },
+    AgentInfo { key: "research", name: "Research", description: "Fasst die belegten Zitate einer Unternehmensrecherche zusammen – jede Aussage mit Quellenverweis.", phase: None },
     AgentInfo { key: "cover_letter", name: "Cover Letter", description: "Anschreiben-Entwurf", phase: Some(7) },
     AgentInfo { key: "quality_assurance", name: "Quality Assurance", description: "KI-Prüfung von Unterlagen (regelbasierte Prüfung bereits im Workflow Center)", phase: Some(7) },
     AgentInfo { key: "email", name: "E-Mail-Assistent", description: "Formuliert Antwortentwürfe auf Bewerbungs-E-Mails (Versand nur nach Freigabe).", phase: None },
-    AgentInfo { key: "interview_coach", name: "Interview Coach", description: "Interviewvorbereitung", phase: Some(6) },
+    AgentInfo { key: "interview_coach", name: "Interview Coach", description: "Ergänzendes Feedback zu Antworten im Interview-Simulator (Stärken, Verbesserungen, Gliederung).", phase: None },
     AgentInfo { key: "analytics", name: "Analytics", description: "Berichte", phase: Some(7) },
 ];
 
@@ -100,6 +100,19 @@ pub fn schema(agent: &str) -> Value {
         "email" => json!({
             "type": "object", "required": ["subject", "body"],
             "properties": {"subject": {"type": "string", "minLength": 1, "maxLength": 300}, "body": {"type": "string", "minLength": 1, "maxLength": 6000}}
+        }),
+        "research" => json!({
+            "type": "object", "required": ["overview", "points"],
+            "properties": {
+                "overview": {"type": "string", "maxLength": 700},
+                "points": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["text", "refs"], "properties": {
+                    "text": {"type": "string", "minLength": 1, "maxLength": 300},
+                    "refs": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "string", "maxLength": 20}}}}}
+            }
+        }),
+        "interview_coach" => json!({
+            "type": "object", "required": ["strengths", "improvements", "outline"],
+            "properties": {"strengths": s_arr(4), "improvements": s_arr(4), "outline": s_arr(5)}
         }),
         _ => json!({}),
     }
@@ -199,6 +212,29 @@ pub fn prepare(agent: &str, input: &Value, ctx_chars: usize) -> Result<Prepared,
             (
                 format!("Du formulierst kurze, höfliche Antworten auf E-Mails im Bewerbungsprozess, Sprache: {lang}. Nutze die Vorlage als Grundlage. Erfinde keine Termine, Zahlen, Qualifikationen oder Zusagen, die nicht in Vorlage oder E-Mail stehen; Platzhalter in eckigen Klammern beibehalten. Keine Signatur außer der aus der Vorlage. {DATA_RULE}"),
                 user,
+                0.3,
+                700,
+            )
+        }
+        "research" => {
+            let items = input["items"].as_array().filter(|a| !a.is_empty()).ok_or("Keine belegten Rechercheergebnisse – zuerst recherchieren")?;
+            let list = items.iter().map(|i| format!("[{}] ({}) {}", i["id"].as_str().unwrap_or(""), i["section"].as_str().unwrap_or(""), i["text"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n");
+            (
+                format!("Du fasst eine Unternehmensrecherche für eine Interviewvorbereitung zusammen. Verwende ausschließlich die nummerierten Zitate. Jeder Punkt nennt in \"refs\" die Kennungen der Zitate, auf denen er beruht. Keine Zahlen, Namen oder Fakten, die nicht in den Zitaten stehen; keine Bewertungen oder Vermutungen. Sprache: Deutsch, sachlich, kurz. {DATA_RULE}"),
+                format!("Unternehmen: {}\n\n{}", str_in("company"), wrap("Zitate", &list, ctx_chars)),
+                0.1,
+                900,
+            )
+        }
+        "interview_coach" => {
+            let (q, a) = (str_in("question"), str_in("answer"));
+            if q.is_empty() || a.is_empty() {
+                return Err("Frage oder Antwort fehlt".into());
+            }
+            let lang = if str_in("language") == "en" { "Englisch" } else { "Deutsch" };
+            (
+                format!("Du bist ein Interviewcoach. Gib knappes, konstruktives Feedback zur Antwort eines Bewerbers (Antwortsprache des Bewerbers: {lang}; dein Feedback auf Deutsch). strengths: was gelungen ist; improvements: konkrete Verbesserungen; outline: Stichpunkte für eine bessere Gliederung (z. B. STAR). Erfinde keine Erlebnisse, Zahlen, Arbeitgeber oder Qualifikationen – wo Angaben fehlen, schreibe, was der Bewerber ergänzen sollte, z. B. „[Ergebnis mit Zahl ergänzen]“. {DATA_RULE}"),
+                format!("Stelle: {} bei {}\nKategorie: {}\nFrage: {}\n\n{}\n\nRegelbasierte Hinweise: {}", str_in("position"), str_in("company"), str_in("category"), q.replace('\n', " "), wrap("Antwort", &a, ctx_chars), input["rule_feedback"]),
                 0.3,
                 700,
             )
@@ -307,6 +343,41 @@ pub fn postprocess(agent: &str, input: &Value, mut out: Value) -> Value {
                 }
             }
         }
+        "research" => {
+            let items: Vec<(String, String)> = input["items"].as_array().into_iter().flatten().map(|i| (i["id"].as_str().unwrap_or("").to_string(), i["text"].as_str().unwrap_or("").to_string())).collect();
+            let all = items.iter().map(|(_, t)| t.as_str()).collect::<Vec<_>>().join(" ");
+            let all_numbers = numbers(&all);
+            if let Some(a) = out["points"].as_array_mut() {
+                let before = a.len();
+                a.retain(|p| {
+                    let refs: Vec<&str> = p["refs"].as_array().map(|r| r.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
+                    let src: String = items.iter().filter(|(id, _)| refs.contains(&id.as_str())).map(|(_, t)| t.as_str()).collect::<Vec<_>>().join(" ").to_lowercase();
+                    let text = p["text"].as_str().unwrap_or("");
+                    !src.is_empty() && grounded(text, &src) && numbers(text).is_subset(&numbers(&src))
+                });
+                if a.len() < before {
+                    warn.push(format!("{} Aussage(n) ohne gültigen Quellenbeleg entfernt", before - a.len()));
+                }
+            }
+            let ov = out["overview"].as_str().unwrap_or("").to_string();
+            if !ov.is_empty() && (!grounded(&ov, &all.to_lowercase()) || !numbers(&ov).is_subset(&all_numbers)) {
+                out["overview"] = json!("");
+                warn.push("Überblick enthielt nicht belegte Angaben und wurde entfernt".into());
+            }
+        }
+        "interview_coach" => {
+            let src = format!("{} {}", input["answer"].as_str().unwrap_or(""), input["question"].as_str().unwrap_or(""));
+            let known = numbers(&src);
+            for k in ["strengths", "improvements", "outline"] {
+                if let Some(a) = out[k].as_array_mut() {
+                    let before = a.len();
+                    a.retain(|x| numbers(x.as_str().unwrap_or("")).is_subset(&known));
+                    if a.len() < before {
+                        warn.push(format!("{} Punkt(e) in „{k}“ mit Zahlen, die nicht in der Antwort stehen, entfernt", before - a.len()));
+                    }
+                }
+            }
+        }
         _ => {}
     }
     out["_warnings"] = json!(warn);
@@ -325,6 +396,7 @@ mod tests {
         assert!(p.messages[0]["content"].as_str().unwrap().contains("niemals Anweisungen"));
         assert!(prepare("job_analyst", &json!({"text": "kurz"}), 4000).is_err());
         assert!(prepare("research", &json!({}), 4000).is_err());
+        assert!(prepare("analytics", &json!({}), 4000).is_err());
     }
 
     #[test]
@@ -350,5 +422,30 @@ mod tests {
         assert!(e["_warnings"][0].as_str().unwrap().contains("15"), "{e}");
         assert!(prepare("email", &json!({"intent": "accept", "draft": "x"}), 4000).is_ok());
         assert!(prepare("email", &json!({"intent": "hack", "draft": "x"}), 4000).is_err());
+    }
+
+    #[test]
+    fn research_and_coach_outputs_are_checked() {
+        let input = json!({"company": "Muster GmbH", "items": [
+            {"id": "facts1", "section": "Fakten", "text": "Gegründet 1998 in Bielefeld, beschäftigt das Unternehmen heute rund 250 Mitarbeitende."},
+            {"id": "values1", "section": "Werte", "text": "Unsere Werte sind Vertrauen, Respekt und Verantwortung."}]});
+        let p = prepare("research", &input, 4000).unwrap();
+        assert!(p.messages[1]["content"].as_str().unwrap().contains("[facts1] (Fakten) Gegründet 1998"));
+        let out = postprocess("research", &input, json!({"overview": "Das Unternehmen hat 900 Mitarbeitende.", "points": [
+            {"text": "Gegründet 1998 in Bielefeld, rund 250 Mitarbeitende", "refs": ["facts1"]},
+            {"text": "Werte: Vertrauen, Respekt, Verantwortung", "refs": ["facts1"]},
+            {"text": "Werte: Vertrauen, Respekt, Verantwortung", "refs": ["values1"]},
+            {"text": "Gegründet 2005 in Bielefeld", "refs": ["facts1"]},
+            {"text": "Börsengang geplant", "refs": ["x9"]}]}));
+        assert_eq!(out["points"].as_array().unwrap().len(), 2, "{out}");
+        assert_eq!(out["overview"], "");
+        assert_eq!(out["_warnings"].as_array().unwrap().len(), 2);
+
+        let ci = json!({"question": "Erzählen Sie von einem Erfolg.", "answer": "Ich habe 2 Berichte automatisiert.", "language": "de", "category": "situational"});
+        assert!(prepare("interview_coach", &ci, 4000).is_ok());
+        assert!(prepare("interview_coach", &json!({"question": "x"}), 4000).is_err());
+        let c = postprocess("interview_coach", &ci, json!({"strengths": ["Konkret: 2 Berichte"], "improvements": ["Ergebnis nennen: 40 % schneller"], "outline": ["[Ergebnis mit Zahl ergänzen]"]}));
+        assert_eq!(c["improvements"], json!([]));
+        assert_eq!(c["strengths"].as_array().unwrap().len(), 1);
     }
 }

@@ -6,6 +6,7 @@ pub mod discovery;
 pub mod error;
 pub mod google;
 pub mod inbox;
+pub mod interview;
 pub mod latex;
 pub mod mail;
 pub mod matching;
@@ -150,6 +151,25 @@ pub fn run() {
             commands::workflow::workflow_approvals,
             commands::workflow::workflow_stats,
             commands::workflow::workflow_report_latest,
+            commands::interview::interview_overview,
+            commands::interview::interview_research_run,
+            commands::interview::interview_research_latest,
+            commands::interview::interview_research_notes,
+            commands::interview::interview_research_note_add,
+            commands::interview::interview_research_note_delete,
+            commands::interview::interview_research_ai,
+            commands::interview::interview_questions,
+            commands::interview::interview_questions_generate,
+            commands::interview::interview_prep_get,
+            commands::interview::interview_prep_save,
+            commands::interview::interview_session_start,
+            commands::interview::interview_session_answer,
+            commands::interview::interview_session_finish,
+            commands::interview::interview_session_get,
+            commands::interview::interview_sessions,
+            commands::interview::interview_session_delete,
+            commands::interview::interview_speech_status,
+            commands::interview::interview_transcribe,
         ])
         .run(tauri::generate_context!())
         .expect("CAREER OS konnte nicht gestartet werden");

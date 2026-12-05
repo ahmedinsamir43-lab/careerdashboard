@@ -10,6 +10,7 @@ pub const MIGRATIONS: &[(i64, &str, &str)] = &[
     (5, "inbox_calendar", include_str!("../../migrations/0005_inbox_calendar.sql")),
     (6, "imap", include_str!("../../migrations/0006_imap.sql")),
     (7, "workflows", include_str!("../../migrations/0007_workflows.sql")),
+    (8, "interview", include_str!("../../migrations/0008_interview.sql")),
 ];
 
 pub fn migrate(conn: &mut Connection) -> AppResult<()> {

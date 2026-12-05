@@ -599,7 +599,8 @@ pub mod tests {
         assert!(events.lock().unwrap().iter().any(|e| e.ends_with(":cancelled")));
 
         // 7) Nicht verfügbarer Agent und ungültige Eingaben
-        assert!(q.enqueue(&db, req("research", json!({}))).is_err());
+        assert!(q.enqueue(&db, req("analytics", json!({}))).is_err());
+        assert!(q.enqueue(&db, req("research", json!({}))).is_err(), "ungültige Eingabe");
         assert!(q.enqueue(&db, req("text_editor", json!({"action": "hack", "text": "x"}))).is_err());
 
         // 8) Profil-Matching: Bericht erhält KI-Teil und Hybrid-Score

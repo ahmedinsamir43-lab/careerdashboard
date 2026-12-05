@@ -11,6 +11,7 @@ use tauri::State;
 pub mod ai;
 pub mod discovery;
 pub mod inbox;
+pub mod interview;
 pub mod workflow;
 
 pub struct AppState {
