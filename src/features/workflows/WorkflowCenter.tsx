@@ -10,6 +10,7 @@ import { SearchMonitorView } from "./SearchMonitor";
 import { RunsView } from "./Runs";
 import { REF_LABEL, RUN_STATUS, triggerLabel } from "./wf";
 import { useWorkflows } from "./store";
+import { t } from "@/lib/i18n";
 
 // React Flow wird nur für den Editor geladen (Lazy Loading, 8-GB-Regel)
 const WorkflowEditor = lazy(() => import("./WorkflowEditor").then((m) => ({ default: m.WorkflowEditor })));
@@ -39,16 +40,15 @@ export function WorkflowCenter() {
         <div className="min-w-0 flex-1">
           <h1 className="text-[1.5rem] font-semibold tracking-tight">Workflow Center</h1>
           <p className="text-[0.857rem] text-muted">
-            Automatisierte Abläufe mit Auslösern, Bedingungen, KI-Agenten, Freigaben und Aktionen. Ausführung lokal, nacheinander und nur bei geöffneter App;
-            nichts wird ohne Ihre Freigabe versendet.
+            {t("Automatisierte Abläufe mit Auslösern, Bedingungen, KI-Agenten, Freigaben und Aktionen. Ausführung lokal, nacheinander und nur bei geöffneter App; nichts wird ohne Ihre Freigabe versendet.")}
           </p>
         </div>
         {stats && (
           <div className="flex gap-2 text-[0.786rem]" data-testid="wf-stats">
-            <Badge>{stats.enabled} aktiv</Badge>
-            {stats.running > 0 && <Badge color="var(--c-primary)">{stats.running} laufen</Badge>}
-            {stats.waiting > 0 && <Badge color="var(--c-warning)">{stats.waiting} warten</Badge>}
-            {stats.errors_24h > 0 && <Badge color="var(--c-danger)">{stats.errors_24h} Fehler (24 h)</Badge>}
+            <Badge>{t("{n} aktiv", { n: stats.enabled })}</Badge>
+            {stats.running > 0 && <Badge color="var(--c-primary)">{t("{n} laufen", { n: stats.running })}</Badge>}
+            {stats.waiting > 0 && <Badge color="var(--c-warning)">{t("{n} warten", { n: stats.waiting })}</Badge>}
+            {stats.errors_24h > 0 && <Badge color="var(--c-danger)">{t("{n} Fehler (24 h)", { n: stats.errors_24h })}</Badge>}
           </div>
         )}
       </div>
@@ -58,9 +58,9 @@ export function WorkflowCenter() {
         onChange={setTab}
         items={[
           { id: "workflows", label: "Workflows" },
-          { id: "runs", label: "Läufe & Monitoring" },
-          { id: "approvals", label: <>Freigaben{stats?.approvals ? <span className="rounded-full bg-warning px-1.5 text-[0.643rem] font-semibold text-white">{stats.approvals}</span> : null}</> },
-          { id: "monitor", label: "Suchmonitor & KI" },
+          { id: "runs", label: t("Läufe & Monitoring") },
+          { id: "approvals", label: <>{t("Freigaben")}{stats?.approvals ? <span className="rounded-full bg-warning px-1.5 text-[0.643rem] font-semibold text-white">{stats.approvals}</span> : null}</> },
+          { id: "monitor", label: t("Suchmonitor & KI") },
         ]}
       />
       {tab === "workflows" && (
@@ -92,19 +92,19 @@ function WorkflowList({ catalog, onEdit, onShowRuns, onStarted }: { catalog?: Wf
   const list = useData(() => api.workflowList(), []);
   const report = useData(() => api.workflowReportLatest(), []);
   const [starting, setStarting] = useState<WorkflowRow | null>(null);
-  const types = useMemo(() => new Map((catalog?.nodes ?? []).map((t) => [t.key, t])), [catalog]);
+  const types = useMemo(() => new Map((catalog?.nodes ?? []).map((nt) => [nt.key, nt])), [catalog]);
 
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
       <div className="space-y-3" data-testid="workflow-list">
         <div className="flex items-center gap-2">
           <h2 className="flex-1 text-[1rem] font-semibold">Workflows</h2>
-          <Button onClick={() => onEdit("new")} disabled={!catalog?.nodes.length}><Plus className="size-4" />Neuer Workflow</Button>
+          <Button onClick={() => onEdit("new")} disabled={!catalog?.nodes.length}><Plus className="size-4" />{t("Neuer Workflow")}</Button>
         </div>
         {list.loading && !list.data ? (
           <Spinner />
         ) : !list.data?.length ? (
-          <EmptyState icon={<Workflow />} title="Keine Workflows">Workflows stehen nur in der Desktop-App zur Verfügung.</EmptyState>
+          <EmptyState icon={<Workflow />} title={t("Keine Workflows")}>{t("Workflows stehen nur in der Desktop-App zur Verfügung.")}</EmptyState>
         ) : (
           list.data.map((w) => <WorkflowCard key={w.id} w={w} types={types} onEdit={() => onEdit(w)} onRun={() => setStarting(w)} onShowRuns={() => onShowRuns(w.id)} />)
         )}
@@ -116,18 +116,18 @@ function WorkflowList({ catalog, onEdit, onShowRuns, onStarted }: { catalog?: Wf
             {report.data ? (
               <pre className="max-h-80 overflow-y-auto whitespace-pre-wrap font-sans text-[0.786rem] text-muted">{report.data.text}</pre>
             ) : (
-              <p className="text-[0.857rem] text-muted">Noch kein Briefing erstellt. Aktivieren Sie „Daily Briefing“ oder starten Sie es manuell.</p>
+              <p className="text-[0.857rem] text-muted">{t("Noch kein Briefing erstellt. Aktivieren Sie „Daily Briefing“ oder starten Sie es manuell.")}</p>
             )}
           </div>
         </Card>
         <Card>
-          <CardHeader title="Schutzmechanismen" icon={<ShieldCheck className="size-4" />} />
+          <CardHeader title={t("Schutzmechanismen")} icon={<ShieldCheck className="size-4" />} />
           <ul className="space-y-1.5 px-5 pb-5 text-[0.786rem] text-muted">
-            <li>Keine Kreise im Graphen; Ketten über Workflows hinweg max. {catalog?.max_depth ?? 3} Stufen.</li>
-            <li>Höchstens {catalog?.max_runs_per_hour ?? 30} automatische Läufe je Workflow und Stunde.</li>
-            <li>Jedes Ereignis startet einen Workflow nur einmal; Aktionen werden bei Wiederaufnahme nicht doppelt ausgeführt.</li>
-            <li>E-Mails werden nur als Entwurf angelegt – Versand ausschließlich nach Freigabe im Posteingang.</li>
-            <li>Unterbrochene Läufe werden nach einem Neustart fortgesetzt.</li>
+            <li>{t("Keine Kreise im Graphen; Ketten über Workflows hinweg max. {n} Stufen.", { n: catalog?.max_depth ?? 3 })}</li>
+            <li>{t("Höchstens {n} automatische Läufe je Workflow und Stunde.", { n: catalog?.max_runs_per_hour ?? 30 })}</li>
+            <li>{t("Jedes Ereignis startet einen Workflow nur einmal; Aktionen werden bei Wiederaufnahme nicht doppelt ausgeführt.")}</li>
+            <li>{t("E-Mails werden nur als Entwurf angelegt – Versand ausschließlich nach Freigabe im Posteingang.")}</li>
+            <li>{t("Unterbrochene Läufe werden nach einem Neustart fortgesetzt.")}</li>
           </ul>
         </Card>
       </div>
@@ -142,18 +142,18 @@ function WorkflowCard({ w, types, onEdit, onRun, onShowRuns }: { w: WorkflowRow;
   return (
     <Card className="p-4" data-testid={`workflow-${w.builtin_key ?? w.id}`}>
       <div className="flex items-start gap-3">
-        <Switch checked={w.enabled} label={`${w.name} aktivieren`} onChange={(v) => void mutate(() => api.workflowSetEnabled(w.id, v), v ? "Workflow aktiviert" : "Workflow deaktiviert")} />
+        <Switch checked={w.enabled} label={t("{name} aktivieren", { name: w.name })} onChange={(v) => void mutate(() => api.workflowSetEnabled(w.id, v), v ? t("Workflow aktiviert") : t("Workflow deaktiviert"))} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{w.name}</span>
-            {w.builtin_key && <Badge>Vorlage</Badge>}
+            <span className="font-medium" data-i18n="core">{w.name}</span>
+            {w.builtin_key && <Badge>{t("Vorlage")}</Badge>}
             <Badge color="var(--c-primary)">{triggerLabel(w.trigger_kind)}</Badge>
-            {ai && <Badge color="var(--c-ai)"><Sparkles className="size-3" />KI</Badge>}
+            {ai && <Badge color="var(--c-ai)"><Sparkles className="size-3" />{t("KI")}</Badge>}
           </div>
-          {w.description && <p className="mt-0.5 text-[0.786rem] text-muted">{w.description}</p>}
+          {w.description && <p className="mt-0.5 text-[0.786rem] text-muted" data-i18n="core">{w.description}</p>}
           <p className="mt-1 text-[0.714rem] text-subtle">
-            {w.graph.nodes.length} Schritte · {w.run_count} Läufe{w.active_runs > 0 && ` · ${w.active_runs} aktiv`}
-            {w.last_run_at && ` · zuletzt ${fmtDateTime(w.last_run_at)}`}
+            {t("{n} Schritte · {m} Läufe", { n: w.graph.nodes.length, m: w.run_count })}{w.active_runs > 0 && t(" · {n} aktiv", { n: w.active_runs })}
+            {w.last_run_at && t(" · zuletzt {d}", { d: fmtDateTime(w.last_run_at) })}
             {st && <> · <span style={{ color: st.color }}>{st.label}</span></>}
           </p>
           {w.warnings.length > 0 && (
@@ -161,20 +161,20 @@ function WorkflowCard({ w, types, onEdit, onRun, onShowRuns }: { w: WorkflowRow;
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Button size="sm" variant="ghost" onClick={onRun}><Play className="size-3.5" />Starten</Button>
-          <Button size="sm" variant="ghost" onClick={onEdit}><Pencil className="size-3.5" />Bearbeiten</Button>
+          <Button size="sm" variant="ghost" onClick={onRun}><Play className="size-3.5" />{t("Starten")}</Button>
+          <Button size="sm" variant="ghost" onClick={onEdit}><Pencil className="size-3.5" />{t("Bearbeiten")}</Button>
           <Menu>
             <MenuTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label="Weitere Aktionen"><MoreHorizontal className="size-4" /></Button>
+              <Button size="icon" variant="ghost" aria-label={t("Weitere Aktionen")}><MoreHorizontal className="size-4" /></Button>
             </MenuTrigger>
             <MenuContent>
-              <MenuItem onSelect={onShowRuns}><Hourglass className="size-3.5" />Läufe anzeigen</MenuItem>
-              <MenuItem onSelect={() => void mutate(() => api.workflowDuplicate(w.id), "Kopie angelegt (deaktiviert)")}><Copy className="size-3.5" />Duplizieren</MenuItem>
-              {w.builtin_key && <MenuItem onSelect={() => void mutate(() => api.workflowReset(w.id), "Auf Vorlage zurückgesetzt")}><RotateCcw className="size-3.5" />Auf Vorlage zurücksetzen</MenuItem>}
+              <MenuItem onSelect={onShowRuns}><Hourglass className="size-3.5" />{t("Läufe anzeigen")}</MenuItem>
+              <MenuItem onSelect={() => void mutate(() => api.workflowDuplicate(w.id), t("Kopie angelegt (deaktiviert)"))}><Copy className="size-3.5" />{t("Duplizieren")}</MenuItem>
+              {w.builtin_key && <MenuItem onSelect={() => void mutate(() => api.workflowReset(w.id), t("Auf Vorlage zurückgesetzt"))}><RotateCcw className="size-3.5" />{t("Auf Vorlage zurücksetzen")}</MenuItem>}
               {!w.builtin_key && (
                 <>
                   <MenuSeparator />
-                  <MenuItem danger onSelect={() => void mutate(() => api.workflowDelete(w.id), "Workflow gelöscht")}><Trash2 className="size-3.5" />Löschen</MenuItem>
+                  <MenuItem danger onSelect={() => void mutate(() => api.workflowDelete(w.id), t("Workflow gelöscht"))}><Trash2 className="size-3.5" />{t("Löschen")}</MenuItem>
                 </>
               )}
             </MenuContent>
@@ -218,15 +218,15 @@ function RunDialog({ w, types, onClose, onStarted }: { w: WorkflowRow; types: Ma
     <Dialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`„${w.name}“ starten`}
-      description="Manueller Lauf – unabhängig davon, ob der Workflow aktiviert ist. Aktionen werden wie bei einem automatischen Lauf ausgeführt (E-Mails nur als Entwurf)."
+      title={t("„{name}“ starten", { name: w.name })}
+      description={t("Manueller Lauf – unabhängig davon, ob der Workflow aktiviert ist. Aktionen werden wie bei einem automatischen Lauf ausgeführt (E-Mails nur als Entwurf).")}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>Abbrechen</Button>
+          <Button variant="ghost" onClick={onClose}>{t("Abbrechen")}</Button>
           <Button
             disabled={!chosen}
             onClick={() =>
-              void mutate(() => api.workflowRun(w.id, refType, refId), "Lauf gestartet").then((run) => {
+              void mutate(() => api.workflowRun(w.id, refType, refId), t("Lauf gestartet")).then((run) => {
                 if (run != null) {
                   onClose();
                   onStarted(run);
@@ -234,32 +234,32 @@ function RunDialog({ w, types, onClose, onStarted }: { w: WorkflowRow; types: Ma
               })
             }
           >
-            <Play className="size-4" />Starten
+            <Play className="size-4" />{t("Starten")}
           </Button>
         </>
       }
     >
       <div className="space-y-4">
-        <Field label="Bezug">
+        <Field label={t("Bezug")}>
           {(id) => (
             <Select id={id} value={refType} onChange={(e) => { setRefType(e.target.value as WfRefType); setRefId(null); }}>
-              <option value="">ohne Bezug</option>
+              <option value="">{t("ohne Bezug")}</option>
               {Object.entries(REF_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </Select>
           )}
         </Field>
         {refType && (
-          <Field label={REF_LABEL[refType]} hint={options.data && !options.data.length ? "Keine Einträge vorhanden" : undefined}>
+          <Field label={REF_LABEL[refType]} hint={options.data && !options.data.length ? t("Keine Einträge vorhanden") : undefined}>
             {(id) => (
               <Select id={id} value={refId ?? ""} onChange={(e) => setRefId(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">– auswählen –</option>
+                <option value="">{t("– auswählen –")}</option>
                 {(options.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
               </Select>
             )}
           </Field>
         )}
         {refType === "" && neededRef(w, types) !== "" && (
-          <p className="flex items-start gap-1.5 text-[0.786rem] text-warning"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" />Einige Schritte benötigen einen Bezug und schlagen ohne ihn fehl.</p>
+          <p className="flex items-start gap-1.5 text-[0.786rem] text-warning"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" />{t("Einige Schritte benötigen einen Bezug und schlagen ohne ihn fehl.")}</p>
         )}
       </div>
     </Dialog>
@@ -272,7 +272,7 @@ function ApprovalsView({ onOpenRun }: { onOpenRun: (id: number) => void }) {
   const list = useData(() => api.workflowApprovals(), []);
   const [notes, setNotes] = useState<Record<string, string>>({});
   if (!list.data?.length) {
-    return <EmptyState icon={<ShieldCheck />} title="Keine offenen Freigaben">Workflows mit einem Freigabe-Schritt warten hier auf Ihre Entscheidung.</EmptyState>;
+    return <EmptyState icon={<ShieldCheck />} title={t("Keine offenen Freigaben")}>{t("Workflows mit einem Freigabe-Schritt warten hier auf Ihre Entscheidung.")}</EmptyState>;
   }
   return (
     <ul className="space-y-3" data-testid="approvals">
@@ -282,18 +282,18 @@ function ApprovalsView({ onOpenRun }: { onOpenRun: (id: number) => void }) {
           <li key={key}>
             <Card className="p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{String(a.message || "Freigabe erforderlich")}</span>
-                <span className="ml-auto text-[0.714rem] text-subtle">seit {fmtDateTime(a.since)}</span>
+                <span className="font-medium">{String(a.message || t("Freigabe erforderlich"))}</span>
+                <span className="ml-auto text-[0.714rem] text-subtle">{t("seit {d}", { d: fmtDateTime(a.since) })}</span>
               </div>
               <p className="mt-0.5 text-[0.786rem] text-muted">
                 {a.workflow}
                 {a.ref_label && <> · {a.ref_type ? `${REF_LABEL[a.ref_type]}: ` : ""}{a.ref_label}</>} ·{" "}
-                <button type="button" className="text-primary hover:underline" onClick={() => onOpenRun(a.run_id)}>Lauf #{a.run_id} ansehen</button>
+                <button type="button" className="text-primary hover:underline" onClick={() => onOpenRun(a.run_id)}>{t("Lauf #{id} ansehen", { id: a.run_id })}</button>
               </p>
               <div className="mt-3 flex flex-wrap items-end gap-2">
-                <Textarea rows={1} className="min-w-60 flex-1" placeholder="Notiz (optional)" value={notes[key] ?? ""} onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} aria-label="Notiz zur Entscheidung" />
-                <Button variant="ghost" onClick={() => void mutate(() => api.workflowDecide(a.run_id, a.node_id, false, notes[key]), "Abgelehnt")}><CircleX className="size-4" />Ablehnen</Button>
-                <Button onClick={() => void mutate(() => api.workflowDecide(a.run_id, a.node_id, true, notes[key]), "Freigegeben")}><CircleCheck className="size-4" />Freigeben</Button>
+                <Textarea rows={1} className="min-w-60 flex-1" placeholder={t("Notiz (optional)")} value={notes[key] ?? ""} onChange={(e) => setNotes({ ...notes, [key]: e.target.value })} aria-label={t("Notiz zur Entscheidung")} />
+                <Button variant="ghost" onClick={() => void mutate(() => api.workflowDecide(a.run_id, a.node_id, false, notes[key]), t("Abgelehnt"))}><CircleX className="size-4" />{t("Ablehnen")}</Button>
+                <Button onClick={() => void mutate(() => api.workflowDecide(a.run_id, a.node_id, true, notes[key]), t("Freigegeben"))}><CircleCheck className="size-4" />{t("Freigeben")}</Button>
               </div>
             </Card>
           </li>

@@ -3,7 +3,7 @@ import { DemoBanner, PreviewBanner, Sidebar, Toasts } from "./components/layout"
 import { Spinner, TooltipProvider } from "./components/ui";
 import { ApplicationDetailDrawer } from "./features/applications/ApplicationDetail";
 import { NewApplicationDialog } from "./features/applications/ApplicationForm";
-import { OnboardingDialog } from "./features/settings/SettingsPage";
+import { OnboardingDialog } from "./features/settings/Onboarding";
 
 // Seiten werden erst bei Bedarf geladen (kleinerer Start-Footprint, Recharts nur fürs Dashboard).
 const DashboardPage = lazy(() => import("./features/dashboard/DashboardPage").then((m) => ({ default: m.DashboardPage })));

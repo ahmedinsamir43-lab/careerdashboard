@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { api, errorMessage } from "./lib/api";
 import type { Status } from "./lib/types";
-import { setLang, type Lang } from "./lib/i18n";
+import { setLang, t, type Lang } from "./lib/i18n";
 
 export type Page =
   | "dashboard"
@@ -100,7 +100,7 @@ export const useApp = create<AppState>((set, get) => ({
     set((s) => ({ toasts: [...s.toasts.slice(-3), { id, kind, message }] }));
     setTimeout(() => get().dismissToast(id), kind === "error" ? 7000 : 3500);
   },
-  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
   loadSettings: async () => {
     try {
       const s = await api.settingsGetAll();
@@ -113,7 +113,7 @@ export const useApp = create<AppState>((set, get) => ({
       set({ theme, fontSize, lang, demo, settingsLoaded: true, onboardingDone: s["onboarding.completed"] === true });
     } catch (e) {
       set({ settingsLoaded: true });
-      get().toast("error", `Einstellungen konnten nicht geladen werden: ${errorMessage(e)}`);
+      get().toast("error", t("Einstellungen konnten nicht geladen werden: {error}", { error: errorMessage(e) }));
     }
   },
   setTheme: (theme) => {

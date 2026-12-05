@@ -3,6 +3,8 @@
  * whisper.cpp erwartet). Die Aufnahme bleibt im Arbeitsspeicher und wird nur zur Transkription an
  * Rust übergeben; nichts wird gespeichert oder versendet.
  */
+import { t } from "@/lib/i18n";
+
 export const TARGET_RATE = 16_000;
 /** Höchstdauer einer Aufnahme (Sekunden) – wie im Backend begrenzt */
 export const MAX_SECONDS = 600;
@@ -10,7 +12,7 @@ export const MAX_SECONDS = 600;
 /** Mittelwert-Downsampling (einfacher Tiefpass) auf die Zielrate */
 export function downsample(input: Float32Array, fromRate: number, toRate = TARGET_RATE): Float32Array {
   if (fromRate === toRate) return input;
-  if (fromRate < toRate) throw new Error("Abtastrate zu niedrig");
+  if (fromRate < toRate) throw new Error(t("Abtastrate zu niedrig"));
   const ratio = fromRate / toRate;
   const out = new Float32Array(Math.floor(input.length / ratio));
   for (let i = 0; i < out.length; i++) {
@@ -74,12 +76,12 @@ export interface Recording {
  * Nutzt MediaRecorder und dekodiert die Aufnahme anschließend über die Web-Audio-API.
  */
 export async function startRecording(): Promise<{ stop: () => Promise<Recording>; cancel: () => void }> {
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("Mikrofonaufnahme wird hier nicht unterstützt");
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error(t("Mikrofonaufnahme wird hier nicht unterstützt"));
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
   const rec = new MediaRecorder(stream);
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
-  const release = () => stream.getTracks().forEach((t) => t.stop());
+  const release = () => stream.getTracks().forEach((tr) => tr.stop());
   const timer = setTimeout(() => rec.state === "recording" && rec.stop(), MAX_SECONDS * 1000);
   rec.start(1000);
   return {

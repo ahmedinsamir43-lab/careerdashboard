@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { api } from "@/lib/api";
 import type { AiJob, AiJobEvent, AiStatusInfo, AiTokenEvent } from "@/lib/types";
 import { useApp } from "@/store";
+import { t } from "@/lib/i18n";
 
 interface AiState {
   status: AiStatusInfo | null;
@@ -33,13 +34,16 @@ export const useAi = create<AiState>((set) => ({
 }));
 
 export const AGENT_LABEL: Record<string, string> = {
-  job_analyst: "Job Analyst",
-  profile_matcher: "Profil-Matching",
-  text_editor: "Dokument-Assistent",
-  cv_import: "Lebenslauf-Import",
-  email: "E-Mail-Assistent",
-  research: "Research",
-  interview_coach: "Interview Coach",
+  get job_analyst() { return t("Job Analyst"); },
+  get profile_matcher() { return t("Profil-Matching"); },
+  get text_editor() { return t("Dokument-Assistent"); },
+  get cv_import() { return t("Lebenslauf-Import"); },
+  get email() { return t("E-Mail-Assistent"); },
+  get research() { return t("Research"); },
+  get interview_coach() { return t("Interview Coach"); },
+  get cover_letter() { return t("Anschreiben-Agent"); },
+  get quality_assurance() { return t("KI-Lektorat"); },
+  get analytics() { return t("KI-Bericht"); },
 };
 
 let started = false;
@@ -48,10 +52,10 @@ export function startAi() {
   if (started) return;
   started = true;
   void useAi.getState().refresh();
-  let t: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const refreshSoon = () => {
-    clearTimeout(t);
-    t = setTimeout(() => void useAi.getState().refresh(), 250);
+    clearTimeout(timer);
+    timer = setTimeout(() => void useAi.getState().refresh(), 250);
   };
   void api.onAi(
     (e) => {

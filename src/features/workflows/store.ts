@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { api } from "@/lib/api";
 import type { WfStats } from "@/lib/types";
 import { useApp } from "@/store";
+import { t } from "@/lib/i18n";
 
 interface WfState {
   stats: WfStats | null;
@@ -22,7 +23,7 @@ export const useWorkflows = create<WfState>((set, get) => ({
       set({ stats });
       if (prev && stats.approvals > prev.approvals) {
         const n = stats.approvals - prev.approvals;
-        useApp.getState().toast("info", `${n === 1 ? "Ein Workflow wartet" : `${n} Workflows warten`} auf Ihre Freigabe (Workflow Center → Freigaben)`);
+        useApp.getState().toast("info", n === 1 ? t("Ein Workflow wartet auf Ihre Freigabe (Workflow Center → Freigaben)") : t("{n} Workflows warten auf Ihre Freigabe (Workflow Center → Freigaben)", { n }));
       }
     } catch {
       /* Kennzahlen sind unkritisch */
@@ -36,11 +37,11 @@ export function startWorkflows() {
   if (started) return;
   started = true;
   void useWorkflows.getState().refresh();
-  let t: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   void api.onWorkflow(() => {
     // Ereignisse bündeln (ein Lauf meldet mehrere Schritte kurz hintereinander)
-    clearTimeout(t);
-    t = setTimeout(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
       void useWorkflows.getState().refresh();
       useApp.getState().invalidate();
     }, 300);

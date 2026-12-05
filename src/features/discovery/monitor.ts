@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { api } from "@/lib/api";
 import type { DiscoveryProgress, RunSummary } from "@/lib/types";
 import { useApp } from "@/store";
+import { t } from "@/lib/i18n";
 
 export interface MonitorState {
   running: boolean;
@@ -41,11 +42,11 @@ export function startMonitor() {
   started = true;
   void useMonitor.getState().refresh();
   // Badge aktualisieren, wenn sich Daten ändern (z. B. Stelle gesehen/ausgeblendet)
-  let t: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   useApp.subscribe((s, prev) => {
     if (s.dataVersion === prev.dataVersion) return;
-    clearTimeout(t);
-    t = setTimeout(() => void useMonitor.getState().refresh(), 300);
+    clearTimeout(timer);
+    timer = setTimeout(() => void useMonitor.getState().refresh(), 300);
   });
   void api.onDiscovery(
     (p) => {
@@ -69,7 +70,9 @@ export function startMonitor() {
         .getState()
         .toast(
           summary.status === "error" ? "error" : "info",
-          `Suchlauf beendet: ${summary.new} neu${top ? `, ${top} mit hohem Score` : ""}${summary.status === "partial" ? " (einige Quellen mit Fehlern)" : ""}`,
+          t("Suchlauf beendet: {n} neu", { n: summary.new }) +
+            (top ? t(", {n} mit hohem Score", { n: top }) : "") +
+            (summary.status === "partial" ? t(" (einige Quellen mit Fehlern)") : ""),
         );
     },
   );

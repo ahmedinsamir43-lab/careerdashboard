@@ -144,7 +144,7 @@ Tiptap/ProseMirror, CodeMirror, PDF.js, MiKTeX, dnd-kit, Recharts, React Flow, O
 - O1 Demo-Modus mit fiktiven Daten, eigener DB, deaktivierten produktiven externen Aktionen.
 - O2 Interaktive Projektpräsentation (Problem, Architektur, Workflow-/Agentendiagramme, Stack, Impact, Datenschutz, Ressourcen, Lessons Learned).
 - O3 Einstellungen: DE/EN, Theme, Schriftgröße, Provider, Modell, Performance, Budget, Compiler, Vorlagen, Integrationen, Benachrichtigungen, Backups, Demo-Modus.
-- Stand Phase 7: O1–O3 umgesetzt. EN-Oberfläche für Navigation, Kopfzeile, Dashboard, Analytics, Projektpräsentation, Einstellungen und Statusnamen; übrige Bereiche bleiben vorerst Deutsch (in den Einstellungen angezeigt).
+- Stand Phase 8: O1–O3 umgesetzt. EN-Oberfläche für alle Bereiche (≈ 2 000 Texte, je Bereich eine Datei unter `src/lib/i18n/en/`, kontextabhängige Übersetzungen über `tc()`). Deutsch bleiben Inhalte (Dokumente, E-Mails, KI-Ausgaben) und Meldungen/Bausteinnamen aus dem Rust-Kern (im UI mit `data-i18n="core"` markiert).
 
 ## 15 Installation (X)
 

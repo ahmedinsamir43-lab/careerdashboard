@@ -8,7 +8,8 @@ import { useData } from "@/lib/useData";
 import { mutate, useApp } from "@/store";
 import { Button, EmptyState, Spinner, Tabs, cn } from "@/components/ui";
 import { AppointmentDialog, emptyAppointment, fromAppointment, type AppointmentDraft } from "./AppointmentDialog";
-import { KIND_COLORS, KIND_LABELS, WEEKDAYS, isoDate, layoutDay, monthGrid, onDay, parseLocal, rangeFor, shift, title, weekDays, type View } from "./cal";
+import { KIND_COLORS, KIND_LABELS, weekdayNames, isoDate, layoutDay, monthGrid, onDay, parseLocal, rangeFor, shift, title, weekDays, type View } from "./cal";
+import { locale, t } from "@/lib/i18n";
 
 const HOUR_PX = 44;
 
@@ -42,35 +43,35 @@ export function CalendarPage() {
     setSyncing(true);
     const r = await mutate(() => api.googleCalendarSync("manual"));
     setSyncing(false);
-    if (r) useApp.getState().toast("success", `Google Kalender: ${r.pushed} hochgeladen, ${r.pulled} übernommen`);
+    if (r) useApp.getState().toast("success", t("Google Kalender: {pushed} hochgeladen, {pulled} übernommen", { pushed: r.pushed, pulled: r.pulled }));
   };
   const exportIcs = async () => {
     const n = await mutate(() => api.calendarExportIcs(null));
-    if (n) useApp.getState().toast("success", `${n} Termine als ICS exportiert`);
+    if (n) useApp.getState().toast("success", t("{n} Termine als ICS exportiert", { n }));
   };
   const importIcs = async () => {
     const r = await mutate(() => api.calendarImportIcs());
-    if (r) useApp.getState().toast("success", `ICS-Import: ${r.new} neu, ${r.updated} aktualisiert`);
+    if (r) useApp.getState().toast("success", t("ICS-Import: {new} neu, {updated} aktualisiert", { new: r.new, updated: r.updated }));
   };
 
   return (
     <div className="flex h-full flex-col px-7 py-6" data-testid="calendar-page">
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="mr-auto">
-          <h1 className="text-[1.5rem] font-semibold tracking-tight">Kalender</h1>
-          <p className="text-[0.857rem] text-muted">Interviews, Fristen, Aufgaben und Vorbereitungszeiten – lokal gespeichert{connected ? ", optional mit Google Kalender abgeglichen" : ""}.</p>
+          <h1 className="text-[1.5rem] font-semibold tracking-tight">{t("Kalender")}</h1>
+          <p className="text-[0.857rem] text-muted">{connected ? t("Interviews, Fristen, Aufgaben und Vorbereitungszeiten – lokal gespeichert, optional mit Google Kalender abgeglichen.") : t("Interviews, Fristen, Aufgaben und Vorbereitungszeiten – lokal gespeichert.")}</p>
         </div>
-        <Button size="sm" onClick={() => void importIcs()}><Upload className="size-4" />ICS importieren</Button>
-        <Button size="sm" onClick={() => void exportIcs()}><Download className="size-4" />ICS exportieren</Button>
-        {connected && <Button size="sm" loading={syncing} onClick={() => void syncGoogle()}><RefreshCw className="size-4" />Google abgleichen</Button>}
-        <Button size="sm" variant="primary" onClick={() => create()}><Plus className="size-4" />Termin</Button>
+        <Button size="sm" onClick={() => void importIcs()}><Upload className="size-4" />{t("ICS importieren")}</Button>
+        <Button size="sm" onClick={() => void exportIcs()}><Download className="size-4" />{t("ICS exportieren")}</Button>
+        {connected && <Button size="sm" loading={syncing} onClick={() => void syncGoogle()}><RefreshCw className="size-4" />{t("Google abgleichen")}</Button>}
+        <Button size="sm" variant="primary" onClick={() => create()}><Plus className="size-4" />{t("Termin")}</Button>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Tabs value={view} onChange={setView} items={[{ id: "month", label: "Monat" }, { id: "week", label: "Woche" }, { id: "day", label: "Tag" }, { id: "list", label: "Liste" }]} />
+        <Tabs value={view} onChange={setView} items={[{ id: "month", label: t("Monat") }, { id: "week", label: t("Woche") }, { id: "day", label: t("Tag") }, { id: "list", label: t("Liste") }]} />
         <div className="ml-2 flex items-center gap-1">
-          <Button size="icon" variant="ghost" aria-label="Zurück" onClick={() => setCursor(shift(view, cursor, -1))}><ChevronLeft className="size-4" /></Button>
-          <Button size="sm" variant="ghost" onClick={() => setCursor(new Date())}>Heute</Button>
-          <Button size="icon" variant="ghost" aria-label="Weiter" onClick={() => setCursor(shift(view, cursor, 1))}><ChevronRight className="size-4" /></Button>
+          <Button size="icon" variant="ghost" aria-label={t("Zurück")} onClick={() => setCursor(shift(view, cursor, -1))}><ChevronLeft className="size-4" /></Button>
+          <Button size="sm" variant="ghost" onClick={() => setCursor(new Date())}>{t("Heute")}</Button>
+          <Button size="icon" variant="ghost" aria-label={t("Weiter")} onClick={() => setCursor(shift(view, cursor, 1))}><ChevronRight className="size-4" /></Button>
         </div>
         <h2 className="text-[1rem] font-medium capitalize" data-testid="calendar-title">{title(view, cursor)}</h2>
         {loading && <Spinner />}
@@ -93,7 +94,7 @@ function Legend() {
       {["interview", "deadline", "preparation", "task", "other"].map((k) => (
         <span key={k} className="flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: KIND_COLORS[k] }} />{KIND_LABELS[k]}</span>
       ))}
-      <span className="flex items-center gap-1"><Lock className="size-3" />Google (nur lesen)</span>
+      <span className="flex items-center gap-1"><Lock className="size-3" />{t("Google (nur lesen)")}</span>
     </div>
   );
 }
@@ -116,18 +117,18 @@ function MonthView({ cursor, events, onOpen, onDay: openDay, onCreate }: { curso
   const today = isoDate(new Date());
   return (
     <div className="grid h-full grid-rows-[auto_1fr]">
-      <div className="grid grid-cols-7 border-b border-line text-center text-[0.714rem] text-subtle">{WEEKDAYS.map((w) => <div key={w} className="py-1.5">{w}</div>)}</div>
+      <div className="grid grid-cols-7 border-b border-line text-center text-[0.714rem] text-subtle">{weekdayNames().map((w) => <div key={w} className="py-1.5">{w}</div>)}</div>
       <div className="grid grid-cols-7 grid-rows-6">
         {days.map((d) => {
           const list = onDay(events, d);
           const iso = isoDate(d);
           return (
-            <div key={iso} role="gridcell" aria-label={d.toLocaleDateString("de-DE")} onDoubleClick={() => onCreate(d)}
+            <div key={iso} role="gridcell" aria-label={d.toLocaleDateString(locale())} onDoubleClick={() => onCreate(d)}
               className={cn("min-h-0 overflow-hidden border-r border-b border-line p-1", d.getMonth() !== cursor.getMonth() && "bg-bg/30 text-subtle")}>
               <button type="button" onClick={() => openDay(d)} className={cn("mb-0.5 rounded px-1 text-[0.75rem] hover:bg-hover", iso === today && "bg-primary font-semibold text-white")}>{d.getDate()}</button>
               <div className="space-y-0.5">
                 {list.slice(0, 3).map((e) => <Chip key={e.key} e={e} onOpen={onOpen} compact />)}
-                {list.length > 3 && <button type="button" onClick={() => openDay(d)} className="px-1 text-[0.643rem] text-muted hover:text-fg">+{list.length - 3} weitere</button>}
+                {list.length > 3 && <button type="button" onClick={() => openDay(d)} className="px-1 text-[0.643rem] text-muted hover:text-fg">{t("+{n} weitere", { n: list.length - 3 })}</button>}
               </div>
             </div>
           );
@@ -147,7 +148,7 @@ function TimeGrid({ days, events, onOpen, onCreate }: { days: Date[]; events: Ca
         <div />
         {days.map((d) => (
           <div key={isoDate(d)} className="border-l border-line px-1.5 py-1">
-            <div className={cn("text-[0.75rem]", isoDate(d) === today ? "font-semibold text-primary" : "text-muted")}>{d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}</div>
+            <div className={cn("text-[0.75rem]", isoDate(d) === today ? "font-semibold text-primary" : "text-muted")}>{d.toLocaleDateString(locale(), { weekday: "short", day: "2-digit", month: "2-digit" })}</div>
             <div className="space-y-0.5">{onDay(events, d).filter((e) => e.all_day).map((e) => <Chip key={e.key} e={e} onOpen={onOpen} compact />)}</div>
           </div>
         ))}
@@ -164,7 +165,7 @@ function TimeGrid({ days, events, onOpen, onCreate }: { days: Date[]; events: Ca
                 return (
                   <div key={p.event.key} className="absolute" style={{ top: ((p.top - p.prep) / 60) * HOUR_PX, left: `calc(${p.lane * w}% + 2px)`, width: `calc(${w}% - 4px)` }}>
                     {p.prep > 0 && (
-                      <div title={`Vorbereitung ${p.prep} Min.`} className="rounded-t border border-dashed" style={{ height: (p.prep / 60) * HOUR_PX, borderColor: color, background: `repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, ${color} 15%, transparent) 4px 8px)` }} />
+                      <div title={t("Vorbereitung {n} Min.", { n: p.prep })} className="rounded-t border border-dashed" style={{ height: (p.prep / 60) * HOUR_PX, borderColor: color, background: `repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, ${color} 15%, transparent) 4px 8px)` }} />
                     )}
                     <button type="button" onClick={() => onOpen(p.event)} data-testid="time-event"
                       className={cn("block w-full overflow-hidden rounded px-1.5 py-0.5 text-left text-[0.714rem] hover:brightness-125", p.prep > 0 && "rounded-t-none")}
@@ -192,19 +193,19 @@ function ListView({ events, onOpen }: { events: CalEvent[]; onOpen: (e: CalEvent
     }
     return [...m.entries()];
   }, [events]);
-  if (!events.length) return <div className="p-8"><EmptyState icon={<CalendarDays className="size-5" />} title="Keine Einträge in den nächsten 60 Tagen" /></div>;
+  if (!events.length) return <div className="p-8"><EmptyState icon={<CalendarDays className="size-5" />} title={t("Keine Einträge in den nächsten 60 Tagen")} /></div>;
   return (
     <div className="h-full overflow-y-auto p-4">
       {groups.map(([day, list]) => (
         <section key={day} className="mb-4">
-          <h3 className="mb-1 text-[0.786rem] font-medium text-muted">{parseLocal(day).toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long" })}</h3>
+          <h3 className="mb-1 text-[0.786rem] font-medium text-muted">{parseLocal(day).toLocaleDateString(locale(), { weekday: "long", day: "2-digit", month: "long" })}</h3>
           <div className="divide-y divide-line rounded-lg border border-line">
             {list.map((e) => (
               <button key={e.key} type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-3 px-3 py-2 text-left text-[0.857rem] hover:bg-hover">
                 <span className="size-2 shrink-0 rounded-full" style={{ background: KIND_COLORS[e.kind] ?? KIND_COLORS.other }} />
-                <span className="w-24 shrink-0 tabular-nums text-muted">{e.all_day ? "ganztägig" : `${fmtTime(e.start)}${e.end ? `–${fmtTime(e.end)}` : ""}`}</span>
+                <span className="w-24 shrink-0 tabular-nums text-muted">{e.all_day ? t("ganztägig") : `${fmtTime(e.start)}${e.end ? `–${fmtTime(e.end)}` : ""}`}</span>
                 <span className={cn("flex-1 truncate", e.done && "line-through text-subtle")}>{e.title}</span>
-                {e.prep_minutes ? <span className="text-[0.714rem] text-subtle">+{e.prep_minutes} Min. Vorbereitung</span> : null}
+                {e.prep_minutes ? <span className="text-[0.714rem] text-subtle">{t("+{n} Min. Vorbereitung", { n: e.prep_minutes })}</span> : null}
                 <span className="text-[0.714rem] text-subtle">{KIND_LABELS[e.kind] ?? e.kind}{e.read_only && e.source === "google" ? " · Google" : ""}</span>
               </button>
             ))}

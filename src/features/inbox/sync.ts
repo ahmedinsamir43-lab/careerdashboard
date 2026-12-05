@@ -11,6 +11,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useApp } from "@/store";
 import { addDays, dueReminders, isoDate } from "@/features/calendar/cal";
 import { fmtTime } from "@/lib/domain/format";
+import { t } from "@/lib/i18n";
 
 export const SETTING_AUTO_SYNC = "inbox.auto_sync_minutes";
 export const SETTING_AUTO_STATUS = "inbox.auto_status";
@@ -76,16 +77,16 @@ export async function syncAll(trigger: "manual" | "auto"): Promise<string | null
   useInbox.setState({ syncing: true });
   try {
     const m = await api.mailSync(trigger);
-    let msg = `${m.new} neue E-Mail${m.new === 1 ? "" : "s"}`;
-    if (m.auto_status) msg += `, ${m.auto_status} Status automatisch gesetzt`;
-    if (m.errors?.length) msg += ` · Fehler: ${m.errors.join("; ")}`;
+    let msg = m.new === 1 ? t("{n} neue E-Mail", { n: m.new }) : t("{n} neue E-Mails", { n: m.new });
+    if (m.auto_status) msg += `, ${t("{n} Status automatisch gesetzt", { n: m.auto_status })}`;
+    if (m.errors?.length) msg += ` · ${t("Fehler: {list}", { list: m.errors.join("; ") })}`;
     // Kalenderabgleich nur mit Google-Konto (GMX/WEB.DE: kein Kalenderzugriff)
     if ((await api.googleStatus()).accounts.length) {
       try {
         const c = await api.googleCalendarSync(trigger);
-        msg += ` · Kalender: ${c.pushed} hochgeladen, ${c.pulled} übernommen`;
+        msg += ` · ${t("Kalender: {pushed} hochgeladen, {pulled} übernommen", { pushed: c.pushed, pulled: c.pulled })}`;
       } catch (e) {
-        msg += ` · Kalender: ${errorMessage(e)}`;
+        msg += ` · ${t("Kalender: {error}", { error: errorMessage(e) })}`;
       }
     }
     useApp.getState().invalidate();
@@ -103,7 +104,7 @@ async function tick() {
   try {
     const events = await api.calendarEvents(isoDate(now), isoDate(addDays(now, 8)));
     for (const e of dueReminders(events, lastReminderCheck, now)) {
-      useApp.getState().toast("info", `Erinnerung: ${e.title} um ${fmtTime(e.start)}${e.location ? ` · ${e.location}` : ""}`);
+      useApp.getState().toast("info", `${t("Erinnerung: {title} um {time}", { title: e.title, time: fmtTime(e.start) })}${e.location ? ` · ${e.location}` : ""}`);
     }
   } catch {
     /* ignorieren */
@@ -116,7 +117,7 @@ async function tick() {
     if (minutes > 0 && Date.now() - useInbox.getState().lastAuto >= minutes * 60_000) {
       if ((await mailAccounts()).length) {
         const msg = await syncAll("auto");
-        if (msg && /^[1-9]/.test(msg)) useApp.getState().toast("info", `Automatischer Abgleich: ${msg}`);
+        if (msg && /^[1-9]/.test(msg)) useApp.getState().toast("info", t("Automatischer Abgleich: {msg}", { msg }));
       } else {
         useInbox.setState({ lastAuto: Date.now() });
       }

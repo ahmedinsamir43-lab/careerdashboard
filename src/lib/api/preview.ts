@@ -12,6 +12,7 @@ import type {
   StatusHistoryEntry,
 } from "../types";
 import { STATUS_ORDER } from "../domain/status";
+import { t } from "../i18n";
 
 type Row = Record<string, unknown> & { id: number };
 
@@ -60,17 +61,18 @@ const PREVIEW_MODES = [
   { key: "performance" as const, label: "Performance", description: "Großer Kontext, alle Threads, Modell bleibt 10 Minuten geladen.", num_ctx: 8192, num_thread: null, keep_alive: "10m", min_free_mb: 600 },
 ];
 
-const desktopOnly = (what: string) => ({ code: "validation", message: `${what} sind nur in der Desktop-App verfügbar` });
+/** Meldung für Funktionen ohne Vorschau-Entsprechung; `what` wird beim Aufruf übersetzt. */
+const desktopOnly = (what: string) => ({ code: "validation", message: t("{what} sind nur in der Desktop-App verfügbar", { what }) });
 
 /** Spiegel des Rust-Quellenregisters für die Vorschau (nur Anzeige). */
 const PREVIEW_SOURCES = [
-  { key: "ba", name: "Bundesagentur für Arbeit (Jobsuche-API)", kind: "api", access: "automated", verified: false, note: "Nur in der Desktop-App.", assist_url: null },
-  { key: "watchlist", name: "Unternehmens-Karriereseiten (Watchlist)", kind: "ats", access: "automated", verified: false, note: "Nur in der Desktop-App.", assist_url: null },
-  { key: "rss", name: "RSS-/Atom-Feeds", kind: "rss", access: "automated", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
-  { key: "mail", name: "Job-Alert-E-Mails", kind: "mail", access: "import", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
-  { key: "indeed", name: "Indeed", kind: "portal", access: "import_only", verified: false, note: "Nur in der Desktop-App.", assist_url: "https://de.indeed.com/jobs?q={q}&l={l}&radius={r}" },
-  { key: "mcp", name: "MCP-Connector (Import)", kind: "mcp", access: "import", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
-  { key: "manual", name: "Manuell (URL/Text)", kind: "manual", access: "import", verified: true, note: "Nur in der Desktop-App.", assist_url: null },
+  { key: "ba", name: "Bundesagentur für Arbeit (Jobsuche-API)", kind: "api", access: "automated", verified: false, assist_url: null },
+  { key: "watchlist", name: "Unternehmens-Karriereseiten (Watchlist)", kind: "ats", access: "automated", verified: false, assist_url: null },
+  { key: "rss", name: "RSS-/Atom-Feeds", kind: "rss", access: "automated", verified: true, assist_url: null },
+  { key: "mail", name: "Job-Alert-E-Mails", kind: "mail", access: "import", verified: true, assist_url: null },
+  { key: "indeed", name: "Indeed", kind: "portal", access: "import_only", verified: false, assist_url: "https://de.indeed.com/jobs?q={q}&l={l}&radius={r}" },
+  { key: "mcp", name: "MCP-Connector (Import)", kind: "mcp", access: "import", verified: true, assist_url: null },
+  { key: "manual", name: "Manuell (URL/Text)", kind: "manual", access: "import", verified: true, assist_url: null },
 ] as const;
 
 const TABLE: Partial<Record<EntityName | "application", string>> = {};
@@ -104,23 +106,23 @@ export function createPreviewBackend(): Backend {
       /* Speicher voll – Vorschau bleibt im RAM */
     }
   };
-  const t = (name: string) => (db.tables[TABLE[name as EntityName] ?? name] ??= []);
+  const tbl = (name: string) => (db.tables[TABLE[name as EntityName] ?? name] ??= []);
   const find = (name: string, id: number) => {
-    const row = t(name).find((r) => r.id === id);
-    if (!row) throw { code: "not_found", message: `Nicht gefunden: ${name} #${id}` };
+    const row = tbl(name).find((r) => r.id === id);
+    if (!row) throw { code: "not_found", message: t("Nicht gefunden: {name} #{id}", { name, id }) };
     return row;
   };
   const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
   const insert = (name: string, data: Data): Row => {
     const row = { ...DEFAULTS[name], ...data, id: ++db.seq, created_at: now(), updated_at: now() } as Row;
-    t(name).push(row);
+    tbl(name).push(row);
     return row;
   };
 
   const ensureCompany = (name: string) => {
     const n = name.trim();
-    if (!n) throw { code: "validation", message: "Ungültige Eingabe: Unternehmensname fehlt" };
-    const c = t("company").find((r) => String(r.name).toLowerCase() === n.toLowerCase());
+    if (!n) throw { code: "validation", message: t("Ungültige Eingabe: Unternehmensname fehlt") };
+    const c = tbl("company").find((r) => String(r.name).toLowerCase() === n.toLowerCase());
     return c ? c.id : insert("company", { name: n }).id;
   };
 
@@ -132,28 +134,28 @@ export function createPreviewBackend(): Backend {
 
   const overviewRow = (a: Row): ApplicationDetail => {
     const nowLocal = new Date().toISOString().slice(0, 16);
-    const tasks = t("task").filter((x) => x.application_id === a.id);
-    const appts = t("appointment")
+    const tasks = tbl("task").filter((x) => x.application_id === a.id);
+    const appts = tbl("appointment")
       .filter((x) => x.application_id === a.id && String(x.starts_at) >= nowLocal)
       .map((x) => String(x.starts_at))
       .sort();
-    const hist = t("status_history").filter((h) => h.application_id === a.id);
-    const company = t("company").find((c) => c.id === a.company_id);
+    const hist = tbl("status_history").filter((h) => h.application_id === a.id);
+    const company = tbl("company").find((c) => c.id === a.company_id);
     return clone({
       ...a,
       company_name: company?.name ?? "",
       has_job_description: Boolean(a.job_description),
       open_tasks: tasks.filter((x) => !x.done).length,
       total_tasks: tasks.length,
-      notes_count: t("note").filter((n) => n.application_id === a.id).length,
-      documents_count: t("document").filter((d) => d.application_id === a.id).length,
+      notes_count: tbl("note").filter((n) => n.application_id === a.id).length,
+      documents_count: tbl("document").filter((d) => d.application_id === a.id).length,
       next_appointment: appts[0] ?? null,
       status_changed_at: hist.length ? String(hist[hist.length - 1].changed_at) : null,
     }) as unknown as ApplicationDetail;
   };
 
   const nextOrder = (status: string) =>
-    Math.max(0, ...t("application").filter((a) => a.status === status && !a.archived).map((a) => Number(a.sort_order))) + 1;
+    Math.max(0, ...tbl("application").filter((a) => a.status === status && !a.archived).map((a) => Number(a.sort_order))) + 1;
 
   const pickAppFields = (data: Data) => {
     const out = { ...data };
@@ -167,7 +169,7 @@ export function createPreviewBackend(): Backend {
   const backend: Backend = {
     kind: "preview",
     async list(entity, filter?: Filter) {
-      let rows = t(entity);
+      let rows = tbl(entity);
       if (filter) rows = rows.filter((r) => Object.entries(filter).every(([k, v]) => (r[k] ?? null) === v));
       if (entity === "status_history") rows = [...rows].sort((a, b) => String(a.changed_at).localeCompare(String(b.changed_at)));
       else if (entity === "appointment") rows = [...rows].sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
@@ -180,7 +182,7 @@ export function createPreviewBackend(): Backend {
       return clone(find(entity, id)) as never;
     },
     async create(entity, data) {
-      if (entity === "profile" || entity === "status_history") throw { code: "validation", message: "Nicht erlaubt" };
+      if (entity === "profile" || entity === "status_history") throw { code: "validation", message: t("Nicht erlaubt") };
       const row = insert(entity, data);
       save();
       return clone(row) as never;
@@ -193,11 +195,11 @@ export function createPreviewBackend(): Backend {
       return clone(row) as never;
     },
     async remove(entity, id) {
-      db.tables[entity] = t(entity).filter((r) => r.id !== id);
+      db.tables[entity] = tbl(entity).filter((r) => r.id !== id);
       if (entity === "document") {
-        db.tables.document_version = t("document_version").filter((r) => r.document_id !== id);
+        db.tables.document_version = tbl("document_version").filter((r) => r.document_id !== id);
         assets = assets.filter((a) => a.document_id !== id);
-        for (const d of t("document")) if (d.parent_id === id) d.parent_id = null;
+        for (const d of tbl("document")) if (d.parent_id === id) d.parent_id = null;
       }
       save();
     },
@@ -206,7 +208,7 @@ export function createPreviewBackend(): Backend {
       save();
     },
     async applicationOverview(includeArchived) {
-      return t("application")
+      return tbl("application")
         .filter((a) => includeArchived || !a.archived)
         .sort((a, b) => Number(a.sort_order) - Number(b.sort_order) || a.id - b.id)
         .map(overviewRow) as ApplicationOverview[];
@@ -216,9 +218,9 @@ export function createPreviewBackend(): Backend {
     },
     async applicationCreate(data) {
       const { status = "draft", ...rest } = data;
-      if (!STATUS_ORDER.includes(status)) throw { code: "validation", message: "Unbekannter Status" };
+      if (!STATUS_ORDER.includes(status)) throw { code: "validation", message: t("Unbekannter Status") };
       const fields = pickAppFields(rest as Data);
-      if (!fields.company_id) throw { code: "validation", message: "Ungültige Eingabe: Unternehmen fehlt" };
+      if (!fields.company_id) throw { code: "validation", message: t("Ungültige Eingabe: Unternehmen fehlt") };
       const row = insert("application", { ...fields, status, sort_order: nextOrder(status) });
       history(row.id, null, status, "Bewerbung angelegt");
       save();
@@ -249,11 +251,11 @@ export function createPreviewBackend(): Backend {
       return overviewRow(row);
     },
     async applicationDelete(id) {
-      db.tables.application = t("application").filter((a) => a.id !== id);
+      db.tables.application = tbl("application").filter((a) => a.id !== id);
       for (const n of ["task", "appointment", "note", "status_history"]) {
-        db.tables[n] = t(n).filter((r) => r.application_id !== id);
+        db.tables[n] = tbl(n).filter((r) => r.application_id !== id);
       }
-      for (const d of t("document")) if (d.application_id === id) d.application_id = null;
+      for (const d of tbl("document")) if (d.application_id === id) d.application_id = null;
       save();
     },
     async settingsGetAll() {
@@ -271,23 +273,23 @@ export function createPreviewBackend(): Backend {
       };
     },
     async ollamaStatus() {
-      return { reachable: false, version: null, models: [], error: "In der Browser-Vorschau nicht verfügbar" };
+      return { reachable: false, version: null, models: [], error: t("In der Browser-Vorschau nicht verfügbar") };
     },
     async environmentCheck() {
       return {
-        items: [{ id: "preview", label: "Browser-Vorschau", status: "warn", detail: "Umgebungsprüfung nur in der Desktop-App verfügbar.", required: false, help_url: null }],
+        items: [{ id: "preview", label: t("Browser-Vorschau"), status: "warn", detail: t("Umgebungsprüfung nur in der Desktop-App verfügbar."), required: false, help_url: null }],
         os: navigator.userAgent, app_version: "preview", data_dir: "localStorage", db_path: null, schema_version: 1,
       };
     },
     async backupCreate() {
-      throw { code: "internal", message: "Backups sind nur in der Desktop-App verfügbar" };
+      throw { code: "internal", message: t("Backups sind nur in der Desktop-App verfügbar") };
     },
     // Dokumentdateien nur im Arbeitsspeicher (Vorschau)
     async documentAssets(documentId) {
       return assets.filter((a) => a.document_id === documentId).map(({ data: _d, ...info }) => info);
     },
     async documentAssetPut(documentId, name, data) {
-      if (!/^[A-Za-z0-9 ._-]+(\/[A-Za-z0-9 ._-]+)*$/.test(name) || name.startsWith(".")) throw { code: "validation", message: "Ungültiger Dateiname" };
+      if (!/^[A-Za-z0-9 ._-]+(\/[A-Za-z0-9 ._-]+)*$/.test(name) || name.startsWith(".")) throw { code: "validation", message: t("Ungültiger Dateiname") };
       const mime = /\.png$/i.test(name) ? "image/png" : /\.jpe?g$/i.test(name) ? "image/jpeg" : "application/octet-stream";
       const existing = assets.find((a) => a.document_id === documentId && a.name === name);
       if (existing) Object.assign(existing, { data, size: data.length, mime });
@@ -297,7 +299,7 @@ export function createPreviewBackend(): Backend {
     },
     async documentAssetGet(id) {
       const a = assets.find((x) => x.id === id);
-      if (!a) throw { code: "not_found", message: "Datei nicht gefunden" };
+      if (!a) throw { code: "not_found", message: t("Datei nicht gefunden") };
       return a.data.slice().buffer;
     },
     async documentAssetDelete(id) {
@@ -307,38 +309,38 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async latexCompile() {
-      throw { code: "validation", message: "LaTeX-Kompilierung ist nur in der Desktop-App verfügbar" };
+      throw { code: "validation", message: t("LaTeX-Kompilierung ist nur in der Desktop-App verfügbar") };
     },
     async latexCancel() {
       return false;
     },
     async latexPdf() {
-      throw { code: "not_found", message: "In der Browser-Vorschau gibt es kein kompiliertes PDF" };
+      throw { code: "not_found", message: t("In der Browser-Vorschau gibt es kein kompiliertes PDF") };
     },
     async documentExportPdf() {
-      throw { code: "validation", message: "Export ist nur in der Desktop-App verfügbar" };
+      throw { code: "validation", message: t("Export ist nur in der Desktop-App verfügbar") };
     },
     async documentExportLatex() {
-      throw { code: "validation", message: "Export ist nur in der Desktop-App verfügbar" };
+      throw { code: "validation", message: t("Export ist nur in der Desktop-App verfügbar") };
     },
     async documentOpenTex() {
-      throw { code: "validation", message: "Dateiimport ist nur in der Desktop-App verfügbar" };
+      throw { code: "validation", message: t("Dateiimport ist nur in der Desktop-App verfügbar") };
     },
     async documentImportZip() {
-      throw { code: "validation", message: "ZIP-Import ist nur in der Desktop-App verfügbar" };
+      throw { code: "validation", message: t("ZIP-Import ist nur in der Desktop-App verfügbar") };
     },
     // Job Discovery: Suchläufe, Abrufe und Importe nur in der Desktop-App (keine simulierten Treffer)
     async discoverySources() {
-      return PREVIEW_SOURCES.map((s) => ({ ...s, config: {}, enabled: true, last_status: "idle" as const, last_error: "", last_run_at: null }));
+      return PREVIEW_SOURCES.map((s) => ({ ...s, note: t("Nur in der Desktop-App."), config: {}, enabled: true, last_status: "idle" as const, last_error: "", last_run_at: null }));
     },
     async discoverySourceSet() {
-      throw desktopOnly("Quelleneinstellungen");
+      throw desktopOnly(t("Quelleneinstellungen"));
     },
     async discoveryPortalConsent() {
-      throw desktopOnly("Portalsuche");
+      throw desktopOnly(t("Portalsuche"));
     },
     async discoveryRun() {
-      throw desktopOnly("Suchläufe");
+      throw desktopOnly(t("Suchläufe"));
     },
     async discoveryCancel() {},
     async discoveryStatus() {
@@ -351,28 +353,28 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async discoveryJob() {
-      throw { code: "not_found", message: "Stelle nicht gefunden" };
+      throw { code: "not_found", message: t("Stelle nicht gefunden") };
     },
     async discoveryRescore() {
       return 0;
     },
     async discoveryImport() {
-      throw desktopOnly("Importe");
+      throw desktopOnly(t("Importe"));
     },
     async discoveryTakeOver() {
-      throw desktopOnly("Die Übernahme");
+      throw desktopOnly(t("Die Übernahme"));
     },
     async browserStatus() {
       return { node: null, playwright: false, running: false, channel: "", dir: "", package: "" };
     },
     async browserSetup() {
-      throw desktopOnly("Die Browser-Einrichtung");
+      throw desktopOnly(t("Die Browser-Einrichtung"));
     },
     async browserOpen() {
-      throw desktopOnly("Der assistierte Modus");
+      throw desktopOnly(t("Der assistierte Modus"));
     },
     async browserCapture() {
-      throw desktopOnly("Der assistierte Modus");
+      throw desktopOnly(t("Der assistierte Modus"));
     },
     async browserClose() {},
     async openExternal(url) {
@@ -384,7 +386,7 @@ export function createPreviewBackend(): Backend {
     // KI & Matching: Logik liegt ausschließlich in Rust – in der Vorschau keine simulierten Ergebnisse
     async aiStatus() {
       return {
-        reachable: false, version: null, error: "Nur in der Desktop-App", models: [], configured_model: "", model: null, default_model: "qwen2.5:1.5b",
+        reachable: false, version: null, error: t("Nur in der Desktop-App"), models: [], configured_model: "", model: null, default_model: "qwen2.5:1.5b",
         mode: "balanced", modes: PREVIEW_MODES, paused: false, current: null, waiting: "", free_memory_mb: 0,
         queue: { queued: 0, running: 0, done: 0, error: 0, cancelled: 0, tokens_in: 0, tokens_out: 0, cost_eur: 0, cached: 0 },
         agents: [], budget: { limit_eur: 0, spent_eur: 0, note: "Nur lokale Modelle – Kosten 0 €." },
@@ -392,19 +394,19 @@ export function createPreviewBackend(): Backend {
       };
     },
     async aiConfigure() {
-      throw desktopOnly("KI-Einstellungen");
+      throw desktopOnly(t("KI-Einstellungen"));
     },
     async aiPause() {
-      throw desktopOnly("KI-Einstellungen");
+      throw desktopOnly(t("KI-Einstellungen"));
     },
     async aiEnqueue() {
-      throw desktopOnly("KI-Funktionen");
+      throw desktopOnly(t("KI-Funktionen"));
     },
     async aiJobs() {
       return [];
     },
     async aiJob() {
-      throw { code: "not_found", message: "KI-Auftrag nicht gefunden" };
+      throw { code: "not_found", message: t("KI-Auftrag nicht gefunden") };
     },
     async aiCancel() {},
     async aiRetry() {},
@@ -420,33 +422,33 @@ export function createPreviewBackend(): Backend {
       );
     },
     async matchWeightsSet() {
-      throw desktopOnly("Matching-Einstellungen");
+      throw desktopOnly(t("Matching-Einstellungen"));
     },
     async matchAnalyze() {
-      throw desktopOnly("Matching-Analysen");
+      throw desktopOnly(t("Matching-Analysen"));
     },
     async matchLatest() {
       return null;
     },
     async matchAi() {
-      throw desktopOnly("KI-Funktionen");
+      throw desktopOnly(t("KI-Funktionen"));
     },
     async cvDocxText() {
-      throw desktopOnly("DOCX-Importe");
+      throw desktopOnly(t("DOCX-Importe"));
     },
     async cvImportApply() {
-      throw desktopOnly("Lebenslauf-Importe");
+      throw desktopOnly(t("Lebenslauf-Importe"));
     },
     // Posteingang & Google: nur Desktop (Rust); Kalender zeigt lokale Termine der Vorschau
     async googleStatus() {
       return { client_configured: false, client_id_hint: null, keyring_available: false, connecting: false, mock: false, scopes: [], accounts: [] };
     },
     async googleSetClient() {
-      throw desktopOnly("Google-Einstellungen");
+      throw desktopOnly(t("Google-Einstellungen"));
     },
     async googleClearClient() {},
     async googleConnect() {
-      throw desktopOnly("Kontoverbindungen");
+      throw desktopOnly(t("Kontoverbindungen"));
     },
     async googleCancelConnect() {},
     async googleDisconnect() {},
@@ -454,7 +456,7 @@ export function createPreviewBackend(): Backend {
       return { accounts: [], presets: [], mock: false, keyring_available: false };
     },
     async imapConnect() {
-      throw desktopOnly("Kontoverbindungen");
+      throw desktopOnly(t("Kontoverbindungen"));
     },
     async imapDisconnect() {},
     // Workflow Center: Ausführung nur in der Desktop-App (Rust-Engine); die Vorschau zeigt den Bereich leer
@@ -465,36 +467,36 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async workflowGet() {
-      throw { code: "not_found", message: "Workflow nicht gefunden" };
+      throw { code: "not_found", message: t("Workflow nicht gefunden") };
     },
     async workflowValidate() {
-      return { ok: false, errors: ["Prüfung nur in der Desktop-App"], warnings: [] };
+      return { ok: false, errors: [t("Prüfung nur in der Desktop-App")], warnings: [] };
     },
     async workflowSave() {
-      throw desktopOnly("Workflows");
+      throw desktopOnly(t("Workflows"));
     },
     async workflowSetEnabled() {
-      throw desktopOnly("Workflows");
+      throw desktopOnly(t("Workflows"));
     },
     async workflowDelete() {},
     async workflowDuplicate() {
-      throw desktopOnly("Workflows");
+      throw desktopOnly(t("Workflows"));
     },
     async workflowReset() {
-      throw desktopOnly("Workflows");
+      throw desktopOnly(t("Workflows"));
     },
     async workflowRun() {
-      throw desktopOnly("Workflow-Läufe");
+      throw desktopOnly(t("Workflow-Läufe"));
     },
     async workflowRuns() {
       return [];
     },
     async workflowRunDetail() {
-      throw { code: "not_found", message: "Lauf nicht gefunden" };
+      throw { code: "not_found", message: t("Lauf nicht gefunden") };
     },
     async workflowCancel() {},
     async workflowDecide() {
-      throw desktopOnly("Freigaben");
+      throw desktopOnly(t("Freigaben"));
     },
     async workflowApprovals() {
       return [];
@@ -513,7 +515,7 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async researchRun() {
-      throw desktopOnly("Recherchen");
+      throw desktopOnly(t("Recherchen"));
     },
     async researchLatest() {
       return null;
@@ -522,54 +524,54 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async researchNoteAdd() {
-      throw desktopOnly("Eigene Quellen");
+      throw desktopOnly(t("Eigene Quellen"));
     },
     async researchNoteDelete() {},
     async researchAi() {
-      throw desktopOnly("KI-Zusammenfassungen");
+      throw desktopOnly(t("KI-Zusammenfassungen"));
     },
     async interviewQuestions() {
       return [];
     },
     async interviewQuestionsGenerate() {
-      throw desktopOnly("Interviewfragen");
+      throw desktopOnly(t("Interviewfragen"));
     },
     async interviewPrepGet() {
-      throw desktopOnly("Selbstpräsentationen");
+      throw desktopOnly(t("Selbstpräsentationen"));
     },
     async interviewPrepSave() {
-      throw desktopOnly("Selbstpräsentationen");
+      throw desktopOnly(t("Selbstpräsentationen"));
     },
     async sessionStart() {
-      throw desktopOnly("Interview-Simulationen");
+      throw desktopOnly(t("Interview-Simulationen"));
     },
     async sessionAnswer() {
-      throw desktopOnly("Interview-Simulationen");
+      throw desktopOnly(t("Interview-Simulationen"));
     },
     async sessionFinish() {
-      throw desktopOnly("Interview-Simulationen");
+      throw desktopOnly(t("Interview-Simulationen"));
     },
     async sessionGet() {
-      throw { code: "not_found", message: "Sitzung nicht gefunden" };
+      throw { code: "not_found", message: t("Sitzung nicht gefunden") };
     },
     async sessions() {
       return [];
     },
     async sessionDelete() {},
     async speechStatus() {
-      return { available: false, binary: null, model: null, models: [], reason: "Spracherkennung nur in der Desktop-App", tools_dir: "", models_dir: "" };
+      return { available: false, binary: null, model: null, models: [], reason: t("Spracherkennung nur in der Desktop-App"), tools_dir: "", models_dir: "" };
     },
     async transcribe() {
-      throw desktopOnly("Spracherkennungen");
+      throw desktopOnly(t("Spracherkennungen"));
     },
     async analyticsReport() {
-      throw desktopOnly("Auswertungen");
+      throw desktopOnly(t("Auswertungen"));
     },
     async analyticsImpact() {
-      throw desktopOnly("Auswertungen");
+      throw desktopOnly(t("Auswertungen"));
     },
     async analyticsCosts() {
-      throw desktopOnly("Auswertungen");
+      throw desktopOnly(t("Auswertungen"));
     },
     async analyticsDashboard() {
       return { spent_month_eur: 0, budget_eur: 0, workflows_enabled: 0, workflow_runs_month: 0, saved_min_month: null, compared: 0, automation_rate_month: null, demo: false };
@@ -581,28 +583,28 @@ export function createPreviewBackend(): Backend {
       return 0;
     },
     async impactSettingsSet() {
-      throw desktopOnly("Impact-Einstellungen");
+      throw desktopOnly(t("Impact-Einstellungen"));
     },
     async demoStatus() {
       return { enabled: false, seeded_at: null, demo_db_exists: false };
     },
     async demoSet() {
-      throw desktopOnly("Demo-Modi");
+      throw desktopOnly(t("Demo-Modi"));
     },
     async coverLetterEnqueue() {
-      throw desktopOnly("KI-Anschreiben");
+      throw desktopOnly(t("KI-Anschreiben"));
     },
     async documentCheck() {
-      throw desktopOnly("Prüfungen");
+      throw desktopOnly(t("Prüfungen"));
     },
     async qaEnqueue() {
-      throw desktopOnly("KI-Funktionen");
+      throw desktopOnly(t("KI-Funktionen"));
     },
     async qaLatest() {
       return null;
     },
     async analyticsAiEnqueue() {
-      throw desktopOnly("KI-Funktionen");
+      throw desktopOnly(t("KI-Funktionen"));
     },
     async analyticsAiLatest() {
       return null;
@@ -615,16 +617,16 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async attachmentAdd() {
-      throw desktopOnly("Anlagen");
+      throw desktopOnly(t("Anlagen"));
     },
     async attachmentUpdate() {
-      throw desktopOnly("Anlagen");
+      throw desktopOnly(t("Anlagen"));
     },
     async attachmentDelete() {
-      throw desktopOnly("Anlagen");
+      throw desktopOnly(t("Anlagen"));
     },
     async attachmentPdf() {
-      throw desktopOnly("Anlagen");
+      throw desktopOnly(t("Anlagen"));
     },
     async bundleList() {
       return [];
@@ -633,37 +635,37 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async bundleSave() {
-      throw desktopOnly("Bewerbungsmappen");
+      throw desktopOnly(t("Bewerbungsmappen"));
     },
     async bundleDelete() {
-      throw desktopOnly("Bewerbungsmappen");
+      throw desktopOnly(t("Bewerbungsmappen"));
     },
     async bundleBuild() {
-      throw desktopOnly("Bewerbungsmappen");
+      throw desktopOnly(t("Bewerbungsmappen"));
     },
     async bundlePdf() {
-      throw desktopOnly("Bewerbungsmappen");
+      throw desktopOnly(t("Bewerbungsmappen"));
     },
     async bundleExport() {
-      throw desktopOnly("Bewerbungsmappen");
+      throw desktopOnly(t("Bewerbungsmappen"));
     },
     async tailorPreview() {
-      throw desktopOnly("Anpassungen an die Anzeige");
+      throw desktopOnly(t("Anpassungen an die Anzeige"));
     },
     async tailorApply() {
-      throw desktopOnly("Anpassungen an die Anzeige");
+      throw desktopOnly(t("Anpassungen an die Anzeige"));
     },
     async tailorPrepare() {
-      throw desktopOnly("Anpassungen an die Anzeige");
+      throw desktopOnly(t("Anpassungen an die Anzeige"));
     },
     async mailSync() {
-      throw desktopOnly("E-Mail-Abgleiche");
+      throw desktopOnly(t("E-Mail-Abgleiche"));
     },
     async mailImportText() {
-      throw desktopOnly("E-Mail-Importe");
+      throw desktopOnly(t("E-Mail-Importe"));
     },
     async mailImportFiles() {
-      throw desktopOnly("E-Mail-Importe");
+      throw desktopOnly(t("E-Mail-Importe"));
     },
     async inboxList() {
       return [];
@@ -672,41 +674,41 @@ export function createPreviewBackend(): Backend {
       return { unread: 0, suggestions: 0 };
     },
     async inboxGet() {
-      throw { code: "not_found", message: "E-Mail nicht gefunden" };
+      throw { code: "not_found", message: t("E-Mail nicht gefunden") };
     },
     async inboxUpdate() {
-      throw desktopOnly("E-Mail-Funktionen");
+      throw desktopOnly(t("E-Mail-Funktionen"));
     },
     async inboxApplyStatus() {
-      throw desktopOnly("E-Mail-Funktionen");
+      throw desktopOnly(t("E-Mail-Funktionen"));
     },
     async inboxCreateAppointment() {
-      throw desktopOnly("E-Mail-Funktionen");
+      throw desktopOnly(t("E-Mail-Funktionen"));
     },
     async onInbox() {
       return () => {};
     },
     async draftTemplate() {
-      throw desktopOnly("Antwortentwürfe");
+      throw desktopOnly(t("Antwortentwürfe"));
     },
     async draftsList() {
       return [];
     },
     async draftCreate() {
-      throw desktopOnly("Antwortentwürfe");
+      throw desktopOnly(t("Antwortentwürfe"));
     },
     async draftUpdate() {
-      throw desktopOnly("Antwortentwürfe");
+      throw desktopOnly(t("Antwortentwürfe"));
     },
     async draftApprove() {
-      throw desktopOnly("Antwortentwürfe");
+      throw desktopOnly(t("Antwortentwürfe"));
     },
     async draftSend() {
-      throw desktopOnly("Antwortentwürfe");
+      throw desktopOnly(t("Antwortentwürfe"));
     },
     async draftDelete() {},
     async draftMailto() {
-      throw desktopOnly("Antwortentwürfe");
+      throw desktopOnly(t("Antwortentwürfe"));
     },
     async syncRuns() {
       return [];
@@ -722,16 +724,16 @@ export function createPreviewBackend(): Backend {
       return [];
     },
     async calendarExportIcs() {
-      throw desktopOnly("ICS-Exporte");
+      throw desktopOnly(t("ICS-Exporte"));
     },
     async calendarImportIcs() {
-      throw desktopOnly("ICS-Importe");
+      throw desktopOnly(t("ICS-Importe"));
     },
     async calendarImportIcsText() {
-      throw desktopOnly("ICS-Importe");
+      throw desktopOnly(t("ICS-Importe"));
     },
     async googleCalendarSync() {
-      throw desktopOnly("Kalender-Abgleiche");
+      throw desktopOnly(t("Kalender-Abgleiche"));
     },
   };
   // Zum Zurücksetzen in Tests

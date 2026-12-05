@@ -4,6 +4,8 @@
  * Layout-Einstellungen liegen getrennt, damit Vorlagen sie frei platzieren können.
  */
 
+import { t } from "@/lib/i18n";
+
 export type DocKind = "cv" | "cover_letter" | "motivation" | "project_profile";
 export type Engine = "pdflatex" | "xelatex" | "lualatex";
 export type FontFamily = "lmodern" | "heros" | "termes";
@@ -54,6 +56,11 @@ export const KIND_LABEL: Record<DocKind, string> = {
   motivation: "Motivationsschreiben",
   project_profile: "Projektprofil",
 };
+
+/** Anzeigename der Dokumentart in der Oberfläche; `KIND_LABEL` bleibt Deutsch (Titel, Dateinamen). */
+export function kindLabel(k: DocKind): string {
+  return ({ cv: t("Lebenslauf"), cover_letter: t("Anschreiben"), motivation: t("Motivationsschreiben"), project_profile: t("Projektprofil") })[k];
+}
 
 export const DEFAULT_SETTINGS: DocSettings = {
   fontFamily: "lmodern",

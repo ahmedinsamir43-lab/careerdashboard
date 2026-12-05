@@ -7,16 +7,17 @@ import { Check, RefreshCw, Target } from "lucide-react";
 import { Badge, Button, Spinner } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useApp } from "@/store";
+import { t } from "@/lib/i18n";
 import type { TailorApplied, TailorChange, TailorPlan } from "@/lib/types";
 
 const KIND_LABEL: Record<TailorChange["kind"], string> = {
-  placeholder: "Platzhalter",
-  date: "Datum",
-  reorder_bullets: "Reihenfolge",
-  reorder_skills: "Kenntnisse",
-  add_skill: "Aus Profil",
-  old_company: "Prüfen",
-  old_position: "Prüfen",
+  get placeholder() { return t("Platzhalter"); },
+  get date() { return t("Datum"); },
+  get reorder_bullets() { return t("Reihenfolge"); },
+  get reorder_skills() { return t("Kenntnisse"); },
+  get add_skill() { return t("Aus Profil"); },
+  get old_company() { return t("Prüfen"); },
+  get old_position() { return t("Prüfen"); },
 };
 
 export function TailorPanel({ documentId, beforeLoad, onApplied }: {
@@ -53,7 +54,7 @@ export function TailorPanel({ documentId, beforeLoad, onApplied }: {
       await beforeLoad();
       const r = await api.tailorApply(documentId, [...sel]);
       onApplied(r);
-      toast("success", `${r.applied.length} Anpassung(en) übernommen – vorheriger Stand als Version gesichert`);
+      toast("success", t("{n} Anpassung(en) übernommen – vorheriger Stand als Version gesichert", { n: r.applied.length }));
       await load();
     } catch (e) {
       toast("error", errorMessage(e));
@@ -74,11 +75,10 @@ export function TailorPanel({ documentId, beforeLoad, onApplied }: {
   return (
     <div className="flex flex-col gap-3 text-[0.857rem]" data-testid="tailor-panel">
       <p className="text-muted">
-        Passt diese Kopie nach deinem Muster an die Stellenanzeige an – ohne KI und ohne neue Inhalte: Platzhalter, Datum,
-        Reihenfolge von Stichpunkten und Kenntnissen, Kenntnisse aus deinem Profil.
+        {t("Passt diese Kopie nach deinem Muster an die Stellenanzeige an – ohne KI und ohne neue Inhalte: Platzhalter, Datum, Reihenfolge von Stichpunkten und Kenntnissen, Kenntnisse aus deinem Profil.")}
       </p>
       {plan.changes.length === 0 ? (
-        <p className="rounded-lg border border-line px-3 py-2 text-subtle" data-testid="tailor-empty">Keine Anpassungen nötig.</p>
+        <p className="rounded-lg border border-line px-3 py-2 text-subtle" data-testid="tailor-empty">{t("Keine Anpassungen nötig.")}</p>
       ) : (
         <ul className="flex flex-col gap-2" data-testid="tailor-changes">
           {plan.changes.map((c) => (
@@ -87,7 +87,7 @@ export function TailorPanel({ documentId, beforeLoad, onApplied }: {
                 <input type="checkbox" className="mt-0.5" checked={sel.has(c.id)} onChange={() => toggle(c.id)} aria-label={c.label} />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex items-start justify-between gap-2">
-                    <span className="font-medium">{c.label}</span>
+                    <span className="font-medium" data-i18n="core">{c.label}</span>
                     <Badge color={c.default ? undefined : "var(--c-warning)"}>{KIND_LABEL[c.kind]}</Badge>
                   </span>
                   <ChangeDetail c={c} />
@@ -99,21 +99,21 @@ export function TailorPanel({ documentId, beforeLoad, onApplied }: {
       )}
       <div className="flex gap-2">
         <Button size="sm" variant="primary" disabled={busy || sel.size === 0} onClick={() => void apply()} data-testid="tailor-apply">
-          <Check className="size-4" /> {sel.size} übernehmen
+          <Check className="size-4" /> {t("{n} übernehmen", { n: sel.size })}
         </Button>
-        <Button size="sm" onClick={() => void load()} aria-label="Neu berechnen"><RefreshCw className="size-4" /></Button>
+        <Button size="sm" onClick={() => void load()} aria-label={t("Neu berechnen")}><RefreshCw className="size-4" /></Button>
       </div>
 
       {plan.has_job && (
         <section className="flex flex-col gap-1.5" data-testid="tailor-coverage">
-          <h3 className="flex items-center gap-1.5 font-semibold"><Target className="size-4" /> Begriffe der Anzeige</h3>
-          <Terms label="Im Dokument" items={plan.coverage.in_document} color="var(--c-success)" testid="cov-doc" />
-          <Terms label="Im Profil belegt, fehlt im Dokument" items={plan.coverage.in_profile} color="var(--c-warning)" testid="cov-profile" />
-          <Terms label="Nicht belegt – nicht behaupten" items={plan.coverage.missing} color="var(--c-danger)" testid="cov-missing" />
+          <h3 className="flex items-center gap-1.5 font-semibold"><Target className="size-4" /> {t("Begriffe der Anzeige")}</h3>
+          <Terms label={t("Im Dokument")} items={plan.coverage.in_document} color="var(--c-success)" testid="cov-doc" />
+          <Terms label={t("Im Profil belegt, fehlt im Dokument")} items={plan.coverage.in_profile} color="var(--c-warning)" testid="cov-profile" />
+          <Terms label={t("Nicht belegt – nicht behaupten")} items={plan.coverage.missing} color="var(--c-danger)" testid="cov-missing" />
         </section>
       )}
       {plan.notes.length > 0 && (
-        <ul className="flex list-disc flex-col gap-1 pl-4 text-subtle" data-testid="tailor-notes">
+        <ul className="flex list-disc flex-col gap-1 pl-4 text-subtle" data-testid="tailor-notes" data-i18n="core">
           {plan.notes.map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
@@ -143,7 +143,7 @@ function Terms({ label, items, color, testid }: { label: string; items: string[]
   return (
     <div className="flex flex-col gap-1" data-testid={testid}>
       <span className="text-[0.75rem] text-subtle">{label}</span>
-      <span className="flex flex-wrap gap-1">{items.map((t) => <Badge key={t} color={color}>{t}</Badge>)}</span>
+      <span className="flex flex-wrap gap-1">{items.map((x) => <Badge key={x} color={color}>{x}</Badge>)}</span>
     </div>
   );
 }

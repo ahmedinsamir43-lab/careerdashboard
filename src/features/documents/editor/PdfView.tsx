@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 type PdfJs = typeof import("pdfjs-dist");
 let pdfjsPromise: Promise<PdfJs> | null = null;
@@ -85,10 +86,10 @@ export function PdfView({ data, zoom, onPickText }: PdfViewProps) {
     <div className="relative">
       {busy && (
         <div className="absolute top-2 right-2 z-10 flex items-center gap-2 rounded-md bg-elevated px-2 py-1 text-[0.786rem] text-muted shadow">
-          <Spinner className="size-3.5" /> PDF wird gerendert
+          <Spinner className="size-3.5" /> {t("PDF wird gerendert")}
         </div>
       )}
-      {error && <p className="p-4 text-[0.857rem] text-danger">PDF konnte nicht angezeigt werden: {error}</p>}
+      {error && <p className="p-4 text-[0.857rem] text-danger">{t("PDF konnte nicht angezeigt werden: {error}", { error })}</p>}
       <div
         ref={host}
         data-testid="pdf-pages"

@@ -13,6 +13,7 @@ import { mutate, useApp } from "@/store";
 import { cn } from "@/components/ui";
 import { ApplicationCard } from "./ApplicationCard";
 import { groupByStatus } from "./filter";
+import { t } from "@/lib/i18n";
 
 const colId = (s: Status) => `col:${s}`;
 const itemId = (id: number) => `app:${id}`;
@@ -24,7 +25,7 @@ function SortableCard({ app }: { app: ApplicationOverview }) {
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(isDragging && "opacity-30")} {...attributes} {...listeners}
-      aria-label={`${app.position} bei ${app.company_name}`}>
+      aria-label={t("{position} bei {company}", { position: app.position, company: app.company_name })}>
       <ApplicationCard app={app} onOpen={() => openDetail(app.id)} />
     </div>
   );
@@ -40,7 +41,7 @@ function Column({ status, ids, apps, onAdd }: { status: (typeof STATUSES)[number
         <span className="rounded-md bg-hover px-1.5 text-[0.75rem] text-muted tabular-nums">{ids.length}</span>
         <span className="flex-1" />
         {onAdd && (
-          <button type="button" onClick={onAdd} className="rounded-md p-1 text-subtle hover:bg-hover hover:text-fg" aria-label={`Bewerbung in ${status.label} anlegen`}>
+          <button type="button" onClick={onAdd} className="rounded-md p-1 text-subtle hover:bg-hover hover:text-fg" aria-label={t("Bewerbung in {status} anlegen", { status: status.label })}>
             <Plus className="size-4" />
           </button>
         )}
@@ -53,7 +54,7 @@ function Column({ status, ids, apps, onAdd }: { status: (typeof STATUSES)[number
           })}
         </SortableContext>
         {ids.length === 0 && (
-          <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-line-strong/70 py-6 text-[0.75rem] text-subtle">Hierher ziehen</div>
+          <div className="grid flex-1 place-items-center rounded-xl border border-dashed border-line-strong/70 py-6 text-[0.75rem] text-subtle">{t("Hierher ziehen")}</div>
         )}
       </div>
     </section>
@@ -128,7 +129,7 @@ export function Kanban({ apps, reorderable, onCreate }: { apps: ApplicationOverv
     const label = STATUSES.find((s) => s.id === to)!.label;
     void mutate(
       () => api.applicationMove(id, to, reorderable ? column : []),
-      statusChanged ? `„${original.position}“ → ${label}` : undefined,
+      statusChanged ? t("„{position}“ → {status}", { position: original.position, status: label }) : undefined,
     ).then((r) => r === undefined && setCols(groupByStatus(apps)));
   };
 
@@ -138,7 +139,7 @@ export function Kanban({ apps, reorderable, onCreate }: { apps: ApplicationOverv
     <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd}
       onDragCancel={() => { setActive(null); setCols(groupByStatus(apps)); }}
       accessibility={{
-        screenReaderInstructions: { draggable: "Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben, Leertaste zum Ablegen, Escape zum Abbrechen." },
+        screenReaderInstructions: { draggable: t("Leertaste zum Aufnehmen, Pfeiltasten zum Verschieben, Leertaste zum Ablegen, Escape zum Abbrechen.") },
       }}>
       <div className="flex h-full gap-3 overflow-x-auto px-7 pb-5">
         {STATUSES.map((s) => (

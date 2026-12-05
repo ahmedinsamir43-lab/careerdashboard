@@ -5,6 +5,7 @@
  */
 import type { DocKind, DocModel, DocSettings, FontFamily } from "./model";
 import { escapeLatex, metaValue } from "./latex";
+import { t } from "@/lib/i18n";
 
 export interface Mapping {
   /** Makroname ohne Backslash, z. B. "cvsection" oder "section*" */
@@ -98,26 +99,27 @@ function commonPreamble(m: DocModel, extra: string): string {
 }
 
 const CV_FIELDS: TemplateField[] = [
-  { key: "name", label: "Name" },
-  { key: "headline", label: "Berufsbezeichnung" },
-  { key: "email", label: "E-Mail" },
-  { key: "phone", label: "Telefon" },
-  { key: "address", label: "Adresse" },
-  { key: "website", label: "Website / Portfolio" },
+  { key: "name", get label() { return t("Name"); } },
+  { key: "headline", get label() { return t("Berufsbezeichnung"); } },
+  { key: "email", get label() { return t("E-Mail"); } },
+  { key: "phone", get label() { return t("Telefon"); } },
+  { key: "address", get label() { return t("Adresse"); } },
+  { key: "website", get label() { return t("Website / Portfolio"); } },
   { key: "linkedin", label: "LinkedIn" },
   { key: "github", label: "GitHub" },
 ];
 
 const LETTER_FIELDS: TemplateField[] = [
-  { key: "name", label: "Absender" },
-  { key: "address", label: "Absenderadresse", multiline: true },
-  { key: "email", label: "E-Mail" },
-  { key: "phone", label: "Telefon" },
-  { key: "recipient", label: "Empfänger", multiline: true, placeholder: "Firma\nAnsprechperson\nStraße\nPLZ Ort" },
-  { key: "place", label: "Ort" },
-  { key: "date", label: "Datum" },
-  { key: "subject", label: "Betreff" },
-  { key: "closing", label: "Grußformel", placeholder: "Mit freundlichen Grüßen" },
+  { key: "name", get label() { return t("Absender"); } },
+  { key: "address", get label() { return t("Absenderadresse"); }, multiline: true },
+  { key: "email", get label() { return t("E-Mail"); } },
+  { key: "phone", get label() { return t("Telefon"); } },
+  { key: "recipient", get label() { return t("Empfänger"); }, multiline: true, get placeholder() { return t("Firma\nAnsprechperson\nStraße\nPLZ Ort"); } },
+  { key: "place", get label() { return t("Ort"); } },
+  { key: "date", get label() { return t("Datum"); } },
+  { key: "subject", get label() { return t("Betreff"); } },
+  // Beispiel für Dokumentinhalt – Sprache hängt am Dokument, nicht an der Oberfläche
+  { key: "closing", get label() { return t("Grußformel"); }, placeholder: "Mit freundlichen Grüßen" },
 ];
 
 const metaKeys = (f: TemplateField[]) => f.map((x) => x.key);
@@ -183,6 +185,13 @@ export const LETTER_CLASSIC: TemplateDef = {
 };
 
 export const BUILTIN_TEMPLATES: TemplateDef[] = [CV_CLASSIC, LETTER_CLASSIC];
+
+/** Anzeigename einer Vorlage in der Oberfläche; `name` bleibt Deutsch (steht als Kommentar im LaTeX). */
+export function templateLabel(tpl: { id: string; name: string }): string {
+  if (tpl.id === CV_CLASSIC.id) return t("Lebenslauf – Klassisch");
+  if (tpl.id === LETTER_CLASSIC.id) return t("Anschreiben – Klassisch");
+  return tpl.name;
+}
 
 /** Vorlage aus der Datenbank (importiert). Präambel wird unverändert übernommen. */
 export interface TemplateRow {

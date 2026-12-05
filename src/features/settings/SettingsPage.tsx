@@ -1,59 +1,15 @@
-import { CircleAlert, CircleCheck, CircleX, Database, Download, ExternalLink, FlaskConical, Languages, Moon, PiggyBank, Presentation, RefreshCw, RotateCcw, ShieldCheck, Sun, Type } from "lucide-react";
+import { Database, Download, FlaskConical, Languages, Moon, PiggyBank, Presentation, RefreshCw, RotateCcw, ShieldCheck, Sun, Type } from "lucide-react";
 import { useState } from "react";
-import type { EnvironmentReport } from "@/lib/types";
-import { t, TRANSLATED_AREAS, type Lang } from "@/lib/i18n";
+import { t, type Lang } from "@/lib/i18n";
 import { api, errorMessage } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { useApp } from "@/store";
 import { Topbar } from "@/components/layout";
 import { Button, Card, CardHeader, Dialog, Spinner, cn } from "@/components/ui";
+import { EnvironmentList } from "./Onboarding";
 import { AiSettingsCard, WeightsCard } from "@/features/ai/components";
 import { IntegrationsCard } from "@/features/inbox/IntegrationsCard";
 import { ImapCard } from "@/features/inbox/ImapCard";
-
-export function EnvironmentList({ report }: { report: EnvironmentReport }) {
-  return (
-    <ul className="divide-y divide-line">
-      {report.items.map((it) => (
-        <li key={it.id} className="flex items-start gap-3 py-3">
-          {it.status === "ok" ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" /> : it.status === "warn" ? <CircleAlert className="mt-0.5 size-5 shrink-0 text-warning" /> : <CircleX className="mt-0.5 size-5 shrink-0 text-subtle" />}
-          <div className="min-w-0 flex-1">
-            <p className="text-[0.857rem] font-medium">{it.label} {!it.required && <span className="font-normal text-subtle">· {t("optional")}</span>}</p>
-            <p className="text-[0.786rem] break-words text-muted">{it.detail}</p>
-          </div>
-          {it.help_url && it.status !== "ok" && (
-            <a href={it.help_url} target="_blank" rel="noreferrer noopener" className="inline-flex shrink-0 items-center gap-1 text-[0.786rem] text-primary hover:underline">
-              {t("Offizieller Download")} <ExternalLink className="size-3" />
-            </a>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** First-Run-Assistent: prüft Komponenten, installiert aber nichts ohne Zustimmung. */
-export function OnboardingDialog() {
-  const done = useApp((s) => s.onboardingDone);
-  const loaded = useApp((s) => s.settingsLoaded);
-  const complete = useApp((s) => s.completeOnboarding);
-  const { data: report, loading } = useData(() => (loaded && !done ? api.environmentCheck() : Promise.resolve(undefined)), [loaded, done]);
-  return (
-    <Dialog open={loaded && !done} onOpenChange={(o) => !o && complete()} title="Willkommen bei CAREER OS"
-      description="Kurze Prüfung deiner Umgebung. Es wird nichts automatisch installiert – fehlende optionale Komponenten kannst du jederzeit nachrüsten."
-      footer={<Button variant="primary" onClick={complete}>Los geht’s</Button>}>
-      {loading || !report ? <div className="grid h-32 place-items-center"><Spinner /></div> : (
-        <>
-          <EnvironmentList report={report} />
-          <p className="mt-3 rounded-lg bg-hover px-3 py-2 text-[0.786rem] text-muted">
-            Die Kernanwendung (Bewerbungen, Profil, Dashboard) funktioniert vollständig ohne Ollama, MiKTeX und externe Konten.
-            Alle Daten bleiben lokal: <span className="break-all text-fg">{report.data_dir}</span>
-          </p>
-        </>
-      )}
-    </Dialog>
-  );
-}
 
 export function SettingsPage() {
   const theme = useApp((s) => s.theme);
@@ -160,7 +116,7 @@ function LanguagePicker() {
       </div>
       {lang === "en" && (
         <p className="mt-2 text-[0.75rem] text-subtle" data-testid="lang-coverage">
-          {t("Vollständig übersetzt: {areas}. Übrige Bereiche erscheinen vorerst auf Deutsch.", { areas: TRANSLATED_AREAS.map((a) => t(a)).join(", ") })}
+          {t("Die Oberfläche ist vollständig übersetzt. Inhalte bleiben in ihrer eigenen Sprache: Dokumente, E-Mails, KI-Ergebnisse sowie Meldungen und Bausteinnamen aus dem App-Kern.")}
         </p>
       )}
     </div>

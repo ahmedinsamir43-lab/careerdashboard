@@ -1,8 +1,17 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert), Phase 5 ✅ (KI-Knoten nur mit Mock-Daten getestet), Phase 6 ✅ (echte Websites/whisper.cpp/Ollama nicht verifiziert), Phase 7 ✅ (Anschreiben-Agent nur gegen Mock-Ollama getestet), Phase 8 begonnen: „An Anzeige anpassen“ ✅, Agenten QA und Analytics ✅ (nur gegen Mock-Ollama getestet)
+## Stand 2026-12-05 – Phase 0 ✅, Phase 1 weitgehend ✅, Phase 2 ✅, Job Discovery ✅ (Quellen nicht live verifiziert), Phase 3 ✅ (Modellqualität nicht gemessen), Phase 4 ✅ (echtes Google-Konto nicht verifiziert), Portalsuche ✅ (echte Portale nicht verifiziert), GMX ✅ (echtes GMX-Konto nicht verifiziert), Phase 5 ✅ (KI-Knoten nur mit Mock-Daten getestet), Phase 6 ✅ (echte Websites/whisper.cpp/Ollama nicht verifiziert), Phase 7 ✅ (Anschreiben-Agent nur gegen Mock-Ollama getestet), Phase 8 ✅: „An Anzeige anpassen“, Agenten QA und Analytics (nur gegen Mock-Ollama getestet), EN-Oberfläche, Sicherheits-/Performance-/Integrationstests
 
-### Phase 8 (begonnen) – Agenten Quality Assurance und Analytics
+### Phase 8 – EN-Oberfläche, Sicherheits-, Performance- und Integrationstests
+- EN: alle Bereiche übersetzt (≈ 2 000 Texte in 6 Bereichsdateien `src/lib/i18n/en/*.ts`); `tc(kontext, text)` für Wörter mit mehreren Bedeutungen („Wiederholen“ = Redo/Retry, „Fehler“ = Errors/Error); Konstanten werden zur Renderzeit übersetzt; Datums-/Zahlenformate nach Sprache. Deutsch bleiben Inhalte und Meldungen des Rust-Kerns (Regelprüfung, Anpassungsvorschläge, Workflow-Vorlagen, Systemprüfung), im UI mit `data-i18n="core"` markiert.
+- `audit.rs`: CSP, Berechtigungen, Plugins, IPC-Oberfläche (alle Commands registriert, keine Pfad-/SQL-/Befehlsparameter), Link-Öffnen, Einstellungen ohne Geheimnisse, Frontend ohne SQL/`innerHTML`/direkte IPC – bei jedem `cargo test`.
+- `perf.rs` (gemessen, Debug-Build im Container, Median aus 3): 2 000 Bewerbungen/5 000 E-Mails/6 000 Jobs – Kanban 44 ms, Analytics 55 ms, Dashboard 25 ms, Inbox 8 ms, Job-Feed 12 ms, Regelprüfung 14 ms, E-Mail-Zuordnung 17 ms, Matching 12 ms, Anpassungsvorschau 135 ms.
+- `integration.rs`: Bewerbung durch alle Module ohne Ollama/MiKTeX/Konten bis Löschen mit Integritätsprüfung.
+- Durch die Tests gefunden und behoben: Wortsuche kompilierte je Begriff eine Unicode-Regex (Regelprüfung 1,5 s → 14 ms, Matching 450 → 12 ms; E-Mail-Zuordnung je Bewerbung); Kurzformen fremder Firmennamen („Beispielwerk“ statt „Beispielwerk AG“) wurden im Anschreiben nicht gemeldet; Profil-Kenntnisse wurden nur in Komma-Listen ergänzt, nicht in Aufzählungen; Einstellungsseite war wegen des Onboarding-Dialogs nicht mehr lazy; Kostentabelle zeigte rohe Agenten-Kennungen.
+- Tests: `cargo test` 152/152 (+2 zuschaltbar) · Clippy sauber · Vitest 55/55 · Typecheck/Build OK · alle 12 Desktop-E2E (inkl. neu `desktop-en.mjs`, Portale) und beide Browser-E2E bestanden.
+- Nicht verifiziert: englische Texte nicht muttersprachlich gegengelesen; Rust-Meldungen nur Deutsch.
+
+### Phase 8 – Agenten Quality Assurance und Analytics
 - `qa.rs`: Regelprüfung je Dokument (Platzhalter inkl. `{{…}}`, Firma/Position, Firmennamen anderer Bewerbungen, Briefdatum > 14 Tage, Länge, doppelte Wörter, PDF-Stand; LaTeX ohne Präambel/Kommentare/Optionen). Workflow-Knoten „Unterlagen prüfen“ nutzt sie; Document Studio → Reiter „Prüfen“.
 - Agent Quality Assurance (`ai/review.rs`): Lektorat (Rechtschreibung, Stil, Bezug zur Stelle, unbelegte Behauptungen); Hinweise ohne wörtliches Zitat werden verworfen, Vorschläge mit unbelegten Zahlen geleert; Zitat per Klick im Editor markiert; Workflow-Knoten `agent.quality_assurance`.
 - Agent Analytics: Bericht nur aus nummerierten Kennzahlen M1…; Aussagen ohne gültigen Verweis oder mit Zahlen, die (auch gerundet) nicht in den verwiesenen Kennzahlen stehen, werden entfernt; Hinweis bei kleiner Fallzahl und im Demo-Modus. Karte „KI-Bericht“ in Analytics.
@@ -10,7 +19,7 @@
 - Tests: `cargo test` 141/141 (+2 zuschaltbar) · Clippy sauber · Vitest 54/54 · `e2e/desktop-tailor.mjs` 39/39 (inkl. Prüfung, Lektorat, Bericht gegen Mock-Ollama); Haupttest, Dokumente, Discovery, KI, Inbox, GMX, Workflows, Interview, Analytics, Browser-Vorschau und Document-Studio-Browsertest bestanden (Portale nicht erneut).
 - Nicht verifiziert: Qualität beider Agenten mit echtem Ollama (nur Abläufe und Nachprüfung gegen feste Testantworten).
 
-### Phase 8 (begonnen) – Unterlagen nach Muster an die Anzeige anpassen (Nutzerwunsch)
+### Phase 8 – Unterlagen nach Muster an die Anzeige anpassen (Nutzerwunsch)
 - `tailor.rs`: Master-Lebenslauf/-Anschreiben sind das Muster; die Kopie je Bewerbung wird regelbasiert angepasst – Platzhalter (`{{Firma}}`, `[Position]`, `{{Ort}}`, `{{Ansprechpartner}}`, `{{Anrede}}`, `{{Quelle}}`, `{{Branche}}`, `{{Datum}}`; LaTeX maskiert), Briefdatum, Stichpunkte je Station und Kenntnislisten nach Bezug zur Anzeige (Stationen bleiben chronologisch), in der Anzeige geforderte Profil-Skills ergänzen. Firmen-/Positionsnamen früherer Bewerbungen im Anschreiben nur gemeldet (nicht vorausgewählt). Keine neuen Inhalte; Begriffe ohne Beleg werden nur gemeldet.
 - Vor jeder Übernahme Version „Vor Anpassung an die Anzeige“ (Transaktion). Bereits bearbeitete Kopien verändert nur, wer im Reiter „Anzeige“ selbst übernimmt.
 - UI: Bewerbung → Dokumente → „Aus Muster erstellen & anpassen“ (ein Klick); Document Studio → Reiter „Anzeige“ (Änderungen mit Vorher/Nachher abwählbar, Abdeckung der Anzeigenbegriffe: im Dokument / nur im Profil / nicht belegt). Workflow-Baustein `action.tailor_documents`, in der Vorlage „Neue Bewerbung“ nach dem Erzeugen (bestehende Installationen: Vorlage zurücksetzen).
@@ -142,4 +151,4 @@
 4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen).
 5. Google-Client anlegen (README) und Verbindung mit echtem Konto testen; unter Windows `cargo test keyring_roundtrip_real -- --ignored`.
 6. GMX-Konto verbinden (README: „POP3/IMAP Abruf“ erlauben, ggf. Anwendungspasswort) und ersten Abruf/Versand mit echtem Konto prüfen.
-7. Nächstes Paket: Phase 5 (Workflow Center).
+7. Nächstes Paket: Phase 9 (Installer und Release); eigene Lebenslauf-/Anschreiben-Vorlagen gegen „An Anzeige anpassen“ testen, sobald sie vorliegen.

@@ -3,6 +3,7 @@ import type { ApplicationOverview } from "@/lib/types";
 import { MAX_STAGE, REMOTE_LABELS, statusMeta } from "@/lib/domain/status";
 import { fmtDateTime, fmtShortDate, relativeDays, todayIso } from "@/lib/domain/format";
 import { Badge, Progress, Tooltip, cn } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 const AVATAR_COLORS = ["#3478F6", "#8B5CF6", "#06B6D4", "#22C55E", "#F59E0B", "#EC4899", "#14B8A6", "#6366F1"];
 
@@ -23,7 +24,7 @@ export function MatchBadge({ score }: { score: number | null }) {
   if (score == null) return null;
   const color = score >= 75 ? "#22C55E" : score >= 50 ? "#F59E0B" : "#EF4444";
   return (
-    <Tooltip content="Profil-Matching (intern berechnet – kein externer ATS-Score)">
+    <Tooltip content={t("Profil-Matching (intern berechnet – kein externer ATS-Score)")}>
       <Badge color={color} className="tabular-nums">{Math.round(score)} %</Badge>
     </Tooltip>
   );
@@ -37,7 +38,7 @@ export function stageProgress(app: Pick<ApplicationOverview, "status">) {
 
 export function ApplicationCard({ app, onOpen, dragging }: { app: ApplicationOverview; onOpen?: () => void; dragging?: boolean }) {
   const meta = statusMeta(app.status);
-  const deadlineSoon = app.status === "draft" && app.deadline != null && app.deadline >= todayIso() && relativeDays(app.deadline).match(/heute|morgen|in [1-3] Tagen/);
+  const deadlineSoon = app.status === "draft" && app.deadline != null && app.deadline >= todayIso() && app.deadline <= todayIso(new Date(Date.now() + 3 * 86_400_000));
   const deadlinePassed = app.status === "draft" && app.deadline != null && app.deadline < todayIso();
   return (
     <div
@@ -53,7 +54,7 @@ export function ApplicationCard({ app, onOpen, dragging }: { app: ApplicationOve
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <p className="line-clamp-2 text-[0.893rem] leading-snug font-semibold">{app.position}</p>
-            {app.priority === 1 && <Flag className="mt-0.5 size-3.5 shrink-0 text-danger" aria-label="Hohe Priorität" />}
+            {app.priority === 1 && <Flag className="mt-0.5 size-3.5 shrink-0 text-danger" aria-label={t("Hohe Priorität")} />}
           </div>
           <p className="truncate text-[0.786rem] text-muted">{app.company_name}</p>
         </div>
@@ -78,25 +79,25 @@ export function ApplicationCard({ app, onOpen, dragging }: { app: ApplicationOve
       )}
       {(deadlineSoon || deadlinePassed) && (
         <div className={cn("mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1 text-[0.75rem]", deadlinePassed ? "bg-danger/10 text-danger" : "bg-warning/10 text-warning")}>
-          <TriangleAlert className="size-3.5" /> Frist {deadlinePassed ? "abgelaufen" : relativeDays(app.deadline)}
+          <TriangleAlert className="size-3.5" /> {deadlinePassed ? t("Frist abgelaufen") : t("Frist {when}", { when: relativeDays(app.deadline) })}
         </div>
       )}
 
       <div className="mt-2.5 flex items-center gap-3 text-[0.75rem] text-subtle">
-        <span className="tabular-nums">{app.applied_on ? `Beworben ${fmtShortDate(app.applied_on)}` : `Erstellt ${fmtShortDate(app.created_at)}`}</span>
+        <span className="tabular-nums">{app.applied_on ? t("Beworben {date}", { date: fmtShortDate(app.applied_on) }) : t("Erstellt {date}", { date: fmtShortDate(app.created_at) })}</span>
         <span className="flex-1" />
         {app.open_tasks > 0 && (
-          <span className="flex items-center gap-1" title={`${app.open_tasks} offene Aufgabe(n)`}>
+          <span className="flex items-center gap-1" title={t("{n} offene Aufgabe(n)", { n: app.open_tasks })}>
             <ListTodo className="size-3.5" /> {app.open_tasks}
           </span>
         )}
         {app.documents_count > 0 && (
-          <span className="flex items-center gap-1" title={`${app.documents_count} Dokument(e)`}>
+          <span className="flex items-center gap-1" title={t("{n} Dokument(e)", { n: app.documents_count })}>
             <Files className="size-3.5" /> {app.documents_count}
           </span>
         )}
         {app.notes_count > 0 && (
-          <span className="flex items-center gap-1" title={`${app.notes_count} Notiz(en)`}>
+          <span className="flex items-center gap-1" title={t("{n} Notiz(en)", { n: app.notes_count })}>
             <StickyNote className="size-3.5" /> {app.notes_count}
           </span>
         )}

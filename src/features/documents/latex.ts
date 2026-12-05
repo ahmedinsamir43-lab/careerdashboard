@@ -6,6 +6,7 @@
 import type { DocModel, PmMark, PmNode } from "./model";
 import type { Mapping, TemplateDef } from "./templates";
 import { META_BEGIN, META_END } from "./templates";
+import { t } from "@/lib/i18n";
 
 // ----------------------------------------------------------------------------- Escaping
 
@@ -752,7 +753,7 @@ export function splitSource(src: string): ParsedSource | null {
  */
 export function sourceToModel(src: string, model: DocModel, tpl: TemplateDef): DocModel {
   const parsed = splitSource(src);
-  if (!parsed) throw new Error("\\begin{document} … \\end{document} nicht gefunden");
+  if (!parsed) throw new Error(t("\\begin{document} … \\end{document} nicht gefunden"));
   const meta = { ...model.meta, ...parsed.meta };
   const candidate: DocModel = { ...model, meta, preambleOverride: null };
   const expected = tpl.preamble(candidate).trimEnd();

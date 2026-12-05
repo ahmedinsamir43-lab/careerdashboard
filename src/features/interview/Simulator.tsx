@@ -9,8 +9,9 @@ import { Badge, Button, Card, CardHeader, ConfirmDeleteButton, EmptyState, Kbd, 
 import { useAi } from "../ai/store";
 import { startRecording, toBase64 } from "./audio";
 import { CATEGORY, CATEGORY_KEYS, fmtSeconds, scoreColor } from "./iv";
+import { t } from "@/lib/i18n";
 
-const HEURISTIC_NOTE = "Heuristik: regelbasierte Schätzung aus Struktur, Länge, Konkretheit und Begriffen – keine Bewertung durch Menschen.";
+const heuristicNote = () => t("Heuristik: regelbasierte Schätzung aus Struktur, Länge, Konkretheit und Begriffen – keine Bewertung durch Menschen.");
 
 /** V3/V4: Interview-Simulator mit Rückfragen, Analyse und Abschlussauswertung; optional Spracheingabe. */
 export function SimulatorView({ row }: { row: IvOverviewRow }) {
@@ -28,16 +29,16 @@ export function SimulatorView({ row }: { row: IvOverviewRow }) {
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <Setup row={row} onStarted={(id) => setViewing(id)} />
       <Card>
-        <CardHeader icon={<History className="size-4" />} title="Bisherige Simulationen" />
+        <CardHeader icon={<History className="size-4" />} title={t("Bisherige Simulationen")} />
         <div className="flex flex-col px-5 pb-4">
-          {!sessions.data?.length && <p className="text-[0.857rem] text-muted">Noch keine Simulation.</p>}
+          {!sessions.data?.length && <p className="text-[0.857rem] text-muted">{t("Noch keine Simulation.")}</p>}
           {sessions.data?.map((s) => (
             <div key={s.id} className="flex items-center gap-2 border-b border-line py-2 text-[0.857rem] last:border-0">
               <button type="button" className="min-w-0 flex-1 text-left hover:text-primary" onClick={() => setViewing(s.id)} data-testid={`sim-history-${s.id}`}>
-                {fmtDateTime(s.started_at)} · {s.language.toUpperCase()} · {s.answered}/{s.total} beantwortet
+                {fmtDateTime(s.started_at)} · {s.language.toUpperCase()} · {t("{done}/{n} beantwortet", { done: s.answered, n: s.total })}
               </button>
-              {s.status === "cancelled" ? <Badge>abgebrochen</Badge> : s.score != null ? <Badge color={scoreColor(s.score)}>{Math.round(s.score)} / 100</Badge> : null}
-              <ConfirmDeleteButton label="Simulation löschen" onConfirm={() => void mutate(() => api.sessionDelete(s.id), "Simulation gelöscht")} />
+              {s.status === "cancelled" ? <Badge>{t("abgebrochen")}</Badge> : s.score != null ? <Badge color={scoreColor(s.score)}>{Math.round(s.score)} / 100</Badge> : null}
+              <ConfirmDeleteButton label={t("Simulation löschen")} onConfirm={() => void mutate(() => api.sessionDelete(s.id), t("Simulation gelöscht"))} />
             </div>
           ))}
         </div>
@@ -62,16 +63,16 @@ function Setup({ row, onStarted }: { row: IvOverviewRow; onStarted: (id: number)
   };
   return (
     <Card>
-      <CardHeader icon={<Play className="size-4" />} title="Neue Simulation" subtitle={`${row.company} – ${row.position}. Fragen aus „Fragen & Antworten“ (wenig geübte zuerst); ohne gespeicherte Fragen werden sie automatisch erzeugt.`} />
+      <CardHeader icon={<Play className="size-4" />} title={t("Neue Simulation")} subtitle={t("{company} – {position}. Fragen aus „Fragen & Antworten“ (wenig geübte zuerst); ohne gespeicherte Fragen werden sie automatisch erzeugt.", { company: row.company, position: row.position })} />
       <div className="flex flex-col gap-4 px-5 pb-5">
         <div className="flex flex-wrap gap-3">
-          <label className="flex items-center gap-2 text-[0.857rem]">Sprache
+          <label className="flex items-center gap-2 text-[0.857rem]">{t("Sprache")}
             <Select className="w-32" data-testid="sim-lang" value={lang} onChange={(e) => setLang(e.target.value as IvLanguage)}>
-              <option value="de">Deutsch</option>
-              <option value="en">Englisch</option>
+              <option value="de">{t("Deutsch")}</option>
+              <option value="en">{t("Englisch")}</option>
             </Select>
           </label>
-          <label className="flex items-center gap-2 text-[0.857rem]">Fragen
+          <label className="flex items-center gap-2 text-[0.857rem]">{t("Fragen")}
             <Select className="w-24" data-testid="sim-count" value={count} onChange={(e) => setCount(Number(e.target.value))}>
               {[3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{n}</option>)}
             </Select>
@@ -86,11 +87,11 @@ function Setup({ row, onStarted }: { row: IvOverviewRow; onStarted: (id: number)
           ))}
         </div>
         <div className="text-[0.786rem] text-muted">
-          <LabeledSwitch checked={useAiFb} onChange={setUseAiFb} label="Zusätzliches KI-Feedback je Antwort (lokales Modell, nacheinander)" />
-          {useAiFb && !ai?.reachable && <p className="mt-1 text-warning">Ollama ist nicht erreichbar – es gibt dann nur das regelbasierte Feedback.</p>}
+          <LabeledSwitch checked={useAiFb} onChange={setUseAiFb} label={t("Zusätzliches KI-Feedback je Antwort (lokales Modell, nacheinander)")} />
+          {useAiFb && !ai?.reachable && <p className="mt-1 text-warning">{t("Ollama ist nicht erreichbar – es gibt dann nur das regelbasierte Feedback.")}</p>}
         </div>
-        <div><Button variant="primary" data-testid="sim-start" loading={busy} disabled={!cats.length} onClick={start}><Play className="size-4" />Simulation starten</Button></div>
-        <p className="text-[0.714rem] text-subtle">{HEURISTIC_NOTE} Je Frage gibt es höchstens eine Rückfrage.</p>
+        <div><Button variant="primary" data-testid="sim-start" loading={busy} disabled={!cats.length} onClick={start}><Play className="size-4" />{t("Simulation starten")}</Button></div>
+        <p className="text-[0.714rem] text-subtle">{heuristicNote()} {t("Je Frage gibt es höchstens eine Rückfrage.")}</p>
       </div>
     </Card>
   );
@@ -123,48 +124,48 @@ function ActiveSession({ s }: { s: IvSession }) {
       if (r.warning) toast("info", r.warning);
     }
   };
-  const finish = (cancel: boolean) => void mutate(() => api.sessionFinish(s.id, cancel), cancel ? "Simulation abgebrochen" : "Auswertung erstellt");
+  const finish = (cancel: boolean) => void mutate(() => api.sessionFinish(s.id, cancel), cancel ? t("Simulation abgebrochen") : t("Auswertung erstellt"));
 
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2 text-[0.786rem]">
-          <Badge>{s.company ?? "Allgemein"} · {s.language.toUpperCase()}</Badge>
-          <span className="text-muted" data-testid="sim-progress">Frage {Math.min(s.position + 1, s.total)} von {s.total}</span>
+          <Badge>{s.company ?? t("Allgemein")} · {s.language.toUpperCase()}</Badge>
+          <span className="text-muted" data-testid="sim-progress">{t("Frage {n} von {total}", { n: Math.min(s.position + 1, s.total), total: s.total })}</span>
           <Progress className="max-w-48" value={done / Math.max(1, s.total)} />
           <div className="ml-auto flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => finish(true)}>Abbrechen</Button>
-            <Button size="sm" data-testid="sim-finish" onClick={() => finish(false)}>Beenden & auswerten</Button>
+            <Button variant="ghost" size="sm" onClick={() => finish(true)}>{t("Abbrechen")}</Button>
+            <Button size="sm" data-testid="sim-finish" onClick={() => finish(false)}>{t("Beenden & auswerten")}</Button>
           </div>
         </div>
         {cur ? (
           <Card className="p-5">
             <div className="mb-2 flex items-center gap-2">
               <Badge color={CATEGORY[cur.category].color}>{CATEGORY[cur.category].label}</Badge>
-              {cur.kind === "followup" && <Badge color="var(--c-warning)" data-testid="sim-followup">Rückfrage</Badge>}
+              {cur.kind === "followup" && <Badge color="var(--c-warning)" data-testid="sim-followup">{t("Rückfrage")}</Badge>}
             </div>
             <p className="text-[1.143rem] font-medium leading-snug" data-testid="sim-question">{cur.question}</p>
             <Textarea className="mt-4" rows={7} data-testid="sim-answer" value={text} placeholder={s.language === "en" ? "Your answer …" : "Ihre Antwort …"}
               onChange={(e) => { setText(e.target.value); }}
               onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && text.trim()) { e.preventDefault(); void submit(); } }} />
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <VoiceInput language={s.language} onText={(t, seconds) => { setText((prev) => (prev.trim() ? `${prev.trim()} ${t}` : t)); setVoice({ seconds: (voice?.seconds ?? 0) + seconds }); }} />
-              <span className="text-[0.714rem] text-subtle">{text.trim().split(/\s+/).filter(Boolean).length} Wörter{voice ? ` · gesprochen ${fmtSeconds(voice.seconds)}` : ""}</span>
+              <VoiceInput language={s.language} onText={(said, seconds) => { setText((prev) => (prev.trim() ? `${prev.trim()} ${said}` : said)); setVoice({ seconds: (voice?.seconds ?? 0) + seconds }); }} />
+              <span className="text-[0.714rem] text-subtle">{t("{n} Wörter", { n: text.trim().split(/\s+/).filter(Boolean).length })}{voice ? ` · ${t("gesprochen {time}", { time: fmtSeconds(voice.seconds) })}` : ""}</span>
               <div className="ml-auto flex gap-2">
-                <Button variant="ghost" size="sm" data-testid="sim-skip" disabled={busy} onClick={() => void submit(true)}>Überspringen</Button>
-                <Button variant="primary" data-testid="sim-submit" loading={busy} disabled={!text.trim()} onClick={() => void submit()}>Antwort abgeben <Kbd>Strg+Enter</Kbd></Button>
+                <Button variant="ghost" size="sm" data-testid="sim-skip" disabled={busy} onClick={() => void submit(true)}>{t("Überspringen")}</Button>
+                <Button variant="primary" data-testid="sim-submit" loading={busy} disabled={!text.trim()} onClick={() => void submit()}>{t("Antwort abgeben")} <Kbd>{t("Strg+Enter")}</Kbd></Button>
               </div>
             </div>
           </Card>
         ) : (
           <Card>
-            <EmptyState icon={<CircleCheck className="size-6" />} title="Alle Fragen beantwortet" action={<Button variant="primary" data-testid="sim-summary" onClick={() => finish(false)}><Trophy className="size-4" />Auswertung erstellen</Button>}>
-              Die Auswertung fasst Punktwerte (Heuristik), Stärken und die häufigsten Verbesserungen zusammen.
+            <EmptyState icon={<CircleCheck className="size-6" />} title={t("Alle Fragen beantwortet")} action={<Button variant="primary" data-testid="sim-summary" onClick={() => finish(false)}><Trophy className="size-4" />{t("Auswertung erstellen")}</Button>}>
+              {t("Die Auswertung fasst Punktwerte (Heuristik), Stärken und die häufigsten Verbesserungen zusammen.")}
             </EmptyState>
           </Card>
         )}
       </div>
-      <div>{last ? <FeedbackCard a={last} title="Rückmeldung zur letzten Antwort" /> : <Card className="p-5 text-[0.857rem] text-muted">Nach jeder Antwort erscheint hier die Analyse (STAR, Länge, Konkretheit, eigene Rolle, Füllwörter).</Card>}</div>
+      <div>{last ? <FeedbackCard a={last} title={t("Rückmeldung zur letzten Antwort")} /> : <Card className="p-5 text-[0.857rem] text-muted">{t("Nach jeder Antwort erscheint hier die Analyse (STAR, Länge, Konkretheit, eigene Rolle, Füllwörter).")}</Card>}</div>
     </div>
   );
 }
@@ -187,7 +188,7 @@ function VoiceInput({ language, onText }: { language: IvLanguage; onText: (text:
   if (!st) return null;
   if (!st.available) {
     return (
-      <Button size="sm" variant="ghost" disabled title={st.reason} data-testid="sim-voice-off"><Mic className="size-4" />Spracheingabe (nicht eingerichtet)</Button>
+      <Button size="sm" variant="ghost" disabled title={st.reason} data-testid="sim-voice-off"><Mic className="size-4" />{t("Spracheingabe (nicht eingerichtet)")}</Button>
     );
   }
   const start = async () => {
@@ -196,7 +197,7 @@ function VoiceInput({ language, onText }: { language: IvLanguage; onText: (text:
       setElapsed(0);
       setState("recording");
     } catch (e) {
-      toast("error", `Mikrofon: ${errorMessage(e)}`);
+      toast("error", t("Mikrofon: {error}", { error: errorMessage(e) }));
     }
   };
   const stop = async () => {
@@ -215,10 +216,10 @@ function VoiceInput({ language, onText }: { language: IvLanguage; onText: (text:
     }
   };
   return state === "recording" ? (
-    <Button size="sm" variant="danger" onClick={() => void stop()} data-testid="sim-voice-stop"><Square className="size-3.5" />Aufnahme beenden ({fmtSeconds(elapsed)})</Button>
+    <Button size="sm" variant="danger" onClick={() => void stop()} data-testid="sim-voice-stop"><Square className="size-3.5" />{t("Aufnahme beenden ({time})", { time: fmtSeconds(elapsed) })}</Button>
   ) : (
-    <Button size="sm" loading={state === "transcribing"} onClick={() => void start()} data-testid="sim-voice" title={`Lokal mit whisper.cpp (${st.model}); Audio wird nicht gespeichert`}>
-      <Mic className="size-4" />{state === "transcribing" ? "Transkribiere lokal …" : "Sprechen"}
+    <Button size="sm" loading={state === "transcribing"} onClick={() => void start()} data-testid="sim-voice" title={t("Lokal mit whisper.cpp ({model}); Audio wird nicht gespeichert", { model: st.model ?? "" })}>
+      <Mic className="size-4" />{state === "transcribing" ? t("Transkribiere lokal …") : t("Sprechen")}
     </Button>
   );
 }
@@ -239,16 +240,16 @@ function FeedbackCard({ a, title }: { a: IvAnswer; title?: string }) {
       <CardHeader
         title={title ?? a.question}
         subtitle={title ? a.question : undefined}
-        action={<Badge color={scoreColor(an.score)} title={HEURISTIC_NOTE} data-testid="sim-score">{Math.round(an.score)} / 100 · Heuristik</Badge>}
+        action={<Badge color={scoreColor(an.score)} title={heuristicNote()} data-testid="sim-score">{t("{score} / 100 · Heuristik", { score: Math.round(an.score) })}</Badge>}
       />
       <div className="flex flex-col gap-3 px-5 pb-4 text-[0.857rem]">
         {title && <p className="line-clamp-4 border-l-2 border-line-strong pl-3 text-muted">{a.answer}</p>}
         {an.star.needed && (
           <div className="flex flex-wrap gap-3" data-testid="sim-star">
-            <Check ok={an.star.situation} label="Situation" />
-            <Check ok={an.star.task} label="Aufgabe" />
-            <Check ok={an.star.action} label="Vorgehen" />
-            <Check ok={an.star.result} label="Ergebnis" />
+            <Check ok={an.star.situation} label={t("Situation")} />
+            <Check ok={an.star.task} label={t("Aufgabe")} />
+            <Check ok={an.star.action} label={t("Vorgehen")} />
+            <Check ok={an.star.result} label={t("Ergebnis")} />
           </div>
         )}
         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
@@ -260,29 +261,29 @@ function FeedbackCard({ a, title }: { a: IvAnswer; title?: string }) {
           ))}
         </div>
         <div className="flex flex-wrap gap-1.5 text-[0.714rem]">
-          <Badge>{an.words} Wörter</Badge>
-          {an.wpm != null && <Badge>{an.wpm} Wörter/Min.</Badge>}
-          <Badge>ich {an.ich} · wir {an.wir}</Badge>
-          {an.numbers > 0 && <Badge>{an.numbers} Zahlen</Badge>}
-          {a.input_mode === "voice" && <Badge color="var(--c-primary)"><Mic className="size-3" />gesprochen</Badge>}
-          {an.filler_penalty > 0 && <Badge color="var(--c-warning)">Füllwörter −{an.filler_penalty}</Badge>}
+          <Badge>{t("{n} Wörter", { n: an.words })}</Badge>
+          {an.wpm != null && <Badge>{t("{n} Wörter/Min.", { n: an.wpm })}</Badge>}
+          <Badge>{t("ich {ich} · wir {wir}", { ich: an.ich, wir: an.wir })}</Badge>
+          {an.numbers > 0 && <Badge>{t("{n} Zahlen", { n: an.numbers })}</Badge>}
+          {a.input_mode === "voice" && <Badge color="var(--c-primary)"><Mic className="size-3" />{t("gesprochen")}</Badge>}
+          {an.filler_penalty > 0 && <Badge color="var(--c-warning)">{t("Füllwörter −{n}", { n: an.filler_penalty })}</Badge>}
         </div>
         {an.strengths.length > 0 && (
-          <ul className="flex flex-col gap-1">{an.strengths.map((t, i) => <li key={i} className="flex gap-1.5 text-success"><CircleCheck className="mt-0.5 size-3.5 shrink-0" /><span className="text-fg">{t}</span></li>)}</ul>
+          <ul className="flex flex-col gap-1">{an.strengths.map((x, i) => <li key={i} className="flex gap-1.5 text-success"><CircleCheck className="mt-0.5 size-3.5 shrink-0" /><span className="text-fg">{x}</span></li>)}</ul>
         )}
         {an.improvements.length > 0 && (
-          <ul className="flex flex-col gap-1" data-testid="sim-improvements">{an.improvements.map((t, i) => <li key={i} className="flex gap-1.5 text-warning"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" /><span className="text-fg">{t}</span></li>)}</ul>
+          <ul className="flex flex-col gap-1" data-testid="sim-improvements">{an.improvements.map((x, i) => <li key={i} className="flex gap-1.5 text-warning"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" /><span className="text-fg">{x}</span></li>)}</ul>
         )}
         {ai && (
           <div className="rounded-lg border border-ai/30 bg-ai/5 p-3" data-testid="sim-ai">
-            <div className="mb-1 flex items-center gap-1.5 text-[0.786rem] font-medium text-ai"><Sparkles className="size-3.5" />KI-Feedback (ergänzend, lokales Modell)</div>
-            {(ai.status === "queued" || ai.status === "running") && <p className="flex items-center gap-2 text-muted"><Spinner />wird erstellt …</p>}
+            <div className="mb-1 flex items-center gap-1.5 text-[0.786rem] font-medium text-ai"><Sparkles className="size-3.5" />{t("KI-Feedback (ergänzend, lokales Modell)")}</div>
+            {(ai.status === "queued" || ai.status === "running") && <p className="flex items-center gap-2 text-muted"><Spinner />{t("wird erstellt …")}</p>}
             {ai.status === "error" && <p className="text-danger">{ai.error}</p>}
             {ai.output && (
               <div className="flex flex-col gap-1.5">
-                {ai.output.strengths.map((t, i) => <p key={`s${i}`}>+ {t}</p>)}
-                {ai.output.improvements.map((t, i) => <p key={`i${i}`}>→ {t}</p>)}
-                {ai.output.outline.length > 0 && <ol className="list-decimal pl-5 text-muted">{ai.output.outline.map((t, i) => <li key={i}>{t}</li>)}</ol>}
+                {ai.output.strengths.map((x, i) => <p key={`s${i}`}>+ {x}</p>)}
+                {ai.output.improvements.map((x, i) => <p key={`i${i}`}>→ {x}</p>)}
+                {ai.output.outline.length > 0 && <ol className="list-decimal pl-5 text-muted">{ai.output.outline.map((x, i) => <li key={i}>{x}</li>)}</ol>}
                 {ai.output._warnings?.map((w, i) => <p key={`w${i}`} className="text-[0.714rem] text-warning">{w}</p>)}
               </div>
             )}
@@ -299,20 +300,22 @@ function SummaryView({ s, onClose }: { s: IvSession; onClose: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onClose}>← Zur Übersicht</Button>
-        <span className="text-[0.786rem] text-muted">{s.company ?? "Allgemein"} · {s.language.toUpperCase()} · {fmtDateTime(s.started_at)}{s.status === "cancelled" ? " · abgebrochen" : ""}</span>
+        <Button size="sm" onClick={onClose}>← {t("Zur Übersicht")}</Button>
+        <span className="text-[0.786rem] text-muted">{s.company ?? t("Allgemein")} · {s.language.toUpperCase()} · {fmtDateTime(s.started_at)}{s.status === "cancelled" ? ` · ${t("abgebrochen")}` : ""}</span>
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="flex flex-col items-center justify-center gap-1 p-6" data-testid="sim-result">
           <div className="text-[2.5rem] font-semibold" style={{ color: scoreColor(sum.score) }}>{sum.score != null ? Math.round(sum.score) : "–"}</div>
-          <div className="text-[0.786rem] text-muted">von 100 · Heuristik</div>
+          <div className="text-[0.786rem] text-muted">{t("von 100 · Heuristik")}</div>
           <div className="mt-2 text-center text-[0.786rem] text-muted">
-            {sum.answered} von {sum.planned} Fragen beantwortet · {sum.followups} Rückfrage{sum.followups === 1 ? "" : "n"}
-            {sum.voice_answers > 0 && <> · {sum.voice_answers} gesprochen ({fmtSeconds(sum.speaking_seconds)})</>}
+            {sum.followups === 1
+              ? t("{done} von {planned} Fragen beantwortet · {n} Rückfrage", { done: sum.answered, planned: sum.planned, n: sum.followups })
+              : t("{done} von {planned} Fragen beantwortet · {n} Rückfragen", { done: sum.answered, planned: sum.planned, n: sum.followups })}
+            {sum.voice_answers > 0 && <> · {t("{n} gesprochen ({time})", { n: sum.voice_answers, time: fmtSeconds(sum.speaking_seconds) })}</>}
           </div>
         </Card>
         <Card>
-          <CardHeader title="Nach Kategorie" />
+          <CardHeader title={t("Nach Kategorie")} />
           <div className="flex flex-col gap-2 px-5 pb-4">
             {sum.by_category?.map((c) => (
               <div key={c.category}>
@@ -320,27 +323,27 @@ function SummaryView({ s, onClose }: { s: IvSession; onClose: () => void }) {
                 <Progress value={c.score / 100} color={scoreColor(c.score)} />
               </div>
             ))}
-            {!sum.by_category?.length && <p className="text-[0.786rem] text-muted">Keine Antworten.</p>}
+            {!sum.by_category?.length && <p className="text-[0.786rem] text-muted">{t("Keine Antworten.")}</p>}
           </div>
         </Card>
         <Card data-testid="sim-top">
-          <CardHeader title="Schwerpunkte fürs nächste Üben" />
+          <CardHeader title={t("Schwerpunkte fürs nächste Üben")} />
           <div className="flex flex-col gap-1.5 px-5 pb-4 text-[0.857rem]">
-            {sum.top_improvements?.map((t) => <p key={t.text} className="flex gap-1.5"><TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />{t.text} <span className="text-subtle">×{t.count}</span></p>)}
-            {sum.top_strengths?.map((t) => <p key={t.text} className="flex gap-1.5"><CircleCheck className="mt-0.5 size-3.5 shrink-0 text-success" />{t.text} <span className="text-subtle">×{t.count}</span></p>)}
+            {sum.top_improvements?.map((x) => <p key={x.text} className="flex gap-1.5"><TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />{x.text} <span className="text-subtle">×{x.count}</span></p>)}
+            {sum.top_strengths?.map((x) => <p key={x.text} className="flex gap-1.5"><CircleCheck className="mt-0.5 size-3.5 shrink-0 text-success" />{x.text} <span className="text-subtle">×{x.count}</span></p>)}
           </div>
         </Card>
       </div>
-      <p className="text-[0.714rem] text-subtle">{HEURISTIC_NOTE}</p>
+      <p className="text-[0.714rem] text-subtle">{heuristicNote()}</p>
       <div className="flex flex-col gap-2">
         {s.answers.map((a) => (
           <div key={a.id}>
             <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[0.857rem] hover:bg-hover/40">
-              <Badge color={CATEGORY[a.category]?.color}>{a.kind === "followup" ? "Rückfrage" : CATEGORY[a.category]?.label}</Badge>
+              <Badge color={CATEGORY[a.category]?.color}>{a.kind === "followup" ? t("Rückfrage") : CATEGORY[a.category]?.label}</Badge>
               <span className="min-w-0 flex-1 truncate">{a.question}</span>
               <Badge color={scoreColor(a.analysis.score)}>{Math.round(a.analysis.score)}</Badge>
             </button>
-            {open === a.id && <div className="mt-2"><FeedbackCard a={a} title="Antwort und Analyse" /></div>}
+            {open === a.id && <div className="mt-2"><FeedbackCard a={a} title={t("Antwort und Analyse")} /></div>}
           </div>
         ))}
       </div>

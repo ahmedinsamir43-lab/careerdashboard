@@ -196,12 +196,12 @@ function AiStatus() {
   );
 }
 
-const REMINDER_LABEL = {
-  task_overdue: "Überfällige Aufgabe",
-  task_today: "Heute fällig",
-  appointment: "Termin",
-  deadline: "Bewerbungsfrist",
-} as const;
+const reminderLabel = (k: "task_overdue" | "task_today" | "appointment" | "deadline") => ({
+  task_overdue: t("Überfällige Aufgabe"),
+  task_today: t("Heute fällig"),
+  appointment: t("Termin"),
+  deadline: t("Bewerbungsfrist"),
+})[k];
 
 function Notifications() {
   const openDetail = useApp((s) => s.openDetail);
@@ -238,7 +238,7 @@ function Notifications() {
             >
               <span className={cn("mt-1 size-2 shrink-0 rounded-full", r.kind === "task_overdue" ? "bg-danger" : r.kind === "appointment" ? "bg-ai" : "bg-warning")} />
               <span className="min-w-0">
-                <span className="block text-[0.714rem] text-subtle">{t(REMINDER_LABEL[r.kind])} · {r.kind === "appointment" ? fmtDateTime(r.when) : fmtDate(r.when)}</span>
+                <span className="block text-[0.714rem] text-subtle">{reminderLabel(r.kind)} · {r.kind === "appointment" ? fmtDateTime(r.when) : fmtDate(r.when)}</span>
                 <span className="block truncate text-[0.857rem]">{r.title}</span>
               </span>
             </RMenu.Item>

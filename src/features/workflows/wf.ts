@@ -4,75 +4,76 @@
  * Die verbindliche Prüfung erfolgt in Rust (`workflow::graph::validate`); hier nur sofortige Rückmeldung.
  */
 import type { WfCategory, WfGraph, WfNode, WfNodeType, WfRefType, WfRunStatus, WfStepStatus } from "@/lib/types";
+import { getLang, t, tc } from "@/lib/i18n";
 
 export const CATEGORIES: { key: WfCategory; label: string; color: string }[] = [
-  { key: "trigger", label: "Auslöser", color: "var(--c-primary)" },
-  { key: "agent", label: "KI-Agenten", color: "var(--c-ai)" },
-  { key: "condition", label: "Bedingungen", color: "var(--c-warning)" },
-  { key: "data", label: "Datenverarbeitung", color: "var(--c-muted)" },
-  { key: "approval", label: "Freigaben", color: "var(--c-success)" },
-  { key: "integration", label: "Integrationen", color: "var(--c-subtle)" },
-  { key: "action", label: "Aktionen", color: "var(--c-primary-hover)" },
+  { key: "trigger", get label() { return tc("wf", "Auslöser"); }, color: "var(--c-primary)" },
+  { key: "agent", get label() { return t("KI-Agenten"); }, color: "var(--c-ai)" },
+  { key: "condition", get label() { return t("Bedingungen"); }, color: "var(--c-warning)" },
+  { key: "data", get label() { return t("Datenverarbeitung"); }, color: "var(--c-muted)" },
+  { key: "approval", get label() { return t("Freigaben"); }, color: "var(--c-success)" },
+  { key: "integration", get label() { return t("Integrationen"); }, color: "var(--c-subtle)" },
+  { key: "action", get label() { return t("Aktionen"); }, color: "var(--c-primary-hover)" },
 ];
 export const categoryColor = (c: WfCategory | undefined) => CATEGORIES.find((x) => x.key === c)?.color ?? "var(--c-subtle)";
 
 export const RUN_STATUS: Record<WfRunStatus, { label: string; color: string }> = {
-  queued: { label: "wartet auf Start", color: "var(--c-subtle)" },
-  running: { label: "läuft", color: "var(--c-primary)" },
-  waiting: { label: "wartet", color: "var(--c-warning)" },
-  ok: { label: "erfolgreich", color: "var(--c-success)" },
-  error: { label: "Fehler", color: "var(--c-danger)" },
-  cancelled: { label: "abgebrochen", color: "var(--c-subtle)" },
+  queued: { get label() { return t("wartet auf Start"); }, color: "var(--c-subtle)" },
+  running: { get label() { return t("läuft"); }, color: "var(--c-primary)" },
+  waiting: { get label() { return tc("wf", "wartet"); }, color: "var(--c-warning)" },
+  ok: { get label() { return t("erfolgreich"); }, color: "var(--c-success)" },
+  error: { get label() { return tc("wf", "Fehler"); }, color: "var(--c-danger)" },
+  cancelled: { get label() { return t("abgebrochen"); }, color: "var(--c-subtle)" },
 };
 
 export const STEP_STATUS: Record<WfStepStatus, { label: string; color: string }> = {
-  running: { label: "läuft", color: "var(--c-primary)" },
-  waiting: { label: "wartet", color: "var(--c-warning)" },
+  running: { get label() { return t("läuft"); }, color: "var(--c-primary)" },
+  waiting: { get label() { return tc("wf", "wartet"); }, color: "var(--c-warning)" },
   ok: { label: "ok", color: "var(--c-success)" },
-  error: { label: "Fehler", color: "var(--c-danger)" },
-  skipped: { label: "übersprungen", color: "var(--c-subtle)" },
-  cancelled: { label: "abgebrochen", color: "var(--c-subtle)" },
+  error: { get label() { return tc("wf", "Fehler"); }, color: "var(--c-danger)" },
+  skipped: { get label() { return t("übersprungen"); }, color: "var(--c-subtle)" },
+  cancelled: { get label() { return t("abgebrochen"); }, color: "var(--c-subtle)" },
 };
 
 export const TRIGGER_LABEL: Record<string, string> = {
-  manual: "manuell",
-  schedule: "Zeitplan",
-  application_created: "neue Bewerbung",
-  status_changed: "Statuswechsel",
-  job_found: "neue Stelle",
-  email_received: "neue E-Mail",
-  appointment_created: "neuer Termin",
+  get manual() { return t("manuell"); },
+  get schedule() { return t("Zeitplan"); },
+  get application_created() { return t("neue Bewerbung"); },
+  get status_changed() { return t("Statuswechsel"); },
+  get job_found() { return t("neue Stelle"); },
+  get email_received() { return t("neue E-Mail"); },
+  get appointment_created() { return t("neuer Termin"); },
 };
 
 /** Bezeichnung eines Auslösers – akzeptiert Lauf-Auslöser („email_received“) und Knotentypen („trigger.email_received“) */
 export const triggerLabel = (k: string) => TRIGGER_LABEL[k.replace(/^trigger\./, "")] ?? k;
 
 export const REF_LABEL: Record<Exclude<WfRefType, "">, string> = {
-  application: "Bewerbung",
-  job: "Stelle",
-  email: "E-Mail",
-  appointment: "Termin",
+  get application() { return t("Bewerbung"); },
+  get job() { return t("Stelle"); },
+  get email() { return t("E-Mail"); },
+  get appointment() { return t("Termin"); },
 };
 
 export const EFFECT_LABEL: Record<string, string> = {
-  task: "Aufgabe",
-  appointment: "Termin",
-  email_draft: "E-Mail-Entwurf",
-  document: "Dokument",
-  application: "Bewerbung",
+  get task() { return t("Aufgabe"); },
+  get appointment() { return t("Termin"); },
+  get email_draft() { return t("E-Mail-Entwurf"); },
+  get document() { return t("Dokument"); },
+  get application() { return t("Bewerbung"); },
 };
 
 /** Bezeichnung eines Ausgangs (Zweig) am Knoten bzw. an der Verbindung */
 export function branchLabel(b: string | null | undefined): string {
   switch (b ?? "") {
     case "true":
-      return "ja";
+      return t("ja");
     case "false":
-      return "nein";
+      return t("nein");
     case "approved":
-      return "freigegeben";
+      return t("freigegeben");
     case "rejected":
-      return "abgelehnt";
+      return t("abgelehnt");
     default:
       return b ?? "";
   }
@@ -82,7 +83,10 @@ export function fmtDuration(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms)) return "–";
   if (ms < 1000) return `${Math.round(ms)} ms`;
   const s = ms / 1000;
-  if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0).replace(".", ",")} s`;
+  if (s < 60) {
+    const v = s.toFixed(s < 10 ? 1 : 0);
+    return `${getLang() === "de" ? v.replace(".", ",") : v} s`;
+  }
   const m = Math.floor(s / 60);
   return `${m} min ${Math.round(s - m * 60)} s`;
 }
@@ -107,9 +111,9 @@ export function newNodeId(typeKey: string, existing: Iterable<string>): string {
 }
 
 /** Vorgabewerte eines Knotentyps (sichtbar im Formular; leere Vorgaben entfallen) */
-export function defaultConfig(t: WfNodeType): Record<string, string> {
+export function defaultConfig(nt: WfNodeType): Record<string, string> {
   const c: Record<string, string> = {};
-  for (const f of t.fields) if (f.default !== "") c[f.key] = f.default;
+  for (const f of nt.fields) if (f.default !== "") c[f.key] = f.default;
   return c;
 }
 
@@ -141,13 +145,13 @@ export function connectionProblem(
 ): string | null {
   const src = graph.nodes.find((n) => n.id === c.source);
   const dst = graph.nodes.find((n) => n.id === c.target);
-  if (!src || !dst) return "Knoten nicht gefunden";
-  if (c.source === c.target) return "Ein Knoten kann nicht mit sich selbst verbunden werden";
-  if (types.get(dst.type)?.category === "trigger") return "Der Auslöser hat keinen Eingang";
+  if (!src || !dst) return t("Knoten nicht gefunden");
+  if (c.source === c.target) return t("Ein Knoten kann nicht mit sich selbst verbunden werden");
+  if (types.get(dst.type)?.category === "trigger") return t("Der Auslöser hat keinen Eingang");
   const outs = types.get(src.type)?.outputs ?? [""];
-  if (!outs.includes(c.branch)) return "Unbekannter Ausgang";
-  if (graph.edges.some((e) => e.source === c.source && e.target === c.target && (e.branch ?? "") === c.branch)) return "Verbindung besteht bereits";
-  if (createsCycle(graph.edges, c.source, c.target)) return "Kreise sind nicht erlaubt (Schutz vor Endlosschleifen)";
+  if (!outs.includes(c.branch)) return t("Unbekannter Ausgang");
+  if (graph.edges.some((e) => e.source === c.source && e.target === c.target && (e.branch ?? "") === c.branch)) return t("Verbindung besteht bereits");
+  if (createsCycle(graph.edges, c.source, c.target)) return t("Kreise sind nicht erlaubt (Schutz vor Endlosschleifen)");
   return null;
 }
 
@@ -181,4 +185,4 @@ export function toGraph(
 export const edgeId = (e: { source: string; target: string; branch?: string | null }) => `${e.source}->${e.target}:${e.branch ?? ""}`;
 
 /** Ist ein Knotentyp noch nicht ausführbar (geplante Phase)? */
-export const isPlanned = (t: WfNodeType | undefined) => t?.phase != null;
+export const isPlanned = (nt: WfNodeType | undefined) => nt?.phase != null;

@@ -8,22 +8,23 @@ import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } 
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PmNodeType } from "@tiptap/pm/model";
 import { RawLatexView, RawInlineView, DocImageView } from "./nodeViews";
+import { t } from "@/lib/i18n";
 
 // ----------------------------------------------------------------------------- Stationen
 
-const textPart = (name: string, cls: string, placeholder: string) =>
+const textPart = (name: string, cls: string, placeholder: () => string) =>
   Node.create({
     name,
     content: "inline*",
     marks: "_",
     defining: true,
     parseHTML: () => [{ tag: `div[data-${name}]` }],
-    renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { [`data-${name}`]: "", class: cls, "data-placeholder": placeholder }), 0],
+    renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { [`data-${name}`]: "", class: cls, "data-placeholder": placeholder() }), 0],
   });
 
-export const CvDate = textPart("cvDate", "cv-date", "Zeitraum");
-export const CvTitle = textPart("cvTitle", "cv-title", "Titel");
-export const CvMeta = textPart("cvMeta", "cv-meta", "Organisation, Ort");
+export const CvDate = textPart("cvDate", "cv-date", () => t("Zeitraum"));
+export const CvTitle = textPart("cvTitle", "cv-title", () => t("Titel"));
+export const CvMeta = textPart("cvMeta", "cv-meta", () => t("Organisation, Ort"));
 
 export const CvEntry = Node.create({
   name: "cvEntry",
@@ -84,7 +85,7 @@ export const PageBreak = Node.create({
   atom: true,
   selectable: true,
   parseHTML: () => [{ tag: "div[data-page-break]" }],
-  renderHTML: () => ["div", { "data-page-break": "", class: "page-break", contenteditable: "false" }, "Seitenumbruch"],
+  renderHTML: () => ["div", { "data-page-break": "", class: "page-break", contenteditable: "false" }, t("Seitenumbruch")],
 });
 
 export const DocImage = Node.create({
@@ -172,7 +173,7 @@ function gapWidget(fill: number, m: PageMetrics, page: number) {
     band.className = "page-gap-band";
     band.style.top = `${fill + m.marginBottom}px`;
     band.style.height = `${m.gap}px`;
-    band.textContent = `Seite ${page}`;
+    band.textContent = t("Seite {n}", { n: page });
     el.appendChild(band);
     return el;
   };

@@ -6,6 +6,7 @@ import type { WfCatalog, WfEffect, WfRun, WfRunDetail } from "@/lib/types";
 import { useData } from "@/lib/useData";
 import { mutate, useApp } from "@/store";
 import { Badge, Button, Card, CardHeader, EmptyState, Progress, Spinner, cn } from "@/components/ui";
+import { locale, t } from "@/lib/i18n";
 import { EFFECT_LABEL, REF_LABEL, RUN_STATUS, STEP_STATUS, triggerLabel, branchLabel, fmtDuration, runtimeMs } from "./wf";
 
 const active = (r: Pick<WfRun, "status">) => r.status === "queued" || r.status === "running" || r.status === "waiting";
@@ -22,11 +23,11 @@ export function RunsView({ catalog, workflowId, onClearFilter, selected, onSelec
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(300px,380px)_1fr]">
       <Card className="self-start">
-        <CardHeader title="Läufe" icon={<Clock className="size-4" />}
+        <CardHeader title={t("Läufe")} icon={<Clock className="size-4" />}
           action={workflowId != null ? <Button size="sm" variant="ghost" onClick={onClearFilter}><X className="size-3.5" />Filter</Button> : null} />
         <div className="max-h-[70vh] overflow-y-auto px-3 pb-3" data-testid="wf-runs">
           {!runs.data?.length ? (
-            <p className="px-2 pb-2 text-[0.857rem] text-muted">Noch keine Läufe.</p>
+            <p className="px-2 pb-2 text-[0.857rem] text-muted">{t("Noch keine Läufe.")}</p>
           ) : (
             <ul className="space-y-1">
               {runs.data.map((r) => {
@@ -37,12 +38,12 @@ export function RunsView({ catalog, workflowId, onClearFilter, selected, onSelec
                       className={cn("w-full rounded-lg border px-3 py-2 text-left text-[0.786rem] transition-colors", selected === r.id ? "border-primary bg-primary/10" : "border-line hover:bg-hover")}>
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate font-medium">{r.workflow}</span>
-                        <Badge color={st.color}>{r.approval_pending ? "Freigabe offen" : st.label}</Badge>
+                        <Badge color={st.color}>{r.approval_pending ? t("Freigabe offen") : st.label}</Badge>
                       </div>
                       <div className="mt-0.5 flex gap-2 text-subtle">
                         <span>#{r.id}</span>
                         <span>{triggerLabel(r.trigger)}</span>
-                        <span>{r.steps_done}/{r.steps_total} Schritte</span>
+                        <span>{t("{a}/{b} Schritte", { a: r.steps_done, b: r.steps_total })}</span>
                         <span className="ml-auto">{fmtDateTime(r.created_at)}</span>
                       </div>
                       {r.error && <p className="mt-0.5 truncate text-danger" title={r.error}>{r.error}</p>}
@@ -54,14 +55,14 @@ export function RunsView({ catalog, workflowId, onClearFilter, selected, onSelec
           )}
         </div>
       </Card>
-      {selected != null ? <RunDetail id={selected} catalog={catalog} /> : <EmptyState title="Kein Lauf ausgewählt" />}
+      {selected != null ? <RunDetail id={selected} catalog={catalog} /> : <EmptyState title={t("Kein Lauf ausgewählt")} />}
     </div>
   );
 }
 
 function RunDetail({ id, catalog }: { id: number; catalog?: WfCatalog }) {
   const run = useData(() => api.workflowRunDetail(id), [id]);
-  const types = useMemo(() => new Map((catalog?.nodes ?? []).map((t) => [t.key, t])), [catalog]);
+  const types = useMemo(() => new Map((catalog?.nodes ?? []).map((nt) => [nt.key, nt])), [catalog]);
   const r = run.data;
   if (run.error) return <Card className="p-5 text-[0.857rem] text-danger">{run.error}</Card>;
   if (!r || r.id !== id) return <div className="grid place-items-center p-8"><Spinner /></div>;
@@ -82,22 +83,22 @@ function RunDetail({ id, catalog }: { id: number; catalog?: WfCatalog }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-[1rem] font-semibold">{r.workflow}</h3>
-            <span className="text-[0.786rem] text-subtle">Lauf #{r.id}</span>
+            <span className="text-[0.786rem] text-subtle">{t("Lauf #{id}", { id: r.id })}</span>
             <Badge color={st.color} data-testid="wf-run-status">{st.label}</Badge>
-            {r.depth > 0 && <Badge>Kettenstufe {r.depth}</Badge>}
+            {r.depth > 0 && <Badge>{t("Kettenstufe {n}", { n: r.depth })}</Badge>}
           </div>
           <p className="mt-1 text-[0.786rem] text-muted">
-            Auslöser: {triggerLabel(r.trigger)}
+            {t("Auslöser: {x}", { x: triggerLabel(r.trigger) })}
             {r.ref_type && <> · {REF_LABEL[r.ref_type]}: {r.ref_label || `#${r.ref_id}`}</>}
           </p>
           <p className="mt-0.5 text-[0.714rem] text-subtle">
-            angelegt {fmtDateTime(r.created_at)}
-            {r.started_at && <> · Laufzeit {fmtDuration(runtimeMs(r.started_at, r.finished_at))}{!r.finished_at && " (bisher)"}</>}
-            {aiSteps.length > 0 && <> · KI-Kosten {cost.toLocaleString("de-DE", { style: "currency", currency: "EUR" })} (lokales Modell, gemessen)</>}
+            {t("angelegt {d}", { d: fmtDateTime(r.created_at) })}
+            {r.started_at && <> · {t("Laufzeit {d}", { d: fmtDuration(runtimeMs(r.started_at, r.finished_at)) })}{!r.finished_at && t(" (bisher)")}</>}
+            {aiSteps.length > 0 && <> · {t("KI-Kosten {c} (lokales Modell, gemessen)", { c: cost.toLocaleString(locale(), { style: "currency", currency: "EUR" }) })}</>}
           </p>
         </div>
         {active(r) && (
-          <Button variant="danger" size="sm" onClick={() => void mutate(() => api.workflowCancel(r.id), "Lauf abgebrochen")}><Square className="size-3.5" />Abbrechen</Button>
+          <Button variant="danger" size="sm" onClick={() => void mutate(() => api.workflowCancel(r.id), t("Lauf abgebrochen"))}><Square className="size-3.5" />{t("Abbrechen")}</Button>
         )}
       </div>
       {active(r) && <Progress className="mx-5 mt-3" value={r.steps_total ? r.steps_done / r.steps_total : 0} />}
@@ -106,29 +107,29 @@ function RunDetail({ id, catalog }: { id: number; catalog?: WfCatalog }) {
       <ol className="space-y-2 px-5 py-4" data-testid="wf-steps">
         {r.steps.map((s) => {
           const ss = STEP_STATUS[s.status];
-          const t = types.get(s.node_type);
+          const nt = types.get(s.node_type);
           const out = s.output && Object.keys(s.output).filter((k) => !k.startsWith("_")).length ? s.output : null;
           return (
             <li key={s.node_id} className="rounded-lg border border-line p-3 text-[0.786rem]" data-testid={`wf-step-${s.node_id}`}>
               <div className="flex flex-wrap items-center gap-2">
                 {s.status === "ok" ? <CircleCheck className="size-3.5 text-success" /> : s.status === "error" ? <CircleX className="size-3.5 text-danger" /> : <span className="size-2 rounded-full" style={{ background: ss.color }} />}
                 <span className="font-medium">{name(s.node_id)}</span>
-                <span className="text-subtle">{t?.name !== name(s.node_id) ? t?.name : null}</span>
+                <span className="text-subtle">{nt?.name !== name(s.node_id) ? nt?.name : null}</span>
                 <Badge color={ss.color}>{ss.label}</Badge>
-                {s.output?._branch != null && <Badge>Zweig: {branchLabel(String(s.output._branch))}</Badge>}
+                {s.output?._branch != null && <Badge>{t("Zweig: {b}", { b: branchLabel(String(s.output._branch)) })}</Badge>}
                 <span className="ml-auto text-subtle">{fmtDuration(runtimeMs(s.started_at, s.finished_at))}</span>
               </div>
               {s.message && <p className="mt-1 whitespace-pre-wrap text-muted">{s.message}</p>}
               {s.ai_job_id != null && (
                 <p className="mt-1 text-subtle">
-                  KI-Auftrag #{s.ai_job_id} · Modell {s.model ?? "–"} · {s.ai_status ?? "–"}
+                  {t("KI-Auftrag #{id} · Modell {m} · {s}", { id: s.ai_job_id, m: s.model ?? "–", s: s.ai_status ?? "–" })}
                   {s.duration_ms != null && ` · ${fmtDuration(s.duration_ms)}`}
-                  {s.cost_eur != null && ` · ${s.cost_eur.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}`}
+                  {s.cost_eur != null && ` · ${s.cost_eur.toLocaleString(locale(), { style: "currency", currency: "EUR" })}`}
                 </p>
               )}
               {out && (
                 <details className="mt-1.5">
-                  <summary className="cursor-pointer text-subtle hover:text-fg">Zwischenergebnis</summary>
+                  <summary className="cursor-pointer text-subtle hover:text-fg">{t("Zwischenergebnis")}</summary>
                   <pre className="mt-1 max-h-56 overflow-auto rounded bg-bg/50 p-2 font-mono text-[0.714rem] text-muted">{JSON.stringify(out, null, 2).slice(0, 6000)}</pre>
                 </details>
               )}
@@ -137,14 +138,14 @@ function RunDetail({ id, catalog }: { id: number; catalog?: WfCatalog }) {
         })}
         {pending.map((n) => (
           <li key={n.id} className="rounded-lg border border-dashed border-line px-3 py-2 text-[0.786rem] text-subtle">
-            {name(n.id)} · {r.status === "ok" || r.status === "error" || r.status === "cancelled" ? "nicht ausgeführt" : "ausstehend"}
+            {name(n.id)} · {r.status === "ok" || r.status === "error" || r.status === "cancelled" ? t("nicht ausgeführt") : t("ausstehend")}
           </li>
         ))}
       </ol>
 
       {r.effects.length > 0 && (
         <div className="border-t border-line px-5 py-4">
-          <h4 className="mb-2 text-[0.786rem] font-medium text-muted">Angelegt durch diesen Lauf</h4>
+          <h4 className="mb-2 text-[0.786rem] font-medium text-muted">{t("Angelegt durch diesen Lauf")}</h4>
           <ul className="space-y-1" data-testid="wf-effects">
             {r.effects.map((e) => <EffectLink key={`${e.node_id}-${e.entity}`} e={e} step={name(e.node_id)} />)}
           </ul>
@@ -167,7 +168,7 @@ function EffectLink({ e, step }: { e: WfEffect; step: string }) {
     <li className="flex items-center gap-2 text-[0.786rem]">
       <Badge>{EFFECT_LABEL[e.entity] ?? e.entity}</Badge>
       <span className="text-muted">#{e.entity_id} · {step}</span>
-      <button type="button" className="ml-auto flex items-center gap-1 text-primary hover:underline" onClick={go}>öffnen<ExternalLink className="size-3" /></button>
+      <button type="button" className="ml-auto flex items-center gap-1 text-primary hover:underline" onClick={go}>{t("öffnen")}<ExternalLink className="size-3" /></button>
     </li>
   );
 }

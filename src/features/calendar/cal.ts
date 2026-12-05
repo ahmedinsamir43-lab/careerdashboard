@@ -1,5 +1,6 @@
 /** Reine Kalender-Hilfsfunktionen (lokale Zeit, Wochenbeginn Montag). */
 import type { CalEvent } from "@/lib/types";
+import { locale, t } from "@/lib/i18n";
 
 export type View = "month" | "week" | "day" | "list";
 
@@ -11,9 +12,9 @@ export function isoDate(d: Date): string {
 }
 
 export function parseLocal(s: string): Date {
-  const [d, t = "00:00"] = s.split("T");
+  const [d, time = "00:00"] = s.split("T");
   const [y, m, day] = d.split("-").map(Number);
-  const [hh, mm] = t.split(":").map(Number);
+  const [hh, mm] = time.split(":").map(Number);
   return new Date(y, m - 1, day, hh || 0, mm || 0);
 }
 
@@ -136,24 +137,26 @@ export const KIND_COLORS: Record<string, string> = {
 };
 
 export const KIND_LABELS: Record<string, string> = {
-  interview: "Interview",
-  deadline: "Frist",
-  preparation: "Vorbereitung",
-  reminder: "Erinnerung",
-  other: "Termin",
-  task: "Aufgabe",
+  get interview() { return t("Interview"); },
+  get deadline() { return t("Frist"); },
+  get preparation() { return t("Vorbereitung"); },
+  get reminder() { return t("Erinnerung"); },
+  get other() { return t("Termin"); },
+  get task() { return t("Aufgabe"); },
 };
 
-export const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+/** Kurze Wochentagsnamen ab Montag (zur Renderzeit übersetzt). */
+export const weekdayNames = () => [t("Mo"), t("Di"), t("Mi"), t("Do"), t("Fr"), t("Sa"), t("So")];
 
 export function title(view: View, d: Date): string {
-  if (view === "month") return d.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+  const loc = locale();
+  if (view === "month") return d.toLocaleDateString(loc, { month: "long", year: "numeric" });
   if (view === "week") {
     const w = weekDays(d);
-    return `${w[0].toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} – ${w[6].toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
+    return `${w[0].toLocaleDateString(loc, { day: "2-digit", month: "2-digit" })} – ${w[6].toLocaleDateString(loc, { day: "2-digit", month: "2-digit", year: "numeric" })}`;
   }
-  if (view === "day") return d.toLocaleDateString("de-DE", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
-  return `Ab ${d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })} (60 Tage)`;
+  if (view === "day") return d.toLocaleDateString(loc, { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+  return t("Ab {date} (60 Tage)", { date: d.toLocaleDateString(loc, { day: "2-digit", month: "2-digit", year: "numeric" }) });
 }
 
 /** Fällige Erinnerungen: Termine, deren Erinnerungszeitpunkt in (lastCheck, now] liegt. */

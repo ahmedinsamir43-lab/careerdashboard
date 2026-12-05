@@ -3,13 +3,15 @@
  * STAR-Vollständigkeit. Die verbindliche Logik (Erzeugung, Analyse) liegt in Rust (`interview::*`).
  */
 import type { IvCategory, IvQuestion, IvResearch } from "@/lib/types";
+import { t, tc } from "@/lib/i18n";
 
+/** Bezeichnungen als Getter: Übersetzung zur Renderzeit. */
 export const CATEGORY: Record<IvCategory, { label: string; color: string }> = {
-  personal: { label: "Persönlich", color: "var(--c-primary)" },
-  motivation: { label: "Motivation", color: "var(--c-ai)" },
-  technical: { label: "Fachlich", color: "var(--c-warning)" },
-  situational: { label: "Situativ (STAR)", color: "var(--c-success)" },
-  reverse: { label: "Rückfragen", color: "var(--c-muted)" },
+  personal: { get label() { return t("Persönlich"); }, color: "var(--c-primary)" },
+  motivation: { get label() { return t("Motivation"); }, color: "var(--c-ai)" },
+  technical: { get label() { return t("Fachlich"); }, color: "var(--c-warning)" },
+  situational: { get label() { return t("Situativ (STAR)"); }, color: "var(--c-success)" },
+  reverse: { get label() { return t("Rückfragen"); }, color: "var(--c-muted)" },
 };
 export const CATEGORY_KEYS = Object.keys(CATEGORY) as IvCategory[];
 
@@ -17,10 +19,10 @@ export const CATEGORY_KEYS = Object.keys(CATEGORY) as IvCategory[];
 export const isStar = (c: IvCategory) => c === "technical" || c === "situational";
 
 export const STAR_FIELDS = [
-  { key: "situation", label: "Situation", hint: "Wo, wann, Ausgangslage" },
-  { key: "task", label: "Aufgabe", hint: "Ihr Ziel bzw. Ihre Verantwortung" },
-  { key: "action", label: "Vorgehen", hint: "Was Sie konkret getan haben (ich-Form)" },
-  { key: "result", label: "Ergebnis", hint: "Messbares Ergebnis, Gelerntes – nur belegbare Werte" },
+  { key: "situation", get label() { return t("Situation"); }, get hint() { return t("Wo, wann, Ausgangslage"); } },
+  { key: "task", get label() { return t("Aufgabe"); }, get hint() { return t("Ihr Ziel bzw. Ihre Verantwortung"); } },
+  { key: "action", get label() { return t("Vorgehen"); }, get hint() { return t("Was Sie konkret getan haben (ich-Form)"); } },
+  { key: "result", get label() { return t("Ergebnis"); }, get hint() { return t("Messbares Ergebnis, Gelerntes – nur belegbare Werte"); } },
 ] as const;
 
 /** Anzahl ausgefüllter STAR-Felder (0–4) */
@@ -51,12 +53,12 @@ export const placeholderCount = (text: string) => (text.match(/\[(Platzhalter|Pl
 export const scoreColor = (s: number | null | undefined) =>
   s == null ? "var(--c-subtle)" : s >= 75 ? "var(--c-success)" : s >= 50 ? "var(--c-warning)" : "var(--c-danger)";
 
-export const SOURCE_KIND: Record<string, string> = { website: "Website", wikipedia: "Wikipedia", manual: "Eigene Quelle" };
+export const SOURCE_KIND: Record<string, string> = { website: "Website", wikipedia: "Wikipedia", get manual() { return t("Eigene Quelle"); } };
 export const SOURCE_STATUS: Record<string, { label: string; color: string }> = {
-  ok: { label: "abgerufen", color: "var(--c-success)" },
-  error: { label: "Fehler", color: "var(--c-danger)" },
+  ok: { get label() { return t("abgerufen"); }, color: "var(--c-success)" },
+  error: { get label() { return tc("status", "Fehler"); }, color: "var(--c-danger)" },
   blocked: { label: "robots.txt", color: "var(--c-warning)" },
-  skipped: { label: "übersprungen", color: "var(--c-subtle)" },
+  skipped: { get label() { return t("übersprungen"); }, color: "var(--c-subtle)" },
 };
 
 /**

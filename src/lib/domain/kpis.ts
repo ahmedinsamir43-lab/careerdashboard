@@ -5,6 +5,7 @@
 import type { Appointment, ApplicationOverview, Status, StatusHistoryEntry, Task } from "../types";
 import { PIPELINE_STAGES, stageOf, isActive } from "./status";
 import { daysBetween, parseDate, todayIso, localDateTimeIso } from "./format";
+import { t } from "../i18n";
 
 export interface FunnelStep {
   status: Status;
@@ -175,10 +176,10 @@ export function reminders(
 ): Reminder[] {
   const today = todayIso(now);
   const out: Reminder[] = [];
-  for (const t of tasks) {
-    if (t.done || !t.due_on) continue;
-    if (t.due_on < today) out.push({ kind: "task_overdue", title: t.title, when: t.due_on, applicationId: t.application_id });
-    else if (t.due_on === today) out.push({ kind: "task_today", title: t.title, when: t.due_on, applicationId: t.application_id });
+  for (const task of tasks) {
+    if (task.done || !task.due_on) continue;
+    if (task.due_on < today) out.push({ kind: "task_overdue", title: task.title, when: task.due_on, applicationId: task.application_id });
+    else if (task.due_on === today) out.push({ kind: "task_today", title: task.title, when: task.due_on, applicationId: task.application_id });
   }
   const nowIso = localDateTimeIso(now);
   const in48 = localDateTimeIso(new Date(now.getTime() + 48 * 3_600_000));
@@ -191,7 +192,7 @@ export function reminders(
   for (const app of apps) {
     if (app.archived || !app.deadline || app.status !== "draft") continue;
     if (app.deadline >= today && app.deadline <= in3) {
-      out.push({ kind: "deadline", title: `Frist: ${app.company_name} – ${app.position}`, when: app.deadline, applicationId: app.id });
+      out.push({ kind: "deadline", title: t("Frist: {company} – {position}", { company: app.company_name, position: app.position }), when: app.deadline, applicationId: app.id });
     }
   }
   return out.sort((a, b) => a.when.localeCompare(b.when));

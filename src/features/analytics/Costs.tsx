@@ -3,7 +3,7 @@ import { Bar as RBar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as R
 import type { AnCosts } from "@/lib/types";
 import { api } from "@/lib/api";
 import { usePolling } from "@/lib/useData";
-import { useAi } from "@/features/ai/store";
+import { AGENT_LABEL, useAi } from "@/features/ai/store";
 import { Badge, Card, CardHeader } from "@/components/ui";
 import { fmtBytes } from "@/lib/domain/format";
 import { t } from "@/lib/i18n";
@@ -14,8 +14,8 @@ export function Costs({ c }: { c: AnCosts }) {
   const tot = c.total;
   const ai = useAi((s) => s.status);
   const sys = usePolling(() => api.systemStats(), 5000);
-  const rows = (list: typeof c.by_agent) =>
-    list.map((r) => [r.key, r.requests, r.cached, r.errors, num(r.tokens_in, 0), num(r.tokens_out, 0), ms(r.avg_ms), eur(r.cost_eur)]);
+  const rows = (list: typeof c.by_agent, agents = false) =>
+    list.map((r) => [agents ? (AGENT_LABEL[r.key] ?? r.key) : r.key, r.requests, r.cached, r.errors, num(r.tokens_in, 0), num(r.tokens_out, 0), ms(r.avg_ms), eur(r.cost_eur)]);
   const head = [t("Bezeichnung"), t("Anfragen"), t("Cache"), t("Fehler"), t("Tokens ein"), t("Tokens aus"), t("Ø Laufzeit"), t("Kosten")];
   return (
     <div className="grid grid-cols-12 gap-4" data-testid="an-costs">
@@ -56,7 +56,7 @@ export function Costs({ c }: { c: AnCosts }) {
 
       <Card className="col-span-12 xl:col-span-6">
         <CardHeader title={t("Nach Agent")} />
-        <Table testid="cost-agents" empty={t("Noch keine KI-Aufträge im Zeitraum.")} head={head} rows={rows(c.by_agent)} />
+        <Table testid="cost-agents" empty={t("Noch keine KI-Aufträge im Zeitraum.")} head={head} rows={rows(c.by_agent, true)} />
       </Card>
       <Card className="col-span-12 xl:col-span-6">
         <CardHeader title={t("Nach Modell")} />

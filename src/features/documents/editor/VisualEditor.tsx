@@ -11,6 +11,7 @@ import {
   Undo2, ImagePlus, ZoomIn, ZoomOut, CalendarRange,
 } from "lucide-react";
 import { cn, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Tooltip } from "@/components/ui";
+import { t, tc } from "@/lib/i18n";
 import type { DocModel, PmNode } from "../model";
 import type { TemplateDef } from "../templates";
 import {
@@ -74,15 +75,15 @@ export function VisualEditor(p: VisualEditorProps) {
       Placeholder.configure({
         includeChildren: true,
         placeholder: ({ node, editor: e }) =>
-          ({ cvDate: "Zeitraum", cvTitle: "Titel / Position", cvMeta: "Organisation, Ort" } as Record<string, string>)[node.type.name] ??
-          (e.isEmpty ? "Hier schreiben …" : ""),
+          ({ cvDate: t("Zeitraum"), cvTitle: t("Titel / Position"), cvMeta: t("Organisation, Ort") } as Record<string, string>)[node.type.name] ??
+          (e.isEmpty ? t("Hier schreiben …") : ""),
       }),
       CvEntry, CvDate, CvTitle, CvMeta, RawLatex, RawInline, PageBreak, DocImage, Indent, SearchReplace,
       Pagination.configure({ metrics: () => metricsRef.current, onPages: (n) => onPages.current?.(n) }),
     ],
     content: p.model.content,
     editable: !p.readOnly,
-    editorProps: { attributes: { spellcheck: "true", lang: p.model.meta.language === "en" ? "en" : "de", "aria-label": "Dokumentinhalt" } },
+    editorProps: { attributes: { spellcheck: "true", lang: p.model.meta.language === "en" ? "en" : "de", "aria-label": t("Dokumentinhalt") } },
     onUpdate: ({ editor }) => onChange.current(editor.getJSON() as PmNode),
   });
 
@@ -154,16 +155,16 @@ function DocHeader({ model, template, assetUrl, onClick }: { model: DocModel; te
   const m = model.meta;
   const photo = model.settings.photo ? assetUrl(model.settings.photo) : null;
   if (!template.head) return null;
-  const label = "Kopfdaten bearbeiten";
+  const label = t("Kopfdaten bearbeiten");
   if (template.id === "builtin:letter-classic") {
     const sender = [m.address?.split("\n").join(", "), m.phone, m.email].filter((x) => x?.trim()).join("  |  ");
     return (
       <div className="doc-header" role="button" tabIndex={0} aria-label={label} title={label} onClick={onClick} onKeyDown={(e) => e.key === "Enter" && onClick()}>
-        <div style={{ fontSize: "1.44em", fontWeight: 700, color: "var(--doc-accent)" }}>{m.name || <Ph>Name</Ph>}</div>
-        <div style={{ fontSize: "0.9em" }}>{sender || <Ph>Adresse | Telefon | E-Mail</Ph>}</div>
-        <div style={{ marginTop: 12 * MM, minHeight: "4em", whiteSpace: "pre-line", width: 85 * MM }}>{m.recipient || <Ph>Empfänger</Ph>}</div>
-        <div style={{ marginTop: 10 * MM, textAlign: "right" }}>{[m.place, m.date].filter((x) => x?.trim()).join(", ") || <Ph>Ort, Datum</Ph>}</div>
-        <div style={{ marginTop: 6 * MM, marginBottom: 5 * MM, fontWeight: 700 }}>{m.subject || <Ph>Betreff</Ph>}</div>
+        <div style={{ fontSize: "1.44em", fontWeight: 700, color: "var(--doc-accent)" }}>{m.name || <Ph>{t("Name")}</Ph>}</div>
+        <div style={{ fontSize: "0.9em" }}>{sender || <Ph>{t("Adresse | Telefon | E-Mail")}</Ph>}</div>
+        <div style={{ marginTop: 12 * MM, minHeight: "4em", whiteSpace: "pre-line", width: 85 * MM }}>{m.recipient || <Ph>{t("Empfänger")}</Ph>}</div>
+        <div style={{ marginTop: 10 * MM, textAlign: "right" }}>{[m.place, m.date].filter((x) => x?.trim()).join(", ") || <Ph>{t("Ort, Datum")}</Ph>}</div>
+        <div style={{ marginTop: 6 * MM, marginBottom: 5 * MM, fontWeight: 700 }}>{m.subject || <Ph>{t("Betreff")}</Ph>}</div>
       </div>
     );
   }
@@ -172,11 +173,11 @@ function DocHeader({ model, template, assetUrl, onClick }: { model: DocModel; te
     <div className="doc-header" role="button" tabIndex={0} aria-label={label} title={label} onClick={onClick} onKeyDown={(e) => e.key === "Enter" && onClick()}
       style={{ display: "flex", alignItems: "flex-end", gap: 0.4 * 10 * MM, marginBottom: 8 }}>
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: "22pt", lineHeight: 1.2, fontWeight: 700, color: "var(--doc-accent)" }}>{m.name || <Ph>Name</Ph>}</div>
+        <div style={{ fontSize: "22pt", lineHeight: 1.2, fontWeight: 700, color: "var(--doc-accent)" }}>{m.name || <Ph>{t("Name")}</Ph>}</div>
         {m.headline?.trim() && <div style={{ fontSize: "1.2em", marginTop: 3 }}>{m.headline}</div>}
-        <div style={{ fontSize: "0.9em", marginTop: 5 }}>{contact.length ? contact.join("  |  ") : <Ph>Kontaktdaten</Ph>}</div>
+        <div style={{ fontSize: "0.9em", marginTop: 5 }}>{contact.length ? contact.join("  |  ") : <Ph>{t("Kontaktdaten")}</Ph>}</div>
       </div>
-      {model.settings.photo && (photo ? <img src={photo} alt="Bewerbungsfoto" style={{ width: 30 * MM }} /> : <div style={{ width: 30 * MM, height: 40 * MM, border: "1px dashed #ccc" }} />)}
+      {model.settings.photo && (photo ? <img src={photo} alt={t("Bewerbungsfoto")} style={{ width: 30 * MM }} /> : <div style={{ width: 30 * MM, height: 40 * MM, border: "1px dashed #ccc" }} />)}
     </div>
   );
 }
@@ -184,8 +185,8 @@ function DocHeader({ model, template, assetUrl, onClick }: { model: DocModel; te
 function DocFooter({ model, template, onClick }: { model: DocModel; template: TemplateDef; onClick: () => void }) {
   if (!template.foot) return null;
   return (
-    <div className="doc-header" role="button" tabIndex={0} title="Grußformel bearbeiten" onClick={onClick} onKeyDown={(e) => e.key === "Enter" && onClick()} style={{ marginTop: 6 * MM }}>
-      <div>{model.meta.closing || <Ph>Grußformel</Ph>}</div>
+    <div className="doc-header" role="button" tabIndex={0} title={t("Grußformel bearbeiten")} onClick={onClick} onKeyDown={(e) => e.key === "Enter" && onClick()} style={{ marginTop: 6 * MM }}>
+      <div>{model.meta.closing || <Ph>{t("Grußformel")}</Ph>}</div>
       <div style={{ marginTop: 14 * MM }}>{model.meta.name}</div>
     </div>
   );
@@ -197,7 +198,7 @@ const Ph = ({ children }: { children: ReactNode }) => <span style={{ color: "#b0
 
 function TB({ label, onClick, active, disabled, children, shortcut }: { label: string; onClick: () => void; active?: boolean; disabled?: boolean; children: ReactNode; shortcut?: string }) {
   return (
-    <Tooltip content={shortcut ? `${label} (${shortcut})` : label} side="bottom">
+    <Tooltip content={shortcut ? `${label} (${shortcut.replace("Strg", t("Strg"))})` : label} side="bottom">
       <button
         type="button"
         aria-label={label}
@@ -219,11 +220,11 @@ function TB({ label, onClick, active, disabled, children, shortcut }: { label: s
 const Sep = () => <div className="mx-1 h-5 w-px bg-line" />;
 
 const SIZES: { label: string; value: string | null }[] = [
-  { label: "Klein", value: "0.8em" },
-  { label: "Etwas kleiner", value: "0.9em" },
-  { label: "Normal", value: null },
-  { label: "Groß", value: "1.2em" },
-  { label: "Sehr groß", value: "1.44em" },
+  { get label() { return t("Klein"); }, value: "0.8em" },
+  { get label() { return t("Etwas kleiner"); }, value: "0.9em" },
+  { get label() { return t("Normal"); }, value: null },
+  { get label() { return t("Groß"); }, value: "1.2em" },
+  { get label() { return t("Sehr groß"); }, value: "1.44em" },
 ];
 
 function Toolbar({ editor, zoom, onZoom, onInsertImage }: { editor: Editor; zoom: number; onZoom: (z: number) => void; onInsertImage: () => void }) {
@@ -247,7 +248,7 @@ function Toolbar({ editor, zoom, onZoom, onInsertImage }: { editor: Editor; zoom
     }),
   });
   const c = () => editor.chain().focus();
-  const style = st.h1 ? "Abschnitt" : st.h2 ? "Unterabschnitt" : "Text";
+  const style = st.h1 ? t("Abschnitt") : st.h2 ? t("Unterabschnitt") : t("Text");
   const insertEntry = () => {
     const { state } = editor;
     const idx = state.selection.$from.index(0);
@@ -257,109 +258,109 @@ function Toolbar({ editor, zoom, onZoom, onInsertImage }: { editor: Editor; zoom
   };
   const setLink = () => {
     const prev = editor.getAttributes("link").href as string | undefined;
-    const url = window.prompt("Link-Adresse (https://… oder mailto:…)", prev ?? "https://");
+    const url = window.prompt(t("Link-Adresse (https://… oder mailto:…)"), prev ?? "https://");
     if (url === null) return;
     if (!url.trim()) c().unsetLink().run();
     else if (/^(https?:\/\/|mailto:)/i.test(url.trim())) c().extendMarkRange("link").setLink({ href: url.trim() }).run();
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-nav px-2 py-1" role="toolbar" aria-label="Formatierung">
-      <TB label="Rückgängig" shortcut="Strg+Z" onClick={() => c().undo().run()} disabled={!st.canUndo}><Undo2 /></TB>
-      <TB label="Wiederholen" shortcut="Strg+Y" onClick={() => c().redo().run()} disabled={!st.canRedo}><Redo2 /></TB>
+    <div className="flex flex-wrap items-center gap-0.5 border-b border-line bg-nav px-2 py-1" role="toolbar" aria-label={t("Formatierung")}>
+      <TB label={t("Rückgängig")} shortcut="Strg+Z" onClick={() => c().undo().run()} disabled={!st.canUndo}><Undo2 /></TB>
+      <TB label={t("Wiederholen")} shortcut="Strg+Y" onClick={() => c().redo().run()} disabled={!st.canRedo}><Redo2 /></TB>
       <Sep />
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" className="flex h-8 w-36 items-center justify-between rounded-md border border-line px-2 text-[0.857rem] hover:bg-hover" aria-label="Absatzformat">
+          <button type="button" className="flex h-8 w-36 items-center justify-between rounded-md border border-line px-2 text-[0.857rem] hover:bg-hover" aria-label={t("Absatzformat")}>
             {style} <ChevronDown className="size-3.5 text-subtle" />
           </button>
         </MenuTrigger>
         <MenuContent align="start" keepFocus>
-          <MenuItem onSelect={() => c().setParagraph().run()}>Text</MenuItem>
-          <MenuItem onSelect={() => c().setHeading({ level: 1 }).run()}>Abschnitt</MenuItem>
-          <MenuItem onSelect={() => c().setHeading({ level: 2 }).run()}>Unterabschnitt</MenuItem>
+          <MenuItem onSelect={() => c().setParagraph().run()}>{t("Text")}</MenuItem>
+          <MenuItem onSelect={() => c().setHeading({ level: 1 }).run()}>{t("Abschnitt")}</MenuItem>
+          <MenuItem onSelect={() => c().setHeading({ level: 2 }).run()}>{t("Unterabschnitt")}</MenuItem>
         </MenuContent>
       </Menu>
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" className="flex h-8 w-28 items-center justify-between rounded-md border border-line px-2 text-[0.857rem] hover:bg-hover" aria-label="Schriftgröße">
-            {SIZES.find((x) => x.value === st.size)?.label ?? "Normal"} <ChevronDown className="size-3.5 text-subtle" />
+          <button type="button" className="flex h-8 w-28 items-center justify-between rounded-md border border-line px-2 text-[0.857rem] hover:bg-hover" aria-label={t("Schriftgröße")}>
+            {SIZES.find((x) => x.value === st.size)?.label ?? t("Normal")} <ChevronDown className="size-3.5 text-subtle" />
           </button>
         </MenuTrigger>
         <MenuContent align="start" keepFocus>
           {SIZES.map((x) => (
-            <MenuItem key={x.label} onSelect={() => (x.value ? c().setFontSize(x.value).run() : c().unsetFontSize().run())}>{x.label}</MenuItem>
+            <MenuItem key={x.value ?? "normal"} onSelect={() => (x.value ? c().setFontSize(x.value).run() : c().unsetFontSize().run())}>{x.label}</MenuItem>
           ))}
         </MenuContent>
       </Menu>
       <Sep />
-      <TB label="Fett" shortcut="Strg+B" onClick={() => c().toggleBold().run()} active={st.bold}><Bold /></TB>
-      <TB label="Kursiv" shortcut="Strg+I" onClick={() => c().toggleItalic().run()} active={st.italic}><Italic /></TB>
-      <TB label="Unterstrichen" shortcut="Strg+U" onClick={() => c().toggleUnderline().run()} active={st.underline}><UnderlineIcon /></TB>
-      <TB label={st.color ? "Akzentfarbe entfernen" : "Akzentfarbe"} onClick={() => (st.color ? c().unsetColor().run() : c().setColor(getComputedStyle(editor.view.dom).getPropertyValue("--doc-accent").trim() || "#1F4E79").run())} active={!!st.color}>
+      <TB label={t("Fett")} shortcut="Strg+B" onClick={() => c().toggleBold().run()} active={st.bold}><Bold /></TB>
+      <TB label={t("Kursiv")} shortcut="Strg+I" onClick={() => c().toggleItalic().run()} active={st.italic}><Italic /></TB>
+      <TB label={t("Unterstrichen")} shortcut="Strg+U" onClick={() => c().toggleUnderline().run()} active={st.underline}><UnderlineIcon /></TB>
+      <TB label={st.color ? t("Akzentfarbe entfernen") : t("Akzentfarbe")} onClick={() => (st.color ? c().unsetColor().run() : c().setColor(getComputedStyle(editor.view.dom).getPropertyValue("--doc-accent").trim() || "#1F4E79").run())} active={!!st.color}>
         <span className="text-[0.8rem] font-bold" style={{ color: "var(--doc-accent, #1F4E79)", textDecoration: "underline" }}>A</span>
       </TB>
-      <TB label="Link" onClick={setLink} active={st.link}><Link2 /></TB>
+      <TB label={t("Link")} onClick={setLink} active={st.link}><Link2 /></TB>
       <Sep />
-      <TB label="Linksbündig" onClick={() => c().setTextAlign("left").run()} active={st.align === "left"}><AlignLeft /></TB>
-      <TB label="Zentriert" onClick={() => c().setTextAlign("center").run()} active={st.align === "center"}><AlignCenter /></TB>
-      <TB label="Rechtsbündig" onClick={() => c().setTextAlign("right").run()} active={st.align === "right"}><AlignRight /></TB>
-      <TB label="Blocksatz" onClick={() => c().unsetTextAlign().run()} active={st.align === "justify"}><AlignJustify /></TB>
+      <TB label={t("Linksbündig")} onClick={() => c().setTextAlign("left").run()} active={st.align === "left"}><AlignLeft /></TB>
+      <TB label={t("Zentriert")} onClick={() => c().setTextAlign("center").run()} active={st.align === "center"}><AlignCenter /></TB>
+      <TB label={t("Rechtsbündig")} onClick={() => c().setTextAlign("right").run()} active={st.align === "right"}><AlignRight /></TB>
+      <TB label={t("Blocksatz")} onClick={() => c().unsetTextAlign().run()} active={st.align === "justify"}><AlignJustify /></TB>
       <Sep />
-      <TB label="Aufzählung" onClick={() => c().toggleBulletList().run()} active={st.bullet}><List /></TB>
-      <TB label="Nummerierung" onClick={() => c().toggleOrderedList().run()} active={st.ordered}><ListOrdered /></TB>
-      <TB label="Einzug verringern" onClick={() => (st.bullet || st.ordered ? c().liftListItem("listItem").run() : c().outdent().run())}><IndentDecrease /></TB>
-      <TB label="Einzug vergrößern" onClick={() => (st.bullet || st.ordered ? c().sinkListItem("listItem").run() : c().indent().run())}><IndentIncrease /></TB>
+      <TB label={t("Aufzählung")} onClick={() => c().toggleBulletList().run()} active={st.bullet}><List /></TB>
+      <TB label={t("Nummerierung")} onClick={() => c().toggleOrderedList().run()} active={st.ordered}><ListOrdered /></TB>
+      <TB label={t("Einzug verringern")} onClick={() => (st.bullet || st.ordered ? c().liftListItem("listItem").run() : c().outdent().run())}><IndentDecrease /></TB>
+      <TB label={t("Einzug vergrößern")} onClick={() => (st.bullet || st.ordered ? c().sinkListItem("listItem").run() : c().indent().run())}><IndentIncrease /></TB>
       <Sep />
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" className="flex h-8 items-center gap-1 rounded-md px-2 text-[0.857rem] text-muted hover:bg-hover hover:text-fg" aria-label="Einfügen">
-            <Plus className="size-4" /> Einfügen <ChevronDown className="size-3.5" />
+          <button type="button" className="flex h-8 items-center gap-1 rounded-md px-2 text-[0.857rem] text-muted hover:bg-hover hover:text-fg" aria-label={t("Einfügen")}>
+            <Plus className="size-4" /> {t("Einfügen")} <ChevronDown className="size-3.5" />
           </button>
         </MenuTrigger>
         <MenuContent align="start" keepFocus>
-          <MenuItem onSelect={insertEntry}><CalendarRange className="size-4" /> Station (Zeitraum, Titel, Organisation)</MenuItem>
-          <MenuItem onSelect={() => c().insertContent({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Neuer Abschnitt" }] }).run()}><Rows3 className="size-4" /> Abschnitt</MenuItem>
-          <MenuItem onSelect={() => c().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}><Table2 className="size-4" /> Tabelle</MenuItem>
-          <MenuItem onSelect={onInsertImage}><ImagePlus className="size-4" /> Bild</MenuItem>
-          <MenuItem onSelect={() => c().setHorizontalRule().run()}><Minus className="size-4" /> Trennlinie</MenuItem>
-          <MenuItem onSelect={() => c().insertContent({ type: "pageBreak" }).run()}><SeparatorHorizontal className="size-4" /> Seitenumbruch</MenuItem>
-          <MenuItem onSelect={() => c().insertContent({ type: "rawLatex", attrs: { code: "% eigenes LaTeX" } }).run()}><Code2 className="size-4" /> LaTeX-Block</MenuItem>
+          <MenuItem onSelect={insertEntry}><CalendarRange className="size-4" /> {t("Station (Zeitraum, Titel, Organisation)")}</MenuItem>
+          <MenuItem onSelect={() => c().insertContent({ type: "heading", attrs: { level: 1 }, content: [{ type: "text", text: "Neuer Abschnitt" }] }).run()}><Rows3 className="size-4" /> {t("Abschnitt")}</MenuItem>
+          <MenuItem onSelect={() => c().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}><Table2 className="size-4" /> {t("Tabelle")}</MenuItem>
+          <MenuItem onSelect={onInsertImage}><ImagePlus className="size-4" /> {t("Bild")}</MenuItem>
+          <MenuItem onSelect={() => c().setHorizontalRule().run()}><Minus className="size-4" /> {t("Trennlinie")}</MenuItem>
+          <MenuItem onSelect={() => c().insertContent({ type: "pageBreak" }).run()}><SeparatorHorizontal className="size-4" /> {t("Seitenumbruch")}</MenuItem>
+          <MenuItem onSelect={() => c().insertContent({ type: "rawLatex", attrs: { code: "% eigenes LaTeX" } }).run()}><Code2 className="size-4" /> {t("LaTeX-Block")}</MenuItem>
           {st.inTable && (
             <>
               <MenuSeparator />
-              <MenuItem onSelect={() => c().addRowAfter().run()}>Zeile darunter</MenuItem>
-              <MenuItem onSelect={() => c().addColumnAfter().run()}>Spalte rechts</MenuItem>
-              <MenuItem onSelect={() => c().deleteRow().run()}>Zeile löschen</MenuItem>
-              <MenuItem onSelect={() => c().deleteColumn().run()}>Spalte löschen</MenuItem>
-              <MenuItem danger onSelect={() => c().deleteTable().run()}>Tabelle löschen</MenuItem>
+              <MenuItem onSelect={() => c().addRowAfter().run()}>{t("Zeile darunter")}</MenuItem>
+              <MenuItem onSelect={() => c().addColumnAfter().run()}>{t("Spalte rechts")}</MenuItem>
+              <MenuItem onSelect={() => c().deleteRow().run()}>{t("Zeile löschen")}</MenuItem>
+              <MenuItem onSelect={() => c().deleteColumn().run()}>{t("Spalte löschen")}</MenuItem>
+              <MenuItem danger onSelect={() => c().deleteTable().run()}>{t("Tabelle löschen")}</MenuItem>
             </>
           )}
         </MenuContent>
       </Menu>
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" className="flex h-8 items-center gap-1 rounded-md px-2 text-[0.857rem] text-muted hover:bg-hover hover:text-fg" aria-label="Block und Abschnitt">
-            <Rows3 className="size-4" /> Struktur <ChevronDown className="size-3.5" />
+          <button type="button" className="flex h-8 items-center gap-1 rounded-md px-2 text-[0.857rem] text-muted hover:bg-hover hover:text-fg" aria-label={t("Block und Abschnitt")}>
+            <Rows3 className="size-4" /> {t("Struktur")} <ChevronDown className="size-3.5" />
           </button>
         </MenuTrigger>
         <MenuContent align="start" keepFocus>
-          <MenuItem onSelect={() => moveBlocks(editor, "block", -1)}><ChevronUp className="size-4" /> Block/Station nach oben</MenuItem>
-          <MenuItem onSelect={() => moveBlocks(editor, "block", 1)}><ChevronDown className="size-4" /> Block/Station nach unten</MenuItem>
-          <MenuItem onSelect={() => duplicateBlocks(editor, "block")}><Copy className="size-4" /> Block/Station duplizieren</MenuItem>
-          <MenuItem danger onSelect={() => deleteBlocks(editor, "block")}><Trash2 className="size-4" /> Block/Station löschen</MenuItem>
+          <MenuItem onSelect={() => moveBlocks(editor, "block", -1)}><ChevronUp className="size-4" /> {t("Block/Station nach oben")}</MenuItem>
+          <MenuItem onSelect={() => moveBlocks(editor, "block", 1)}><ChevronDown className="size-4" /> {t("Block/Station nach unten")}</MenuItem>
+          <MenuItem onSelect={() => duplicateBlocks(editor, "block")}><Copy className="size-4" /> {t("Block/Station duplizieren")}</MenuItem>
+          <MenuItem danger onSelect={() => deleteBlocks(editor, "block")}><Trash2 className="size-4" /> {t("Block/Station löschen")}</MenuItem>
           <MenuSeparator />
-          <MenuItem onSelect={() => moveBlocks(editor, "section", -1)}><ChevronUp className="size-4" /> Abschnitt nach oben</MenuItem>
-          <MenuItem onSelect={() => moveBlocks(editor, "section", 1)}><ChevronDown className="size-4" /> Abschnitt nach unten</MenuItem>
-          <MenuItem onSelect={() => duplicateBlocks(editor, "section")}><Copy className="size-4" /> Abschnitt duplizieren</MenuItem>
-          <MenuItem danger onSelect={() => deleteBlocks(editor, "section")}><Trash2 className="size-4" /> Abschnitt löschen</MenuItem>
+          <MenuItem onSelect={() => moveBlocks(editor, "section", -1)}><ChevronUp className="size-4" /> {t("Abschnitt nach oben")}</MenuItem>
+          <MenuItem onSelect={() => moveBlocks(editor, "section", 1)}><ChevronDown className="size-4" /> {t("Abschnitt nach unten")}</MenuItem>
+          <MenuItem onSelect={() => duplicateBlocks(editor, "section")}><Copy className="size-4" /> {t("Abschnitt duplizieren")}</MenuItem>
+          <MenuItem danger onSelect={() => deleteBlocks(editor, "section")}><Trash2 className="size-4" /> {t("Abschnitt löschen")}</MenuItem>
         </MenuContent>
       </Menu>
       <div className="ml-auto flex items-center gap-0.5">
-        <TB label="Suchen und Ersetzen" shortcut="Strg+F" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Search /></TB>
-        <TB label="Verkleinern" onClick={() => onZoom(Math.max(0.5, +(zoom - 0.1).toFixed(2)))}><ZoomOut /></TB>
-        <button type="button" className="w-12 text-center text-[0.786rem] text-muted hover:text-fg" onClick={() => onZoom(1)} aria-label="Zoom zurücksetzen">{Math.round(zoom * 100)} %</button>
-        <TB label="Vergrößern" onClick={() => onZoom(Math.min(2, +(zoom + 0.1).toFixed(2)))}><ZoomIn /></TB>
+        <TB label={t("Suchen und Ersetzen")} shortcut="Strg+F" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Search /></TB>
+        <TB label={t("Verkleinern")} onClick={() => onZoom(Math.max(0.5, +(zoom - 0.1).toFixed(2)))}><ZoomOut /></TB>
+        <button type="button" className="w-12 text-center text-[0.786rem] text-muted hover:text-fg" onClick={() => onZoom(1)} aria-label={t("Zoom zurücksetzen")}>{Math.round(zoom * 100)} %</button>
+        <TB label={t("Vergrößern")} onClick={() => onZoom(Math.min(2, +(zoom + 0.1).toFixed(2)))}><ZoomIn /></TB>
       </div>
     </div>
   );
@@ -410,26 +411,26 @@ export function SearchBar({ editor }: { editor: Editor }) {
     editor.commands.setSearch("");
     editor.commands.focus();
   };
-  const memoLabel = useMemo(() => (query ? (info.count ? `${info.index + 1} von ${info.count}` : "Keine Treffer") : ""), [query, info]);
+  const memoLabel = useMemo(() => (query ? (info.count ? t("{i} von {n}", { i: info.index + 1, n: info.count }) : t("Keine Treffer")) : ""), [query, info]);
   if (!open) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-line bg-nav px-3 py-1.5 text-[0.857rem]" role="search">
-      <input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Suchen" aria-label="Suchen"
+      <input ref={input} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen")} aria-label={t("Suchen")}
         className="h-7 w-48 rounded-md border border-line bg-bg/60 px-2 outline-none focus:border-primary/70"
         onKeyDown={(e) => {
           if (e.key === "Enter") editor.commands.nextMatch(e.shiftKey ? -1 : 1);
           if (e.key === "Escape") close();
         }} />
-      <input value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder="Ersetzen durch" aria-label="Ersetzen durch"
+      <input value={replacement} onChange={(e) => setReplacement(e.target.value)} placeholder={t("Ersetzen durch")} aria-label={t("Ersetzen durch")}
         className="h-7 w-48 rounded-md border border-line bg-bg/60 px-2 outline-none focus:border-primary/70"
         onKeyDown={(e) => e.key === "Escape" && close()} />
-      <label className="flex items-center gap-1 text-muted"><input type="checkbox" checked={cs} onChange={(e) => setCs(e.target.checked)} /> Groß/klein</label>
+      <label className="flex items-center gap-1 text-muted"><input type="checkbox" checked={cs} onChange={(e) => setCs(e.target.checked)} /> {t("Groß/klein")}</label>
       <span className="w-24 text-subtle" aria-live="polite">{memoLabel}</span>
-      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.nextMatch(-1)}>Zurück</button>
-      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.nextMatch(1)}>Weiter</button>
-      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.replaceMatch(replacement)} disabled={!info.count}>Ersetzen</button>
-      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.replaceAll(replacement)} disabled={!info.count}>Alle ersetzen</button>
-      <button type="button" className="ml-auto rounded px-2 py-0.5 text-muted hover:bg-hover" onClick={close}>Schließen</button>
+      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.nextMatch(-1)}>{tc("search", "Zurück")}</button>
+      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.nextMatch(1)}>{t("Weiter")}</button>
+      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.replaceMatch(replacement)} disabled={!info.count}>{t("Ersetzen")}</button>
+      <button type="button" className="rounded px-2 py-0.5 hover:bg-hover" onClick={() => editor.commands.replaceAll(replacement)} disabled={!info.count}>{t("Alle ersetzen")}</button>
+      <button type="button" className="ml-auto rounded px-2 py-0.5 text-muted hover:bg-hover" onClick={close}>{t("Schließen")}</button>
     </div>
   );
 }

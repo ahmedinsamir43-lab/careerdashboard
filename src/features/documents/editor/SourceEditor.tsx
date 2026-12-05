@@ -10,6 +10,7 @@ import { autocompletion, completionKeymap, closeBrackets, type CompletionContext
 import { search, searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { tags } from "@lezer/highlight";
 import { useApp } from "@/store";
+import { t } from "@/lib/i18n";
 
 const COMMON_MACROS = [
   "textbf{}", "textit{}", "emph{}", "underline{}", "href{}{}", "section{}", "section*{}", "subsection{}", "subsection*{}",
@@ -78,7 +79,7 @@ export interface SourceEditorProps {
   ariaLabel?: string;
 }
 
-export function SourceEditor({ value, onChange, readOnly, errorLines, macros, handleRef, ariaLabel = "LaTeX-Quelltext" }: SourceEditorProps) {
+export function SourceEditor({ value, onChange, readOnly, errorLines, macros, handleRef, ariaLabel = t("LaTeX-Quelltext") }: SourceEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const onChangeRef = useRef(onChange);

@@ -1,5 +1,6 @@
 import type { ApplicationOverview, RemoteType, Status } from "@/lib/types";
 import { STATUS_ORDER } from "@/lib/domain/status";
+import { t } from "@/lib/i18n";
 
 export type SortKey = "manual" | "updated" | "created" | "company" | "match" | "deadline" | "applied";
 
@@ -15,13 +16,13 @@ export interface AppFilter {
 export const DEFAULT_FILTER: AppFilter = { search: "", priority: "all", remote: "all", minMatch: 0, statuses: [], sort: "manual" };
 
 export const SORT_LABELS: Record<SortKey, string> = {
-  manual: "Manuell (Board)",
-  updated: "Zuletzt geändert",
-  created: "Neueste zuerst",
-  applied: "Bewerbungsdatum",
-  company: "Unternehmen A–Z",
-  match: "Matching absteigend",
-  deadline: "Frist aufsteigend",
+  get manual() { return t("Manuell (Board)"); },
+  get updated() { return t("Zuletzt geändert"); },
+  get created() { return t("Neueste zuerst"); },
+  get applied() { return t("Bewerbungsdatum"); },
+  get company() { return t("Unternehmen A–Z"); },
+  get match() { return t("Matching absteigend"); },
+  get deadline() { return t("Frist aufsteigend"); },
 };
 
 export function isFiltered(f: AppFilter) {
@@ -41,7 +42,7 @@ export function applyFilter(apps: ApplicationOverview[], f: AppFilter): Applicat
     if (f.statuses.length && !f.statuses.includes(a.status)) return false;
     if (terms.length) {
       const hay = normalize([a.company_name, a.position, a.location, a.source, a.contact_name, a.employment_type].join(" "));
-      if (!terms.every((t) => hay.includes(t))) return false;
+      if (!terms.every((term) => hay.includes(term))) return false;
     }
     return true;
   });

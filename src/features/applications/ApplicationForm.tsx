@@ -4,6 +4,7 @@ import { STATUSES, REMOTE_LABELS, PRIORITY_LABELS } from "@/lib/domain/status";
 import { api } from "@/lib/api";
 import { mutate, useApp } from "@/store";
 import { Button, Dialog, Field, Input, Select, Textarea } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 export type FormState = Required<Omit<ApplicationInput, "match_score" | "salary_min" | "salary_max" | "applied_on" | "deadline" | "priority" | "status">> & {
   salary_min: string;
@@ -21,15 +22,15 @@ export const EMPTY_FORM: FormState = {
 
 export function validateForm(f: FormState): Record<string, string> {
   const e: Record<string, string> = {};
-  if (!f.company_name.trim()) e.company_name = "Unternehmen ist erforderlich";
-  if (!f.position.trim()) e.position = "Stellenbezeichnung ist erforderlich";
-  if (f.job_url && !/^https?:\/\/\S+$/i.test(f.job_url.trim())) e.job_url = "Nur http(s)-Links";
-  if (f.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact_email.trim())) e.contact_email = "Ungültige E-Mail-Adresse";
+  if (!f.company_name.trim()) e.company_name = t("Unternehmen ist erforderlich");
+  if (!f.position.trim()) e.position = t("Stellenbezeichnung ist erforderlich");
+  if (f.job_url && !/^https?:\/\/\S+$/i.test(f.job_url.trim())) e.job_url = t("Nur http(s)-Links");
+  if (f.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.contact_email.trim())) e.contact_email = t("Ungültige E-Mail-Adresse");
   for (const k of ["salary_min", "salary_max"] as const) {
-    if (f[k] && !/^\d{1,9}$/.test(f[k].replace(/[.\s]/g, ""))) e[k] = "Nur ganze Zahlen";
+    if (f[k] && !/^\d{1,9}$/.test(f[k].replace(/[.\s]/g, ""))) e[k] = t("Nur ganze Zahlen");
   }
   if (!e.salary_min && !e.salary_max && f.salary_min && f.salary_max && Number(f.salary_min.replace(/[.\s]/g, "")) > Number(f.salary_max.replace(/[.\s]/g, ""))) {
-    e.salary_max = "Maximum kleiner als Minimum";
+    e.salary_max = t("Maximum kleiner als Minimum");
   }
   return e;
 }
@@ -59,43 +60,43 @@ export function ApplicationFields({ form, set, errors, compact }: { form: FormSt
   const err = (k: string) => errors[k] && <span className="text-danger">{errors[k]}</span>;
   return (
     <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
-      <Field label="Unternehmen *" hint={err("company_name")}>{(id) => <Input id={id} {...bind("company_name")} placeholder="z. B. Arvato" autoFocus={!compact} />}</Field>
-      <Field label="Stelle *" hint={err("position")}>{(id) => <Input id={id} {...bind("position")} placeholder="z. B. Process Analyst" />}</Field>
-      <Field label="Standort / Region">{(id) => <Input id={id} {...bind("location")} placeholder="z. B. Gütersloh" />}</Field>
-      <Field label="Arbeitsmodell">
+      <Field label={t("Unternehmen *")} hint={err("company_name")}>{(id) => <Input id={id} {...bind("company_name")} placeholder={t("z. B. Arvato")} autoFocus={!compact} />}</Field>
+      <Field label={t("Stelle *")} hint={err("position")}>{(id) => <Input id={id} {...bind("position")} placeholder={t("z. B. Process Analyst")} />}</Field>
+      <Field label={t("Standort / Region")}>{(id) => <Input id={id} {...bind("location")} placeholder={t("z. B. Gütersloh")} />}</Field>
+      <Field label={t("Arbeitsmodell")}>
         {(id) => (
           <Select id={id} {...bind("remote_type")}>
             {Object.entries(REMOTE_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
         )}
       </Field>
-      <Field label="Anstellungsart">{(id) => <Input id={id} {...bind("employment_type")} placeholder="Vollzeit, Werkstudent, Praktikum …" />}</Field>
-      <Field label="Karrierestufe">{(id) => <Input id={id} {...bind("career_level")} placeholder="Junior, Professional …" />}</Field>
-      <Field label="Link zur Stellenanzeige" hint={err("job_url")}>{(id) => <Input id={id} {...bind("job_url")} placeholder="https://…" type="url" />}</Field>
-      <Field label="Quelle">{(id) => <Input id={id} {...bind("source")} placeholder="Karriereseite, StepStone, Empfehlung …" />}</Field>
-      <Field label="Bewerbungsfrist">{(id) => <Input id={id} type="date" {...bind("deadline")} />}</Field>
-      <Field label="Priorität">
+      <Field label={t("Anstellungsart")}>{(id) => <Input id={id} {...bind("employment_type")} placeholder={t("Vollzeit, Werkstudent, Praktikum …")} />}</Field>
+      <Field label={t("Karrierestufe")}>{(id) => <Input id={id} {...bind("career_level")} placeholder={t("Junior, Professional …")} />}</Field>
+      <Field label={t("Link zur Stellenanzeige")} hint={err("job_url")}>{(id) => <Input id={id} {...bind("job_url")} placeholder="https://…" type="url" />}</Field>
+      <Field label={t("Quelle")}>{(id) => <Input id={id} {...bind("source")} placeholder={t("Karriereseite, StepStone, Empfehlung …")} />}</Field>
+      <Field label={t("Bewerbungsfrist")}>{(id) => <Input id={id} type="date" {...bind("deadline")} />}</Field>
+      <Field label={t("Priorität")}>
         {(id) => (
           <Select id={id} {...bind("priority")}>
             {[1, 2, 3].map((p) => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
           </Select>
         )}
       </Field>
-      <Field label="Gehalt min. (€/Jahr)" hint={err("salary_min")}>{(id) => <Input id={id} inputMode="numeric" {...bind("salary_min")} />}</Field>
-      <Field label="Gehalt max. (€/Jahr)" hint={err("salary_max")}>{(id) => <Input id={id} inputMode="numeric" {...bind("salary_max")} />}</Field>
+      <Field label={t("Gehalt min. (€/Jahr)")} hint={err("salary_min")}>{(id) => <Input id={id} inputMode="numeric" {...bind("salary_min")} />}</Field>
+      <Field label={t("Gehalt max. (€/Jahr)")} hint={err("salary_max")}>{(id) => <Input id={id} inputMode="numeric" {...bind("salary_max")} />}</Field>
       {!compact && (
         <>
-          <Field label="Ansprechperson">{(id) => <Input id={id} {...bind("contact_name")} />}</Field>
-          <Field label="E-Mail Ansprechperson" hint={err("contact_email")}>{(id) => <Input id={id} type="email" {...bind("contact_email")} />}</Field>
+          <Field label={t("Ansprechperson")}>{(id) => <Input id={id} {...bind("contact_name")} />}</Field>
+          <Field label={t("E-Mail Ansprechperson")} hint={err("contact_email")}>{(id) => <Input id={id} type="email" {...bind("contact_email")} />}</Field>
         </>
       )}
       {compact && (
         <>
-          <Field label="Bewerbungsdatum" hint="Wird beim ersten Statuswechsel aus „Entwurf“ automatisch gesetzt.">{(id) => <Input id={id} type="date" {...bind("applied_on")} />}</Field>
+          <Field label={t("Bewerbungsdatum")} hint={t("Wird beim ersten Statuswechsel aus „Entwurf“ automatisch gesetzt.")}>{(id) => <Input id={id} type="date" {...bind("applied_on")} />}</Field>
           <div />
-          <Field label="Ansprechperson">{(id) => <Input id={id} {...bind("contact_name")} />}</Field>
-          <Field label="Telefon">{(id) => <Input id={id} {...bind("contact_phone")} />}</Field>
-          <Field label="E-Mail Ansprechperson" hint={err("contact_email")} className="col-span-2">{(id) => <Input id={id} type="email" {...bind("contact_email")} />}</Field>
+          <Field label={t("Ansprechperson")}>{(id) => <Input id={id} {...bind("contact_name")} />}</Field>
+          <Field label={t("Telefon")}>{(id) => <Input id={id} {...bind("contact_phone")} />}</Field>
+          <Field label={t("E-Mail Ansprechperson")} hint={err("contact_email")} className="col-span-2">{(id) => <Input id={id} type="email" {...bind("contact_email")} />}</Field>
         </>
       )}
     </div>
@@ -126,7 +127,7 @@ export function NewApplicationDialog() {
     setErrors(e);
     if (Object.keys(e).length) return;
     setSaving(true);
-    const created = await mutate(() => api.applicationCreate({ ...formToInput(form), status }), "Bewerbung angelegt");
+    const created = await mutate(() => api.applicationCreate({ ...formToInput(form), status }), t("Bewerbung angelegt"));
     setSaving(false);
     if (created) {
       setOpen(false);
@@ -136,24 +137,24 @@ export function NewApplicationDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => setOpen(o)} title="Neue Bewerbung" description="Pflichtfelder: Unternehmen und Stelle. Alles Weitere kann später ergänzt werden." className="w-[min(760px,94vw)]"
+    <Dialog open={open} onOpenChange={(o) => setOpen(o)} title={t("Neue Bewerbung")} description={t("Pflichtfelder: Unternehmen und Stelle. Alles Weitere kann später ergänzt werden.")} className="w-[min(760px,94vw)]"
       footer={
         <>
-          <Button variant="ghost" onClick={() => setOpen(false)}>Abbrechen</Button>
-          <Button variant="primary" loading={saving} onClick={submit}>Anlegen</Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>{t("Abbrechen")}</Button>
+          <Button variant="primary" loading={saving} onClick={submit}>{t("Anlegen")}</Button>
         </>
       }>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-4">
         <ApplicationFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} errors={errors} />
-        <Field label="Status">
+        <Field label={t("Status")}>
           {(id) => (
             <Select id={id} value={status} onChange={(e) => setStatus(e.target.value as Status)}>
               {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </Select>
           )}
         </Field>
-        <Field label="Stellenanzeige (Text)" hint="Eingefügter Text wird lokal gespeichert und ist im Bewerbungsdetail Grundlage für Matching und Job Analyst.">
-          {(id) => <Textarea id={id} rows={6} value={form.job_description} onChange={(e) => setForm((f) => ({ ...f, job_description: e.target.value }))} placeholder="Text der Stellenanzeige hier einfügen …" />}
+        <Field label={t("Stellenanzeige (Text)")} hint={t("Eingefügter Text wird lokal gespeichert und ist im Bewerbungsdetail Grundlage für Matching und Job Analyst.")}>
+          {(id) => <Textarea id={id} rows={6} value={form.job_description} onChange={(e) => setForm((f) => ({ ...f, job_description: e.target.value }))} placeholder={t("Text der Stellenanzeige hier einfügen …")} />}
         </Field>
         <button type="submit" className="hidden" />
       </form>

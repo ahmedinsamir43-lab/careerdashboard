@@ -8,6 +8,7 @@ import { mutate } from "@/store";
 import { Topbar } from "@/components/layout";
 import { CvImportDialog } from "@/features/ai/CvImport";
 import { Badge, Button, Card, CardHeader, ConfirmDeleteButton, Dialog, EmptyState, Field, Input, Select, Spinner, Textarea, Tooltip, cn } from "@/components/ui";
+import { t, tc } from "@/lib/i18n";
 
 // --------------------------------------------------------------------------- Feldschemata
 
@@ -24,83 +25,82 @@ interface FieldDef {
   group?: string;
 }
 
-const LIBRARY_HINT = "Experience Library – Grundlage für stellenbezogene Lebensläufe. Nur echte Inhalte erfassen; KI formuliert später um, erfindet aber nichts hinzu.";
-
-const EXPERIENCE_LIBRARY: FieldDef[] = [
-  { key: "problem", label: "Problemstellung", type: "textarea", span: 2, group: LIBRARY_HINT, placeholder: "Welche Ausgangssituation / welches Problem lag vor?" },
-  { key: "task", label: "Aufgabe", type: "textarea", span: 2, placeholder: "Wofür warst du verantwortlich?" },
-  { key: "approach", label: "Vorgehensweise", type: "textarea", span: 2, placeholder: "Wie bist du vorgegangen?" },
-  { key: "methods", label: "Methoden", placeholder: "z. B. Lean, BPMN, Scrum, Six Sigma" },
-  { key: "technologies", label: "Technologien", placeholder: "z. B. SAP, Power BI, Python, SQL" },
-  { key: "result", label: "Ergebnis", type: "textarea", span: 2 },
-  { key: "impact", label: "Messbarer Nutzen", type: "textarea", span: 2, placeholder: "z. B. Durchlaufzeit −30 %, 4 h/Woche eingespart (nur belegbare Werte)" },
+// Feldschemata als Funktionen: Bezeichnungen werden zur Renderzeit übersetzt (gespeicherte Werte nicht).
+const experienceLibrary = (): FieldDef[] => [
+  { key: "problem", label: t("Problemstellung"), type: "textarea", span: 2, group: t("Experience Library – Grundlage für stellenbezogene Lebensläufe. Nur echte Inhalte erfassen; KI formuliert später um, erfindet aber nichts hinzu."), placeholder: t("Welche Ausgangssituation / welches Problem lag vor?") },
+  { key: "task", label: t("Aufgabe"), type: "textarea", span: 2, placeholder: t("Wofür warst du verantwortlich?") },
+  { key: "approach", label: t("Vorgehensweise"), type: "textarea", span: 2, placeholder: t("Wie bist du vorgegangen?") },
+  { key: "methods", label: t("Methoden"), placeholder: t("z. B. Lean, BPMN, Scrum, Six Sigma") },
+  { key: "technologies", label: t("Technologien"), placeholder: t("z. B. SAP, Power BI, Python, SQL") },
+  { key: "result", label: t("Ergebnis"), type: "textarea", span: 2 },
+  { key: "impact", label: t("Messbarer Nutzen"), type: "textarea", span: 2, placeholder: t("z. B. Durchlaufzeit −30 %, 4 h/Woche eingespart (nur belegbare Werte)") },
 ];
 
-const SCHEMAS = {
+const schemas = () => ({
   education: [
-    { key: "institution", label: "Hochschule / Schule", required: true },
-    { key: "degree", label: "Abschluss", placeholder: "B.Sc., M.Sc., Abitur …" },
-    { key: "field", label: "Fachrichtung", placeholder: "Wirtschaftsingenieurwesen" },
-    { key: "location", label: "Ort" },
-    { key: "start_date", label: "Beginn", type: "date" },
-    { key: "end_date", label: "Ende", type: "date" },
-    { key: "current", label: "Laufend", type: "bool" },
-    { key: "grade", label: "Note" },
-    { key: "description", label: "Schwerpunkte / Abschlussarbeit", type: "textarea", span: 2 },
+    { key: "institution", label: t("Hochschule / Schule"), required: true },
+    { key: "degree", label: t("Abschluss"), placeholder: t("B.Sc., M.Sc., Abitur …") },
+    { key: "field", label: t("Fachrichtung"), placeholder: t("Wirtschaftsingenieurwesen") },
+    { key: "location", label: t("Ort") },
+    { key: "start_date", label: t("Beginn"), type: "date" },
+    { key: "end_date", label: t("Ende"), type: "date" },
+    { key: "current", label: t("Laufend"), type: "bool" },
+    { key: "grade", label: t("Note") },
+    { key: "description", label: t("Schwerpunkte / Abschlussarbeit"), type: "textarea", span: 2 },
   ],
   experience: [
-    { key: "title", label: "Position", required: true },
-    { key: "company", label: "Unternehmen", required: true },
-    { key: "location", label: "Ort" },
-    { key: "employment_type", label: "Art", placeholder: "Vollzeit, Werkstudent, Praktikum …" },
-    { key: "start_date", label: "Beginn", type: "date" },
-    { key: "end_date", label: "Ende", type: "date" },
-    { key: "current", label: "Aktuelle Position", type: "bool" },
-    { key: "description", label: "Tätigkeiten (Stichpunkte, eine Zeile je Punkt)", type: "textarea", span: 2 },
-    ...EXPERIENCE_LIBRARY,
+    { key: "title", label: t("Position"), required: true },
+    { key: "company", label: t("Unternehmen"), required: true },
+    { key: "location", label: t("Ort") },
+    { key: "employment_type", label: t("Art"), placeholder: t("Vollzeit, Werkstudent, Praktikum …") },
+    { key: "start_date", label: t("Beginn"), type: "date" },
+    { key: "end_date", label: t("Ende"), type: "date" },
+    { key: "current", label: t("Aktuelle Position"), type: "bool" },
+    { key: "description", label: t("Tätigkeiten (Stichpunkte, eine Zeile je Punkt)"), type: "textarea", span: 2 },
+    ...experienceLibrary(),
   ],
   project: [
-    { key: "name", label: "Projektname", required: true },
-    { key: "role", label: "Rolle" },
-    { key: "context", label: "Kontext", placeholder: "Studium, Unternehmen, privat …" },
-    { key: "url", label: "Link", type: "url" },
-    { key: "start_date", label: "Beginn", type: "date" },
-    { key: "end_date", label: "Ende", type: "date" },
-    ...EXPERIENCE_LIBRARY.filter((f) => f.key !== "task"),
+    { key: "name", label: t("Projektname"), required: true },
+    { key: "role", label: t("Rolle") },
+    { key: "context", label: t("Kontext"), placeholder: t("Studium, Unternehmen, privat …") },
+    { key: "url", label: t("Link"), type: "url" },
+    { key: "start_date", label: t("Beginn"), type: "date" },
+    { key: "end_date", label: t("Ende"), type: "date" },
+    ...experienceLibrary().filter((f) => f.key !== "task"),
   ],
   certificate: [
-    { key: "name", label: "Zertifikat", required: true },
-    { key: "issuer", label: "Aussteller" },
-    { key: "issued_on", label: "Ausgestellt", type: "date" },
-    { key: "expires_on", label: "Gültig bis", type: "date" },
-    { key: "url", label: "Nachweis-Link", type: "url", span: 2 },
+    { key: "name", label: t("Zertifikat"), required: true },
+    { key: "issuer", label: t("Aussteller") },
+    { key: "issued_on", label: t("Ausgestellt"), type: "date" },
+    { key: "expires_on", label: t("Gültig bis"), type: "date" },
+    { key: "url", label: t("Nachweis-Link"), type: "url", span: 2 },
   ],
   skill: [
-    { key: "name", label: "Skill", required: true },
-    { key: "category", label: "Kategorie", type: "select", options: [["domain", "Fachkompetenz"], ["technical", "Technische Kenntnisse"], ["method", "Methoden"], ["soft", "Soft Skills"], ["other", "Sonstiges"]] },
-    { key: "level", label: "Niveau (1–5)", type: "select", options: [["1", "1 – Grundlagen"], ["2", "2 – Anwendung mit Unterstützung"], ["3", "3 – Selbstständige Anwendung"], ["4", "4 – Fortgeschritten"], ["5", "5 – Experte"]] },
-    { key: "years", label: "Erfahrung (Jahre)", type: "number" },
-    { key: "keywords", label: "Synonyme / Keywords", span: 2, placeholder: "kommagetrennt, z. B. MS Excel, Tabellenkalkulation", hint: "Werden beim regelbasierten Matching mit Stellenanzeigen abgeglichen." },
+    { key: "name", label: t("Skill"), required: true },
+    { key: "category", label: t("Kategorie"), type: "select", options: [["domain", t("Fachkompetenz")], ["technical", t("Technische Kenntnisse")], ["method", t("Methoden")], ["soft", t("Soft Skills")], ["other", t("Sonstiges")]] },
+    { key: "level", label: t("Niveau (1–5)"), type: "select", options: [["1", t("1 – Grundlagen")], ["2", t("2 – Anwendung mit Unterstützung")], ["3", t("3 – Selbstständige Anwendung")], ["4", t("4 – Fortgeschritten")], ["5", t("5 – Experte")]] },
+    { key: "years", label: t("Erfahrung (Jahre)"), type: "number" },
+    { key: "keywords", label: t("Synonyme / Keywords"), span: 2, placeholder: t("kommagetrennt, z. B. MS Excel, Tabellenkalkulation"), hint: t("Werden beim regelbasierten Matching mit Stellenanzeigen abgeglichen.") },
   ],
   language: [
-    { key: "language", label: "Sprache", required: true },
-    { key: "level", label: "Niveau", type: "select", options: [["native", "Muttersprache"], ["C2", "C2"], ["C1", "C1"], ["B2", "B2"], ["B1", "B1"], ["A2", "A2"], ["A1", "A1"]] },
+    { key: "language", label: t("Sprache"), required: true },
+    { key: "level", label: t("Niveau"), type: "select", options: [["native", t("Muttersprache")], ["C2", "C2"], ["C1", "C1"], ["B2", "B2"], ["B1", "B1"], ["A2", "A2"], ["A1", "A1"]] },
   ],
-} satisfies Record<string, FieldDef[]>;
+}) satisfies Record<string, FieldDef[]>;
 
-type ListEntity = keyof typeof SCHEMAS;
+type ListEntity = keyof ReturnType<typeof schemas>;
 
 const NUMERIC_SELECT = new Set(["level:skill"]);
 
 function emptyValues(entity: ListEntity): Record<string, unknown> {
   const v: Record<string, unknown> = {};
-  for (const f of SCHEMAS[entity] as FieldDef[]) v[f.key] = f.type === "bool" ? false : f.type === "select" ? f.options![entity === "skill" && f.key === "level" ? 2 : 0][0] : "";
+  for (const f of schemas()[entity] as FieldDef[]) v[f.key] = f.type === "bool" ? false : f.type === "select" ? f.options![entity === "skill" && f.key === "level" ? 2 : 0][0] : "";
   return v;
 }
 
 function toPayload(entity: ListEntity, values: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
-  for (const f of SCHEMAS[entity] as FieldDef[]) {
+  for (const f of schemas()[entity] as FieldDef[]) {
     let v = values[f.key];
     if (f.type === "number") v = v === "" || v == null ? null : Number(String(v).replace(",", "."));
     else if (f.type === "date") v = v || null;
@@ -113,14 +113,14 @@ function toPayload(entity: ListEntity, values: Record<string, unknown>) {
 
 function validate(entity: ListEntity, values: Record<string, unknown>) {
   const e: Record<string, string> = {};
-  for (const f of SCHEMAS[entity] as FieldDef[]) {
+  for (const f of schemas()[entity] as FieldDef[]) {
     const v = values[f.key];
-    if (f.required && !String(v ?? "").trim()) e[f.key] = "Pflichtfeld";
-    if (f.type === "url" && v && !/^https?:\/\/\S+$/i.test(String(v))) e[f.key] = "Nur http(s)-Links";
-    if (f.type === "number" && v !== "" && v != null && Number.isNaN(Number(String(v).replace(",", ".")))) e[f.key] = "Zahl erwartet";
+    if (f.required && !String(v ?? "").trim()) e[f.key] = t("Pflichtfeld");
+    if (f.type === "url" && v && !/^https?:\/\/\S+$/i.test(String(v))) e[f.key] = t("Nur http(s)-Links");
+    if (f.type === "number" && v !== "" && v != null && Number.isNaN(Number(String(v).replace(",", ".")))) e[f.key] = t("Zahl erwartet");
   }
   const s = values.start_date as string, en = values.end_date as string;
-  if (s && en && en < s) e.end_date = "Ende liegt vor Beginn";
+  if (s && en && en < s) e.end_date = t("Ende liegt vor Beginn");
   return e;
 }
 
@@ -131,7 +131,7 @@ function ItemDialog({ entity, title, item, onClose }: { entity: ListEntity; titl
   const [errors, setErrors] = useState<Record<string, string>>({});
   useEffect(() => {
     if (item === "new") setValues(emptyValues(entity));
-    else if (item) setValues(Object.fromEntries((SCHEMAS[entity] as FieldDef[]).map((f) => [f.key, item[f.key] == null ? "" : f.type === "select" ? String(item[f.key]) : item[f.key]])));
+    else if (item) setValues(Object.fromEntries((schemas()[entity] as FieldDef[]).map((f) => [f.key, item[f.key] == null ? "" : f.type === "select" ? String(item[f.key]) : item[f.key]])));
     setErrors({});
   }, [item, entity]);
 
@@ -141,16 +141,16 @@ function ItemDialog({ entity, title, item, onClose }: { entity: ListEntity; titl
     if (Object.keys(e).length) return;
     const payload = toPayload(entity, values);
     const r = item === "new"
-      ? await mutate(() => api.create(entity, payload), "Hinzugefügt")
-      : await mutate(() => api.update(entity, (item as { id: number }).id, payload), "Gespeichert");
+      ? await mutate(() => api.create(entity, payload), t("Hinzugefügt"))
+      : await mutate(() => api.update(entity, (item as { id: number }).id, payload), t("Gespeichert"));
     if (r) onClose();
   };
 
   return (
-    <Dialog open={item != null} onOpenChange={(o) => !o && onClose()} title={`${title} ${item === "new" ? "hinzufügen" : "bearbeiten"}`} className="w-[min(720px,94vw)]"
-      footer={<><Button variant="ghost" onClick={onClose}>Abbrechen</Button><Button variant="primary" onClick={save}>Speichern</Button></>}>
+    <Dialog open={item != null} onOpenChange={(o) => !o && onClose()} title={item === "new" ? t("{title} hinzufügen", { title }) : t("{title} bearbeiten", { title })} className="w-[min(720px,94vw)]"
+      footer={<><Button variant="ghost" onClick={onClose}>{t("Abbrechen")}</Button><Button variant="primary" onClick={save}>{t("Speichern")}</Button></>}>
       <form className="grid grid-cols-2 gap-x-4 gap-y-3.5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {(SCHEMAS[entity] as FieldDef[]).map((f) => (
+        {(schemas()[entity] as FieldDef[]).map((f) => (
           <div key={f.key} className={cn(f.span === 2 && "col-span-2")}>
             {f.group && <p className="col-span-2 mt-2 mb-3 rounded-lg border border-ai/25 bg-ai/8 px-3 py-2 text-[0.75rem] text-ai">{f.group}</p>}
             {f.type === "bool" ? (
@@ -182,7 +182,7 @@ function ItemDialog({ entity, title, item, onClose }: { entity: ListEntity; titl
 function period(start: string | null, end: string | null, current?: boolean) {
   const f = (s: string | null) => (s ? fmtDate(s).slice(3) : "");
   if (!start && !end && !current) return "";
-  return `${f(start) || "?"} – ${current ? "heute" : f(end) || "?"}`;
+  return `${f(start) || "?"} – ${current ? tc("range", "heute") : f(end) || "?"}`;
 }
 
 function Section<E extends ListEntity>({ entity, title, icon, render, emptyText }: {
@@ -198,8 +198,8 @@ function Section<E extends ListEntity>({ entity, title, icon, render, emptyText 
   };
   return (
     <Card>
-      <CardHeader title={title} icon={icon} subtitle={items ? `${items.length} Einträge` : undefined}
-        action={<Button size="sm" onClick={() => setEditing("new")}><Plus className="size-3.5" /> Hinzufügen</Button>} />
+      <CardHeader title={title} icon={icon} subtitle={items ? t("{n} Einträge", { n: items.length }) : undefined}
+        action={<Button size="sm" onClick={() => setEditing("new")}><Plus className="size-3.5" /> {t("Hinzufügen")}</Button>} />
       <div className="px-5 pb-4">
         {!items && <Spinner />}
         {items?.length === 0 && <p className="py-2 text-[0.857rem] text-subtle">{emptyText}</p>}
@@ -208,10 +208,10 @@ function Section<E extends ListEntity>({ entity, title, icon, render, emptyText 
             <li key={item.id} className="group flex items-start gap-3 py-3">
               <div className="min-w-0 flex-1">{render(item)}</div>
               <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                <Button variant="ghost" size="icon" aria-label="Nach oben" disabled={idx === 0} onClick={() => move(idx, -1)}><ChevronUp className="size-4" /></Button>
-                <Button variant="ghost" size="icon" aria-label="Nach unten" disabled={idx === items.length - 1} onClick={() => move(idx, 1)}><ChevronDown className="size-4" /></Button>
-                <Button variant="ghost" size="icon" aria-label="Bearbeiten" onClick={() => setEditing(item as unknown as Record<string, unknown>)}><Pencil className="size-3.5" /></Button>
-                <ConfirmDeleteButton onConfirm={() => void mutate(() => api.remove(entity, item.id), "Gelöscht")} />
+                <Button variant="ghost" size="icon" aria-label={t("Nach oben")} disabled={idx === 0} onClick={() => move(idx, -1)}><ChevronUp className="size-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label={t("Nach unten")} disabled={idx === items.length - 1} onClick={() => move(idx, 1)}><ChevronDown className="size-4" /></Button>
+                <Button variant="ghost" size="icon" aria-label={t("Bearbeiten")} onClick={() => setEditing(item as unknown as Record<string, unknown>)}><Pencil className="size-3.5" /></Button>
+                <ConfirmDeleteButton onConfirm={() => void mutate(() => api.remove(entity, item.id), t("Gelöscht"))} />
               </div>
             </li>
           ))}
@@ -225,7 +225,7 @@ function Section<E extends ListEntity>({ entity, title, icon, render, emptyText 
 function LibraryBadge({ item }: { item: { problem: string; approach: string; result: string; impact: string } }) {
   const filled = [item.problem, item.approach, item.result, item.impact].filter((x) => x.trim()).length;
   return (
-    <Tooltip content="Ausgefüllte Experience-Library-Felder (Problem, Vorgehen, Ergebnis, Nutzen)">
+    <Tooltip content={t("Ausgefüllte Experience-Library-Felder (Problem, Vorgehen, Ergebnis, Nutzen)")}>
       <Badge color={filled === 4 ? "#22C55E" : filled > 0 ? "#F59E0B" : undefined}>Library {filled}/4</Badge>
     </Tooltip>
   );
@@ -233,46 +233,46 @@ function LibraryBadge({ item }: { item: { problem: string; approach: string; res
 
 // --------------------------------------------------------------------------- Persönliche Daten
 
-const PERSONAL: FieldDef[] = [
-  { key: "first_name", label: "Vorname" }, { key: "last_name", label: "Nachname" },
-  { key: "headline", label: "Berufliche Kurzbezeichnung", span: 2, placeholder: "z. B. Wirtschaftsingenieur (M.Sc.) – Digitalisierung & Prozessoptimierung" },
-  { key: "email", label: "E-Mail" }, { key: "phone", label: "Telefon" },
-  { key: "street", label: "Straße" }, { key: "postal_code", label: "PLZ" }, { key: "city", label: "Ort" }, { key: "country", label: "Land" },
-  { key: "birth_date", label: "Geburtsdatum (optional)", type: "date" }, { key: "website", label: "Website", type: "url" },
+const personalFields = (): FieldDef[] => [
+  { key: "first_name", label: t("Vorname") }, { key: "last_name", label: t("Nachname") },
+  { key: "headline", label: t("Berufliche Kurzbezeichnung"), span: 2, placeholder: t("z. B. Wirtschaftsingenieur (M.Sc.) – Digitalisierung & Prozessoptimierung") },
+  { key: "email", label: t("E-Mail") }, { key: "phone", label: t("Telefon") },
+  { key: "street", label: t("Straße") }, { key: "postal_code", label: t("PLZ") }, { key: "city", label: t("Ort") }, { key: "country", label: t("Land") },
+  { key: "birth_date", label: t("Geburtsdatum (optional)"), type: "date" }, { key: "website", label: t("Website"), type: "url" },
   { key: "linkedin", label: "LinkedIn", type: "url" }, { key: "github", label: "GitHub", type: "url" },
-  { key: "summary", label: "Profil / Kurzprofil", type: "textarea", span: 2 },
-  { key: "career_goals", label: "Berufliche Ziele", type: "textarea", span: 2 },
-  { key: "interests", label: "Interessen", span: 2 },
-  { key: "salary_min", label: "Gehaltsvorstellung min. (€/Jahr)", type: "number" }, { key: "salary_max", label: "Gehaltsvorstellung max. (€/Jahr)", type: "number" },
-  { key: "preferred_regions", label: "Bevorzugte Regionen", placeholder: "z. B. OWL, Hamburg, remote" },
-  { key: "remote_preference", label: "Arbeitsmodell", type: "select", options: [["any", "Egal"], ["onsite", "Vor Ort"], ["hybrid", "Hybrid"], ["remote", "Remote"]] },
+  { key: "summary", label: t("Profil / Kurzprofil"), type: "textarea", span: 2 },
+  { key: "career_goals", label: t("Berufliche Ziele"), type: "textarea", span: 2 },
+  { key: "interests", label: t("Interessen"), span: 2 },
+  { key: "salary_min", label: t("Gehaltsvorstellung min. (€/Jahr)"), type: "number" }, { key: "salary_max", label: t("Gehaltsvorstellung max. (€/Jahr)"), type: "number" },
+  { key: "preferred_regions", label: t("Bevorzugte Regionen"), placeholder: t("z. B. OWL, Hamburg, remote") },
+  { key: "remote_preference", label: t("Arbeitsmodell"), type: "select", options: [["any", t("Egal")], ["onsite", t("Vor Ort")], ["hybrid", t("Hybrid")], ["remote", t("Remote")]] },
 ];
 
 function PersonalCard() {
   const { data: profile } = useData(() => api.get("profile", 1));
   const [values, setValues] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const toValues = (p: Profile) => Object.fromEntries(PERSONAL.map((f) => [f.key, p[f.key as keyof Profile] == null ? "" : String(p[f.key as keyof Profile])]));
+  const toValues = (p: Profile) => Object.fromEntries(personalFields().map((f) => [f.key, p[f.key as keyof Profile] == null ? "" : String(p[f.key as keyof Profile])]));
   useEffect(() => { if (profile) setValues(toValues(profile)); }, [profile]);
   if (!profile) return <Card className="p-6"><Spinner /></Card>;
   const dirty = JSON.stringify(values) !== JSON.stringify(toValues(profile));
 
   const save = async () => {
     const e: Record<string, string> = {};
-    for (const f of PERSONAL) {
+    for (const f of personalFields()) {
       const v = values[f.key];
-      if (f.type === "url" && v && !/^https?:\/\/\S+$/i.test(v)) e[f.key] = "Nur http(s)-Links";
-      if (f.type === "number" && v && !/^\d+$/.test(v.replace(/[.\s]/g, ""))) e[f.key] = "Ganze Zahl erwartet";
+      if (f.type === "url" && v && !/^https?:\/\/\S+$/i.test(v)) e[f.key] = t("Nur http(s)-Links");
+      if (f.type === "number" && v && !/^\d+$/.test(v.replace(/[.\s]/g, ""))) e[f.key] = t("Ganze Zahl erwartet");
     }
-    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) e.email = "Ungültige E-Mail";
+    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) e.email = t("Ungültige E-Mail");
     setErrors(e);
     if (Object.keys(e).length) return;
     const payload: Record<string, unknown> = {};
-    for (const f of PERSONAL) {
+    for (const f of personalFields()) {
       const v = values[f.key].trim();
       payload[f.key] = f.type === "number" ? (v ? Number(v.replace(/[.\s]/g, "")) : null) : f.type === "date" ? v || null : v;
     }
-    await mutate(() => api.update("profile", 1, payload), "Profil gespeichert");
+    await mutate(() => api.update("profile", 1, payload), t("Profil gespeichert"));
   };
 
   const name = `${values.first_name ?? ""} ${values.last_name ?? ""}`.trim();
@@ -283,13 +283,13 @@ function PersonalCard() {
           {name ? name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() : <UserRound className="size-6" />}
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[1.143rem] font-semibold">{name || "Dein Name"}</h2>
-          <p className="truncate text-[0.857rem] text-muted">{values.headline || "Berufliche Kurzbezeichnung ergänzen"}</p>
+          <h2 className="truncate text-[1.143rem] font-semibold">{name || t("Dein Name")}</h2>
+          <p className="truncate text-[0.857rem] text-muted">{values.headline || t("Berufliche Kurzbezeichnung ergänzen")}</p>
         </div>
-        <p className="text-[0.75rem] text-subtle">Zuletzt gespeichert: {fmtDate(profile.updated_at)}</p>
+        <p className="text-[0.75rem] text-subtle">{t("Zuletzt gespeichert: {date}", { date: fmtDate(profile.updated_at) })}</p>
       </div>
       <form className="grid grid-cols-2 gap-x-4 gap-y-3.5 p-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        {PERSONAL.map((f) => (
+        {personalFields().map((f) => (
           <Field key={f.key} label={f.label} className={cn(f.span === 2 && "col-span-2")} hint={errors[f.key] && <span className="text-danger">{errors[f.key]}</span>}>
             {(id) => {
               const common = { id, value: values[f.key] ?? "", onChange: (e: { target: { value: string } }) => setValues({ ...values, [f.key]: e.target.value }), placeholder: f.placeholder };
@@ -300,9 +300,9 @@ function PersonalCard() {
           </Field>
         ))}
         <div className="col-span-2 flex items-center justify-end gap-2">
-          {dirty && <span className="mr-auto text-[0.786rem] text-warning">Ungespeicherte Änderungen</span>}
-          <Button variant="ghost" disabled={!dirty} onClick={() => setValues(toValues(profile))}>Verwerfen</Button>
-          <Button type="submit" variant="primary" disabled={!dirty}>Speichern</Button>
+          {dirty && <span className="mr-auto text-[0.786rem] text-warning">{t("Ungespeicherte Änderungen")}</span>}
+          <Button variant="ghost" disabled={!dirty} onClick={() => setValues(toValues(profile))}>{t("Verwerfen")}</Button>
+          <Button type="submit" variant="primary" disabled={!dirty}>{t("Speichern")}</Button>
         </div>
       </form>
     </Card>
@@ -311,7 +311,13 @@ function PersonalCard() {
 
 // --------------------------------------------------------------------------- Skills
 
-const CATEGORY_LABELS: Record<SkillCategory, string> = { domain: "Fachkompetenz", technical: "Technische Kenntnisse", method: "Methoden", soft: "Soft Skills", other: "Sonstiges" };
+const CATEGORY_LABELS: Record<SkillCategory, string> = {
+  get domain() { return t("Fachkompetenz"); },
+  get technical() { return t("Technische Kenntnisse"); },
+  get method() { return t("Methoden"); },
+  get soft() { return t("Soft Skills"); },
+  get other() { return t("Sonstiges"); },
+};
 
 function SkillsCard() {
   const { data: skills } = useData(() => api.list("skill"));
@@ -319,10 +325,10 @@ function SkillsCard() {
   const groups = (Object.keys(CATEGORY_LABELS) as SkillCategory[]).map((c) => [c, skills?.filter((s) => s.category === c) ?? []] as const);
   return (
     <Card>
-      <CardHeader title="Skills" icon={<Wrench className="size-4" />} subtitle="Grundlage für das regelbasierte Profil-Matching"
-        action={<Button size="sm" onClick={() => setEditing("new")}><Plus className="size-3.5" /> Hinzufügen</Button>} />
+      <CardHeader title={t("Skills")} icon={<Wrench className="size-4" />} subtitle={t("Grundlage für das regelbasierte Profil-Matching")}
+        action={<Button size="sm" onClick={() => setEditing("new")}><Plus className="size-3.5" /> {t("Hinzufügen")}</Button>} />
       <div className="space-y-4 px-5 pb-5">
-        {skills?.length === 0 && <p className="text-[0.857rem] text-subtle">Noch keine Skills erfasst.</p>}
+        {skills?.length === 0 && <p className="text-[0.857rem] text-subtle">{t("Noch keine Skills erfasst.")}</p>}
         {groups.filter(([, list]) => list.length).map(([cat, list]) => (
           <div key={cat}>
             <h4 className="mb-2 text-[0.75rem] font-medium tracking-wide text-subtle uppercase">{CATEGORY_LABELS[cat]}</h4>
@@ -331,10 +337,10 @@ function SkillsCard() {
                 <button key={s.id} type="button" onClick={() => setEditing(s as unknown as Record<string, unknown>)}
                   className="group flex items-center gap-2 rounded-lg border border-line bg-bg/40 px-2.5 py-1.5 text-[0.857rem] hover:border-line-strong" title={s.keywords ? `Keywords: ${s.keywords}` : undefined}>
                   {s.name}
-                  <span className="flex gap-0.5" aria-label={`Niveau ${s.level} von 5`}>
+                  <span className="flex gap-0.5" aria-label={t("Niveau {n} von 5", { n: s.level })}>
                     {[1, 2, 3, 4, 5].map((n) => <span key={n} className={cn("size-1.5 rounded-full", n <= s.level ? "bg-primary" : "bg-line-strong")} />)}
                   </span>
-                  <span role="button" tabIndex={0} aria-label={`${s.name} löschen`} className="hidden text-subtle group-hover:inline hover:text-danger"
+                  <span role="button" tabIndex={0} aria-label={t("{name} löschen", { name: s.name })} className="hidden text-subtle group-hover:inline hover:text-danger"
                     onClick={(e) => { e.stopPropagation(); void mutate(() => api.remove("skill", s.id)); }}>
                     <Trash2 className="size-3" />
                   </span>
@@ -344,27 +350,27 @@ function SkillsCard() {
           </div>
         ))}
       </div>
-      <ItemDialog entity="skill" title="Skill" item={editing} onClose={() => setEditing(null)} />
+      <ItemDialog entity="skill" title={t("Skill")} item={editing} onClose={() => setEditing(null)} />
     </Card>
   );
 }
 
 // --------------------------------------------------------------------------- Seite
 
-const LANGUAGE_LABEL: Record<string, string> = { native: "Muttersprache" };
+const LANGUAGE_LABEL: Record<string, string> = { get native() { return t("Muttersprache"); } };
 
 export function ProfilePage() {
   const [importOpen, setImportOpen] = useState(false);
   return (
     <div className="flex h-full flex-col">
-      <Topbar title="My Profile" subtitle="Master-Profil – zentrale, wahrheitsgetreue Datenbasis für Matching und Dokumente"
-        actions={<Button size="sm" onClick={() => setImportOpen(true)}><FileUp className="size-4" />Lebenslauf importieren</Button>} />
+      <Topbar title="My Profile" subtitle={t("Master-Profil – zentrale, wahrheitsgetreue Datenbasis für Matching und Dokumente")}
+        actions={<Button size="sm" onClick={() => setImportOpen(true)}><FileUp className="size-4" />{t("Lebenslauf importieren")}</Button>} />
       <CvImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
       <div className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
         <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="space-y-4">
             <PersonalCard />
-            <Section entity="experience" title="Berufserfahrung" icon={<Briefcase className="size-4" />} emptyText="Noch keine Stationen erfasst."
+            <Section entity="experience" title={t("Berufserfahrung")} icon={<Briefcase className="size-4" />} emptyText={t("Noch keine Stationen erfasst.")}
               render={(e) => (
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -373,10 +379,10 @@ export function ProfilePage() {
                   </div>
                   <p className="text-[0.857rem] text-muted">{e.company}{e.location && ` · ${e.location}`}{e.employment_type && ` · ${e.employment_type}`}</p>
                   <p className="text-[0.75rem] text-subtle">{period(e.start_date, e.end_date, e.current)}</p>
-                  {e.technologies && <p className="mt-1 truncate text-[0.75rem] text-subtle">Technologien: {e.technologies}</p>}
+                  {e.technologies && <p className="mt-1 truncate text-[0.75rem] text-subtle">{t("Technologien: {list}", { list: e.technologies })}</p>}
                 </div>
               )} />
-            <Section entity="project" title="Projekte" icon={<FolderKanban className="size-4" />} emptyText="Noch keine Projekte erfasst."
+            <Section entity="project" title={t("Projekte")} icon={<FolderKanban className="size-4" />} emptyText={t("Noch keine Projekte erfasst.")}
               render={(p) => (
                 <div>
                   <div className="flex flex-wrap items-center gap-2"><p className="font-medium">{p.name}</p><LibraryBadge item={p} /></div>
@@ -386,18 +392,18 @@ export function ProfilePage() {
               )} />
           </div>
           <div className="space-y-4">
-            <Section entity="education" title="Ausbildung" icon={<GraduationCap className="size-4" />} emptyText="Noch keine Ausbildung erfasst."
+            <Section entity="education" title={t("Ausbildung")} icon={<GraduationCap className="size-4" />} emptyText={t("Noch keine Ausbildung erfasst.")}
               render={(e) => (
                 <div>
                   <p className="font-medium">{[e.degree, e.field].filter(Boolean).join(" ") || e.institution}</p>
-                  <p className="text-[0.857rem] text-muted">{e.institution}{e.location && ` · ${e.location}`}{e.grade && ` · Note ${e.grade}`}</p>
+                  <p className="text-[0.857rem] text-muted">{e.institution}{e.location && ` · ${e.location}`}{e.grade && ` · ${t("Note {grade}", { grade: e.grade })}`}</p>
                   <p className="text-[0.75rem] text-subtle">{period(e.start_date, e.end_date, e.current)}</p>
                 </div>
               )} />
             <SkillsCard />
-            <Section entity="language" title="Sprachen" icon={<Languages className="size-4" />} emptyText="Noch keine Sprachen erfasst."
+            <Section entity="language" title={t("Sprachen")} icon={<Languages className="size-4" />} emptyText={t("Noch keine Sprachen erfasst.")}
               render={(l) => <p><span className="font-medium">{l.language}</span> <span className="text-muted">· {LANGUAGE_LABEL[l.level] ?? l.level}</span></p>} />
-            <Section entity="certificate" title="Zertifikate" icon={<Award className="size-4" />} emptyText="Noch keine Zertifikate erfasst."
+            <Section entity="certificate" title={t("Zertifikate")} icon={<Award className="size-4" />} emptyText={t("Noch keine Zertifikate erfasst.")}
               render={(c) => (
                 <div>
                   <p className="font-medium">{c.name}</p>
@@ -405,8 +411,8 @@ export function ProfilePage() {
                 </div>
               )} />
             <Card className="p-5">
-              <EmptyState title="Lebenslauf-Import (PDF, DOCX, LaTeX)">
-                Der Import bestehender Lebensläufe wird mit dem Document Studio (Phase 2) und der KI-Extraktion (Phase 3) umgesetzt. Bis dahin werden Daten hier manuell gepflegt.
+              <EmptyState title={t("Lebenslauf-Import (PDF, DOCX, LaTeX)")}>
+                {t("Der Import bestehender Lebensläufe wird mit dem Document Studio (Phase 2) und der KI-Extraktion (Phase 3) umgesetzt. Bis dahin werden Daten hier manuell gepflegt.")}
               </EmptyState>
             </Card>
           </div>

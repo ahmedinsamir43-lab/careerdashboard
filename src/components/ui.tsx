@@ -270,16 +270,16 @@ export function Tabs<T extends string>({ value, onChange, items, className }: { 
 // --------------------------------------------------------------------------- Zweistufiges Löschen
 
 /** Löschen-Schaltfläche mit Bestätigung durch zweiten Klick (kein natives confirm(), das im WebView unzuverlässig ist). */
-export function ConfirmDeleteButton({ onConfirm, label = "Löschen" }: { onConfirm: () => void; label?: string }) {
+export function ConfirmDeleteButton({ onConfirm, label }: { onConfirm: () => void; label?: string }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 3000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(timer);
   }, [armed]);
   return armed ? (
-    <Button variant="danger" size="sm" onClick={() => { setArmed(false); onConfirm(); }} autoFocus>Wirklich löschen?</Button>
+    <Button variant="danger" size="sm" onClick={() => { setArmed(false); onConfirm(); }} autoFocus>{t("Wirklich löschen?")}</Button>
   ) : (
-    <Button variant="ghost" size="icon" aria-label={label} onClick={() => setArmed(true)}><Trash2 className="size-3.5" /></Button>
+    <Button variant="ghost" size="icon" aria-label={label ?? t("Löschen")} onClick={() => setArmed(true)}><Trash2 className="size-3.5" /></Button>
   );
 }

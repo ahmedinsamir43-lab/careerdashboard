@@ -40,7 +40,7 @@ export function Overview({ r }: { r: AnReport }) {
       <Card className="col-span-12 xl:col-span-6">
         <CardHeader icon={<Clock className="size-4" />} title={t("Prozesszeiten")} subtitle={t("Tage zwischen Ereignissen der Statushistorie")} action={<OriginBadge origin="measured" />} />
         <Table testid="an-process" empty={t("Noch keine Daten.")} head={[t("Abschnitt"), t("Ø Tage"), t("Median"), t("Fälle")]}
-          rows={r.process.map((p) => [t(p.label), num(p.avg), num(p.median), p.n])} />
+          rows={r.process.map((p) => [processLabel(p.key, p.label), num(p.avg), num(p.median), p.n])} />
       </Card>
 
       <Card className="col-span-12 xl:col-span-4">
@@ -105,4 +105,16 @@ export function Overview({ r }: { r: AnReport }) {
       </Card>
     </div>
   );
+}
+
+/** Prozessabschnitte aus `analytics.rs` (Schlüssel stabil, Bezeichnung zur Laufzeit übersetzt). */
+function processLabel(key: string, fallback: string): string {
+  switch (key) {
+    case "draft_to_sent": return t("Anlage → Versand");
+    case "sent_to_response": return t("Versand → erste Rückmeldung");
+    case "sent_to_interview": return t("Versand → Interview");
+    case "interview_to_offer": return t("Interview → Angebot");
+    case "sent_to_rejection": return t("Versand → Absage");
+    default: return fallback;
+  }
 }

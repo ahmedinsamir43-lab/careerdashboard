@@ -195,7 +195,7 @@ try {
   await click("//button[@data-testid='lang-en']");
   await waitFor("return document.documentElement.lang === 'en'", 'Englisch');
   await waitFor("return document.body.innerText.includes('Interface language')", 'EN-Text');
-  R.en_umfang_angezeigt = await js("return (document.querySelector('[data-testid=lang-coverage]')?.innerText ?? '').includes('Fully translated')");
+  R.en_umfang_angezeigt = await js("return (document.querySelector('[data-testid=lang-coverage]')?.innerText ?? '').includes('fully translated')");
   await nav('Dashboard');
   await waitFor("return /Good (morning|afternoon|evening)/.test(document.body.innerText)", 'EN-Dashboard');
   R.en_dashboard = await js("return document.body.innerText.includes('Applications') && document.body.innerText.includes('Offer rate')");

@@ -1,7 +1,7 @@
 /**
  * Oberflächensprache DE/EN (O3). Schlüssel ist der deutsche Text selbst: fehlt eine Übersetzung,
- * erscheint Deutsch (nie ein leerer oder technischer Schlüssel). Umgestellte Bereiche siehe
- * `TRANSLATED_AREAS`; ein Test prüft, dass dort jeder `t("…")`-Text übersetzt ist.
+ * erscheint Deutsch (nie ein leerer oder technischer Schlüssel). Ein Test prüft, dass jeder
+ * `t("…")`-/`tc("…", "…")`-Text eine Übersetzung hat.
  */
 import { EN } from "./en";
 
@@ -25,10 +25,22 @@ export function t(de: string, vars?: Record<string, string | number>): string {
   return s;
 }
 
+/**
+ * Wie `t`, aber für deutsche Texte, die je nach Stelle unterschiedlich übersetzt werden
+ * („Wiederholen“ = Redo im Editor, Retry in der Warteschlange). Englischer Schlüssel: `kontext::Text`.
+ */
+export function tc(context: string, de: string, vars?: Record<string, string | number>): string {
+  if (current === "en") {
+    const en = EN[`${context}::${de}`];
+    if (en !== undefined) return t(en, vars);
+  }
+  return t(de, vars);
+}
+
 /** Zahlen-/Datumslocale passend zur Sprache. */
 export function locale(): string {
   return current === "en" ? "en-GB" : "de-DE";
 }
 
-/** Bereiche, deren Texte vollständig übersetzt sind (wird in den Einstellungen angezeigt). */
-export const TRANSLATED_AREAS = ["Navigation", "Kopfzeile", "Dashboard", "Analytics", "Projektpräsentation", "Einstellungen (Darstellung, Datenschutz, Demo, System, Backups)", "Statusnamen"];
+/** Übersetzte Bereiche (Stand Phase 8: alle Oberflächenbereiche); je Bereich eine Datei unter `en/`. */
+export const TRANSLATED_AREAS = ["Navigation", "Dashboard", "Bewerbungen", "Kalender", "Profil", "Job Discovery", "Dokumente", "Inbox", "Interview Center", "Workflows", "Analytics", "Projektpräsentation", "Einstellungen"];

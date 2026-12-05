@@ -6,7 +6,8 @@ import { useData } from "@/lib/useData";
 import { mutate, useApp } from "@/store";
 import { fmtDateTime } from "@/lib/domain/format";
 import type { ApplicationOverview } from "@/lib/types";
-import { KIND_LABEL } from "./model";
+import { t, tc } from "@/lib/i18n";
+import { kindLabel } from "./model";
 import { copyForApplication, NewDocumentDialog } from "./DocumentsPage";
 
 /** Dokumente einer Bewerbung (Detailansicht, D10). */
@@ -41,8 +42,8 @@ export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
   return (
     <div className="flex flex-col gap-3">
       {docs.length === 0 ? (
-        <EmptyState icon={<FileText />} title="Noch keine Dokumente für diese Bewerbung">
-          Erstelle eine Kopie deines Master-Lebenslaufs oder ein neues Anschreiben. Empfänger und Betreff werden aus der Bewerbung übernommen.
+        <EmptyState icon={<FileText />} title={t("Noch keine Dokumente für diese Bewerbung")}>
+          {t("Erstelle eine Kopie deines Master-Lebenslaufs oder ein neues Anschreiben. Empfänger und Betreff werden aus der Bewerbung übernommen.")}
         </EmptyState>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -52,11 +53,11 @@ export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
                 <FileText className="size-4 text-subtle" />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{d.title}</span>
-                  <span className="text-[0.75rem] text-subtle">Geändert {fmtDateTime(d.updated_at)}</span>
+                  <span className="text-[0.75rem] text-subtle">{t("Geändert {d}", { d: fmtDateTime(d.updated_at) })}</span>
                 </span>
-                <Badge>{KIND_LABEL[d.kind]}</Badge>
+                <Badge>{kindLabel(d.kind)}</Badge>
                 {d.last_compile_ok === true && <Badge color="var(--c-success)">PDF</Badge>}
-                {d.last_compile_ok === false && <Badge color="var(--c-danger)">Fehler</Badge>}
+                {d.last_compile_ok === false && <Badge color="var(--c-danger)">{tc("status", "Fehler")}</Badge>}
               </button>
             </li>
           ))}
@@ -64,19 +65,19 @@ export function ApplicationDocuments({ app }: { app: ApplicationOverview }) {
       )}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" loading={preparing} disabled={!hasMuster} onClick={() => void prepare()} data-testid="tailor-prepare"
-          title={hasMuster ? "Kopien deiner Master-Dokumente anlegen und an die Stellenanzeige anpassen (Platzhalter, Datum, Reihenfolge, Kenntnisse)" : "Zuerst im Document Studio einen Lebenslauf bzw. ein Anschreiben als Master markieren"}>
-          <Wand2 className="size-4" /> Aus Muster erstellen &amp; anpassen
+          title={hasMuster ? t("Kopien deiner Master-Dokumente anlegen und an die Stellenanzeige anpassen (Platzhalter, Datum, Reihenfolge, Kenntnisse)") : t("Zuerst im Document Studio einen Lebenslauf bzw. ein Anschreiben als Master markieren")}>
+          <Wand2 className="size-4" /> {t("Aus Muster erstellen & anpassen")}
         </Button>
         {missingKinds.map((m) => (
           <Button key={m.id} size="sm" onClick={async () => {
-            const doc = await mutate(() => copyForApplication(m, app), "Kopie erstellt");
+            const doc = await mutate(() => copyForApplication(m, app), t("Kopie erstellt"));
             if (doc) openDocument(doc.id);
           }}>
-            <Star className="size-4 text-warning" /> Kopie von „{m.title}“
+            <Star className="size-4 text-warning" /> {t("Kopie von „{title}“", { title: m.title })}
           </Button>
         ))}
-        <Button size="sm" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> Neues Dokument</Button>
-        <Button size="sm" onClick={() => openBundles(app.id)} data-testid="open-bundles"><FileStack className="size-4" /> Bewerbungsmappe (PDF)</Button>
+        <Button size="sm" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> {t("Neues Dokument")}</Button>
+        <Button size="sm" onClick={() => openBundles(app.id)} data-testid="open-bundles"><FileStack className="size-4" /> {t("Bewerbungsmappe (PDF)")}</Button>
       </div>
       <NewDocumentDialog open={newOpen} onOpenChange={setNewOpen} templates={templates ?? []} apps={[]} masters={masters} fixedApplication={app} />
     </div>

@@ -8,21 +8,22 @@ import { mutate, useApp } from "@/store";
 import { Badge, Button, Dialog, Field, Input, Textarea, cn } from "@/components/ui";
 import { isActive, useAi, useAiJob } from "@/features/ai/store";
 import { JobStatusBadge, StreamTail } from "@/features/ai/components";
+import { t, tc } from "@/lib/i18n";
 
 export const INTENTS: { id: DraftIntent; label: string }[] = [
-  { id: "accept", label: "Zusagen" },
-  { id: "reschedule", label: "Anderen Termin vorschlagen" },
-  { id: "reply", label: "Antworten" },
-  { id: "thanks", label: "Danke / Feedback erbitten" },
-  { id: "decline", label: "Absagen / zurückziehen" },
-  { id: "followup", label: "Nachfassen" },
+  { id: "accept", get label() { return t("Zusagen"); } },
+  { id: "reschedule", get label() { return t("Anderen Termin vorschlagen"); } },
+  { id: "reply", get label() { return t("Antworten"); } },
+  { id: "thanks", get label() { return t("Danke / Feedback erbitten"); } },
+  { id: "decline", get label() { return t("Absagen / zurückziehen"); } },
+  { id: "followup", get label() { return t("Nachfassen"); } },
 ];
 
 const STATUS: Record<EmailDraft["status"], { label: string; color: string }> = {
-  draft: { label: "Entwurf", color: "var(--c-muted)" },
-  approved: { label: "freigegeben", color: "var(--c-success)" },
-  sent: { label: "gesendet", color: "var(--c-primary)" },
-  failed: { label: "Fehler", color: "var(--c-danger)" },
+  draft: { get label() { return t("Entwurf"); }, color: "var(--c-muted)" },
+  approved: { get label() { return t("freigegeben"); }, color: "var(--c-success)" },
+  sent: { get label() { return t("gesendet"); }, color: "var(--c-primary)" },
+  failed: { get label() { return tc("status", "Fehler"); }, color: "var(--c-danger)" },
 };
 
 export function DraftStatus({ s }: { s: EmailDraft["status"] }) {
@@ -32,8 +33,8 @@ export function DraftStatus({ s }: { s: EmailDraft["status"] }) {
 /** Neuen Entwurf aus Vorlage anlegen. */
 export async function createFromTemplate(intent: DraftIntent, emailId: number | null, applicationId: number | null): Promise<EmailDraft | undefined> {
   return mutate(async () => {
-    const t = await api.draftTemplate({ emailId, applicationId, intent });
-    return api.draftCreate({ emailId, applicationId: t.application_id ?? applicationId, to: t.to, subject: t.subject, body: t.body });
+    const tpl = await api.draftTemplate({ emailId, applicationId, intent });
+    return api.draftCreate({ emailId, applicationId: tpl.application_id ?? applicationId, to: tpl.to, subject: tpl.subject, body: tpl.body });
   });
 }
 
@@ -52,10 +53,10 @@ export function DraftEditor({ draft, email, via, intent }: { draft: EmailDraft; 
   const sent = draft.status === "sent";
   const placeholder = /\[[^\]\n]{2,40}\]/.exec(`${f.subject}\n${f.body}`)?.[0];
 
-  const save = () => mutate(() => api.draftUpdate(draft.id, f), "Entwurf gespeichert");
+  const save = () => mutate(() => api.draftUpdate(draft.id, f), t("Entwurf gespeichert"));
   const approve = async () => {
     if (dirty && !(await save())) return;
-    const r = await mutate(() => api.draftApprove(draft.id, true), "Entwurf freigegeben");
+    const r = await mutate(() => api.draftApprove(draft.id, true), t("Entwurf freigegeben"));
     if (r) {
       setApproveOpen(false);
       setChecked(false);
@@ -63,7 +64,7 @@ export function DraftEditor({ draft, email, via, intent }: { draft: EmailDraft; 
   };
   const send = async () => {
     setBusy(true);
-    await mutate(() => api.draftSend(draft.id), "E-Mail gesendet");
+    await mutate(() => api.draftSend(draft.id), t("E-Mail gesendet"));
     setBusy(false);
   };
   const improve = async () => {
@@ -84,21 +85,21 @@ export function DraftEditor({ draft, email, via, intent }: { draft: EmailDraft; 
     <div className="space-y-2.5 rounded-xl border border-line bg-bg/40 p-3" data-testid="draft-editor">
       <div className="flex items-center gap-2">
         <DraftStatus s={draft.status} />
-        {draft.sent_at && <span className="text-[0.75rem] text-muted">gesendet {fmtDateTime(draft.sent_at)}</span>}
-        {draft.approved_at && draft.status === "approved" && <span className="text-[0.75rem] text-muted">freigegeben {fmtDateTime(draft.approved_at)}</span>}
+        {draft.sent_at && <span className="text-[0.75rem] text-muted">{t("gesendet {date}", { date: fmtDateTime(draft.sent_at) })}</span>}
+        {draft.approved_at && draft.status === "approved" && <span className="text-[0.75rem] text-muted">{t("freigegeben {date}", { date: fmtDateTime(draft.approved_at) })}</span>}
         {draft.error && <span className="truncate text-[0.75rem] text-danger">{draft.error}</span>}
-        {!sent && <button type="button" aria-label="Entwurf löschen" className="ml-auto rounded p-1 text-subtle hover:text-danger" onClick={() => void mutate(() => api.draftDelete(draft.id), "Entwurf gelöscht")}><Trash2 className="size-3.5" /></button>}
+        {!sent && <button type="button" aria-label={t("Entwurf löschen")} className="ml-auto rounded p-1 text-subtle hover:text-danger" onClick={() => void mutate(() => api.draftDelete(draft.id), t("Entwurf gelöscht"))}><Trash2 className="size-3.5" /></button>}
       </div>
       <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <Field label="An">{(id) => <Input id={id} value={f.to} disabled={sent} onChange={(e) => setF({ ...f, to: e.target.value })} />}</Field>
-        <Field label="Betreff">{(id) => <Input id={id} value={f.subject} disabled={sent} onChange={(e) => setF({ ...f, subject: e.target.value })} />}</Field>
+        <Field label={t("An")}>{(id) => <Input id={id} value={f.to} disabled={sent} onChange={(e) => setF({ ...f, to: e.target.value })} />}</Field>
+        <Field label={t("Betreff")}>{(id) => <Input id={id} value={f.subject} disabled={sent} onChange={(e) => setF({ ...f, subject: e.target.value })} />}</Field>
       </div>
-      <Textarea aria-label="Nachricht" rows={10} value={f.body} disabled={sent} onChange={(e) => setF({ ...f, body: e.target.value })} className="text-[0.857rem] leading-relaxed" />
-      {placeholder && !sent && <p className="text-[0.75rem] text-warning">Platzhalter „{placeholder}“ vor der Freigabe ersetzen.</p>}
+      <Textarea aria-label={t("Nachricht")} rows={10} value={f.body} disabled={sent} onChange={(e) => setF({ ...f, body: e.target.value })} className="text-[0.857rem] leading-relaxed" />
+      {placeholder && !sent && <p className="text-[0.75rem] text-warning">{t("Platzhalter „{placeholder}“ vor der Freigabe ersetzen.", { placeholder })}</p>}
 
       {job && (
         <div className="rounded-lg border border-ai/40 bg-ai/5 p-2 text-[0.786rem]" data-testid="draft-ai">
-          <div className="flex items-center gap-2"><Sparkles className="size-3.5 text-ai" />KI-Vorschlag<JobStatusBadge status={job.status} /></div>
+          <div className="flex items-center gap-2"><Sparkles className="size-3.5 text-ai" />{t("KI-Vorschlag")}<JobStatusBadge status={job.status} /></div>
           {isActive(job.status) && <StreamTail id={job.id} />}
           {job.error && <p className="text-danger">{job.error}</p>}
           {proposal && (
@@ -107,8 +108,8 @@ export function DraftEditor({ draft, email, via, intent }: { draft: EmailDraft; 
               <p className="mt-1 whitespace-pre-wrap text-muted">{proposal.body}</p>
               {proposal._warnings?.map((w, i) => <p key={i} className="text-warning">⚠ {w}</p>)}
               <div className="mt-1.5 flex gap-1.5">
-                <Button size="sm" variant="primary" onClick={() => { setF({ ...f, subject: proposal.subject, body: proposal.body }); setAiJobId(null); }}><Check className="size-3.5" />Übernehmen</Button>
-                <Button size="sm" onClick={() => setAiJobId(null)}>Verwerfen</Button>
+                <Button size="sm" variant="primary" onClick={() => { setF({ ...f, subject: proposal.subject, body: proposal.body }); setAiJobId(null); }}><Check className="size-3.5" />{t("Übernehmen")}</Button>
+                <Button size="sm" onClick={() => setAiJobId(null)}>{t("Verwerfen")}</Button>
               </div>
             </>
           )}
@@ -117,38 +118,38 @@ export function DraftEditor({ draft, email, via, intent }: { draft: EmailDraft; 
 
       {!sent && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" disabled={!dirty} onClick={() => void save()}>Speichern</Button>
-          <Button size="sm" variant="ghost" disabled={!ai?.reachable || !ai.model || isActive(job?.status)} title={!ai?.reachable ? "Lokale KI nicht verfügbar" : undefined} onClick={() => void improve()}>
-            <Sparkles className="size-3.5" />Mit KI überarbeiten
+          <Button size="sm" disabled={!dirty} onClick={() => void save()}>{t("Speichern")}</Button>
+          <Button size="sm" variant="ghost" disabled={!ai?.reachable || !ai.model || isActive(job?.status)} title={!ai?.reachable ? t("Lokale KI nicht verfügbar") : undefined} onClick={() => void improve()}>
+            <Sparkles className="size-3.5" />{t("Mit KI überarbeiten")}
           </Button>
           <span className="ml-auto" />
           {draft.status === "approved" && !dirty ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => void mutate(() => api.draftApprove(draft.id, false), "Freigabe zurückgenommen")}><Undo2 className="size-3.5" />Freigabe zurücknehmen</Button>
-              <Button size="sm" onClick={() => void mutate(() => api.draftMailto(draft.id))}><ExternalLink className="size-3.5" />Im Mailprogramm öffnen</Button>
-              <Button size="sm" variant="primary" loading={busy} disabled={!via} title={via ? undefined : "Kein E-Mail-Konto verbunden – „Im Mailprogramm öffnen“ nutzen"} onClick={() => void send()}>
-                <Send className="size-3.5" />Über {via ?? "Konto"} senden
+              <Button size="sm" variant="ghost" onClick={() => void mutate(() => api.draftApprove(draft.id, false), t("Freigabe zurückgenommen"))}><Undo2 className="size-3.5" />{t("Freigabe zurücknehmen")}</Button>
+              <Button size="sm" onClick={() => void mutate(() => api.draftMailto(draft.id))}><ExternalLink className="size-3.5" />{t("Im Mailprogramm öffnen")}</Button>
+              <Button size="sm" variant="primary" loading={busy} disabled={!via} title={via ? undefined : t("Kein E-Mail-Konto verbunden – „Im Mailprogramm öffnen“ nutzen")} onClick={() => void send()}>
+                <Send className="size-3.5" />{t("Über {via} senden", { via: via ?? t("Konto") })}
               </Button>
             </>
           ) : (
-            <Button size="sm" variant="primary" disabled={!!placeholder || !f.to.trim() || !f.body.trim()} onClick={() => setApproveOpen(true)}><ShieldCheck className="size-3.5" />Prüfen & freigeben</Button>
+            <Button size="sm" variant="primary" disabled={!!placeholder || !f.to.trim() || !f.body.trim()} onClick={() => setApproveOpen(true)}><ShieldCheck className="size-3.5" />{t("Prüfen & freigeben")}</Button>
           )}
         </div>
       )}
 
-      <Dialog open={approveOpen} onOpenChange={setApproveOpen} title="Entwurf freigeben"
-        description="Nach der Freigabe kann die Nachricht gesendet werden. Jede spätere Änderung hebt die Freigabe wieder auf. Ohne Freigabe wird nichts versendet."
+      <Dialog open={approveOpen} onOpenChange={setApproveOpen} title={t("Entwurf freigeben")}
+        description={t("Nach der Freigabe kann die Nachricht gesendet werden. Jede spätere Änderung hebt die Freigabe wieder auf. Ohne Freigabe wird nichts versendet.")}
         footer={<>
-          <Button variant="ghost" onClick={() => setApproveOpen(false)}>Abbrechen</Button>
-          <Button variant="primary" disabled={!checked} onClick={() => void approve()}>Freigeben</Button>
+          <Button variant="ghost" onClick={() => setApproveOpen(false)}>{t("Abbrechen")}</Button>
+          <Button variant="primary" disabled={!checked} onClick={() => void approve()}>{t("Freigeben")}</Button>
         </>}>
         <div className="space-y-2 text-[0.857rem]" data-testid="approve-dialog">
-          <p><span className="text-muted">An:</span> {f.to}</p>
-          <p><span className="text-muted">Betreff:</span> {f.subject}</p>
+          <p><span className="text-muted">{t("An:")}</span> {f.to}</p>
+          <p><span className="text-muted">{t("Betreff:")}</span> {f.subject}</p>
           <pre className="max-h-64 overflow-y-auto rounded-lg bg-bg/50 p-2 font-sans text-[0.786rem] whitespace-pre-wrap">{f.body}</pre>
           <label className={cn("flex items-start gap-2 rounded-lg p-2", checked ? "bg-success/10" : "bg-hover")}>
             <input type="checkbox" className="mt-0.5 accent-[var(--c-primary)]" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-            <span>Ich habe Empfänger und Inhalt geprüft. Die Nachricht enthält keine unzutreffenden Angaben.</span>
+            <span>{t("Ich habe Empfänger und Inhalt geprüft. Die Nachricht enthält keine unzutreffenden Angaben.")}</span>
           </label>
         </div>
       </Dialog>
