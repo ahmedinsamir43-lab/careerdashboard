@@ -1,8 +1,10 @@
+pub mod ai;
 pub mod commands;
 pub mod db;
 pub mod discovery;
 pub mod error;
 pub mod latex;
+pub mod matching;
 pub mod net;
 pub mod system;
 
@@ -22,8 +24,9 @@ pub fn run() {
             let db = db::Db::open(&data_dir.join(DB_FILE))?;
             // Reste abgebrochener Kompilierungen aufräumen
             let _ = std::fs::remove_dir_all(data_dir.join("compile"));
-            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), data_dir });
+            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), data_dir });
             commands::discovery::start_scheduler(app.handle().clone());
+            commands::ai::start_worker(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -74,6 +77,22 @@ pub fn run() {
             commands::discovery::discovery_browser_capture,
             commands::discovery::discovery_browser_close,
             commands::discovery::open_external,
+            commands::ai::ai_status,
+            commands::ai::ai_configure,
+            commands::ai::ai_pause,
+            commands::ai::ai_enqueue,
+            commands::ai::ai_jobs,
+            commands::ai::ai_job,
+            commands::ai::ai_cancel,
+            commands::ai::ai_retry,
+            commands::ai::ai_clear,
+            commands::ai::match_weights,
+            commands::ai::match_weights_set,
+            commands::ai::match_analyze,
+            commands::ai::match_latest,
+            commands::ai::match_ai,
+            commands::ai::cv_docx_text,
+            commands::ai::cv_import_apply,
         ])
         .run(tauri::generate_context!())
         .expect("CAREER OS konnte nicht gestartet werden");

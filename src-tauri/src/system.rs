@@ -135,15 +135,24 @@ fn http_get_local(addr: &str, path: &str, timeout: Duration) -> Result<String, S
     Ok(body.to_string())
 }
 
+/// Adresse des lokalen Ollama-Servers. `CAREER_OS_OLLAMA_ADDR` (nur Loopback) dient Tests mit Mock-Server.
+pub fn ollama_addr() -> String {
+    std::env::var("CAREER_OS_OLLAMA_ADDR")
+        .ok()
+        .filter(|a| a.parse::<SocketAddr>().is_ok_and(|s| s.ip().is_loopback()))
+        .unwrap_or_else(|| OLLAMA_ADDR.to_string())
+}
+
 pub fn ollama_status() -> OllamaStatus {
     let t = Duration::from_millis(1500);
-    let version = match http_get_local(OLLAMA_ADDR, "/api/version", t) {
+    let addr = ollama_addr();
+    let version = match http_get_local(&addr, "/api/version", t) {
         Ok(body) => serde_json::from_str::<serde_json::Value>(&body)
             .ok()
             .and_then(|v| v["version"].as_str().map(String::from)),
         Err(e) => return OllamaStatus { error: Some(e), ..Default::default() },
     };
-    let models = http_get_local(OLLAMA_ADDR, "/api/tags", t)
+    let models = http_get_local(&addr, "/api/tags", t)
         .ok()
         .and_then(|b| serde_json::from_str::<serde_json::Value>(&b).ok())
         .and_then(|v| v["models"].as_array().cloned())

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 /// Häufige Fach-/Toolbegriffe für die Lückenerkennung. Nur Begriffe, die in einer Anzeige
 /// wörtlich vorkommen, werden als Anforderung gewertet.
-const VOCAB: &[&str] = &[
+pub const VOCAB: &[&str] = &[
     "SQL", "Python", "R", "Excel", "Power BI", "Tableau", "Qlik", "SAP", "SAP S/4HANA", "SAP BW", "SAP FI", "SAP CO", "SAP MM", "SAP SD",
     "Java", "JavaScript", "TypeScript", "C#", "C++", "Go", "Rust", "PHP", "Kotlin", "Swift", "HTML", "CSS", "React", "Angular", "Vue",
     "Node.js", ".NET", "Spring", "Django", "Docker", "Kubernetes", "AWS", "Azure", "GCP", "Linux", "Git", "Jira", "Confluence",
