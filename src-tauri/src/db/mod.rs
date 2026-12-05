@@ -21,8 +21,34 @@ impl Db {
             std::fs::create_dir_all(dir)?;
         }
         let mut conn = Connection::open(path)?;
+        // Update der App: vor den ausstehenden Migrationen eine Sicherung anlegen (Datenerhalt, X1)
+        if let Some(from) = migrations::pending_update(&conn) {
+            Self::backup_before_update(&conn, path, from)?;
+        }
         Self::prepare(&mut conn)?;
         Ok(Self { conn: Mutex::new(conn), path: Mutex::new(Some(path.to_path_buf())) })
+    }
+
+    /// `backups/vor-update-v{alt}-{zeit}.db` neben der Datenbank; die drei neuesten bleiben erhalten.
+    fn backup_before_update(conn: &Connection, path: &Path, from: i64) -> AppResult<PathBuf> {
+        let dir = path.parent().unwrap_or(Path::new(".")).join("backups");
+        std::fs::create_dir_all(&dir)?;
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("careeros");
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+        let target = dir.join(format!("{stem}-vor-update-v{from}-{stamp}.db"));
+        let target_str = target.to_str().ok_or_else(|| crate::error::AppError::Validation("Ungültiger Pfad".into()))?;
+        conn.execute("VACUUM INTO ?1", [target_str])?;
+        let prefix = format!("{stem}-vor-update-");
+        let mut old: Vec<PathBuf> = std::fs::read_dir(&dir)?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".db")))
+            .collect();
+        old.sort_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+        for p in old.iter().take(old.len().saturating_sub(3)) {
+            let _ = std::fs::remove_file(p);
+        }
+        Ok(target)
     }
 
     /// In-Memory-Datenbank für Tests.

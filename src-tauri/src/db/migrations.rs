@@ -57,6 +57,14 @@ pub fn migrate(conn: &mut Connection) -> AppResult<()> {
     res
 }
 
+/// Schemaversion einer bestehenden Datenbank, falls noch Migrationen ausstehen (Update der App).
+/// `None` für neue/leere Datenbanken und aktuelle Schemata.
+pub fn pending_update(conn: &Connection) -> Option<i64> {
+    let current: i64 = conn.query_row("SELECT COALESCE(MAX(version), 0) FROM schema_migrations", [], |r| r.get(0)).ok()?;
+    let latest = MIGRATIONS.last().map(|m| m.0).unwrap_or(0);
+    (current > 0 && current < latest).then_some(current)
+}
+
 pub fn schema_version(conn: &Connection) -> AppResult<i64> {
     Ok(conn.query_row("SELECT COALESCE(MAX(version), 0) FROM schema_migrations", [], |r| r.get(0))?)
 }
@@ -67,6 +75,46 @@ mod tests {
 
     /// Migration 0006 baut `emails`/`mail_accounts` neu auf – Verweise (Entwürfe, Termine, Sync-Läufe)
     /// und Daten müssen erhalten bleiben, Fremdschlüssel danach wieder aktiv sein.
+    /// Update der App: bestehende Datenbank (Schema v7) wird vorher gesichert, Daten bleiben erhalten;
+    /// ein neueres Schema als die App bricht ab, ohne etwas zu verändern.
+    #[test]
+    fn update_backs_up_and_keeps_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("careeros.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT '')").unwrap();
+            for (v, n, sql) in MIGRATIONS.iter().filter(|m| m.0 <= 7) {
+                conn.execute_batch(sql).unwrap();
+                conn.execute("INSERT INTO schema_migrations (version, name) VALUES (?1, ?2)", (v, n)).unwrap();
+            }
+            conn.execute_batch("INSERT INTO companies (name) VALUES ('Alt GmbH'); INSERT INTO applications (company_id, position, status) VALUES (1, 'Analyst', 'interview');").unwrap();
+        }
+        let db = crate::db::Db::open(&path).unwrap();
+        let latest = MIGRATIONS.last().unwrap().0;
+        assert_eq!(schema_version(&db.conn()).unwrap(), latest);
+        let pos: String = db.conn().query_row("SELECT position FROM applications WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(pos, "Analyst");
+        let backups: Vec<_> = std::fs::read_dir(dir.path().join("backups")).unwrap().flatten().map(|e| e.path()).collect();
+        assert_eq!(backups.len(), 1);
+        assert!(backups[0].file_name().unwrap().to_str().unwrap().starts_with("careeros-vor-update-v7-"));
+        let old = Connection::open(&backups[0]).unwrap();
+        assert_eq!(schema_version(&old).unwrap(), 7, "Sicherung ist der Stand vor dem Update");
+        drop(db);
+        // Erneuter Start ohne ausstehende Migration: keine weitere Sicherung
+        let _db = crate::db::Db::open(&path).unwrap();
+        assert_eq!(std::fs::read_dir(dir.path().join("backups")).unwrap().count(), 1);
+
+        // Schema einer neueren App-Version: Abbruch, Datei unverändert
+        let newer = dir.path().join("neuer.db");
+        {
+            let conn = Connection::open(&newer).unwrap();
+            conn.execute_batch(&format!("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT ''); INSERT INTO schema_migrations VALUES ({}, 'zukunft', '');", latest + 1)).unwrap();
+        }
+        let err = crate::db::Db::open(&newer).err().expect("neueres Schema abgelehnt").to_string();
+        assert!(err.contains("neuer als diese App-Version"), "{err}");
+    }
+
     #[test]
     fn rebuild_keeps_references() {
         let mut conn = Connection::open_in_memory().unwrap();

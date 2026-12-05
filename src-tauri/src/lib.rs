@@ -10,6 +10,7 @@ pub mod bundle;
 pub mod tailor;
 pub mod calendar;
 pub mod commands;
+pub mod crashlog;
 pub mod db;
 pub mod demo;
 pub mod discovery;
@@ -33,24 +34,41 @@ pub const DB_FILE: &str = demo::MAIN_DB;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Muss als erstes Plugin registriert werden. Zweiter Start (z. B. Doppelklick auf die Verknüpfung): vorhandenes Fenster nach vorn statt
+        // zweiter Prozess auf derselben Datenbank
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            // Demo-Modus (O1): eigene Datenbank, Schalter als Datei im Datenverzeichnis
-            let demo_on = demo::flag_set(&data_dir);
-            demo::set_enabled(demo_on);
-            let db = db::Db::open(&demo::db_path(&data_dir, demo_on))?;
-            if demo_on && !analytics::is_demo(&db.conn()) {
-                demo::seed(&mut db.conn())?;
+            crashlog::init(&data_dir);
+            if let Err(e) = start(app, data_dir.clone()) {
+                // Ohne Konsole (Windows) wäre ein Startfehler unsichtbar: protokollieren, Fenster schließen
+                // (die Oberfläche bräuchte die Datenbank), Meldung zeigen und nach dem Schließen beenden
+                crashlog::write("START", &e.to_string());
+                START_FAILED.store(true, std::sync::atomic::Ordering::SeqCst);
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.destroy();
+                }
+                use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+                let handle = app.handle().clone();
+                app.dialog()
+                    .message(format!(
+                        "CAREER OS konnte nicht starten:\n\n{e}\n\nDeine Daten wurden nicht verändert. Sie liegen in:\n{}\n\nProtokoll: {}",
+                        data_dir.display(),
+                        crashlog::log_path(&data_dir).display()
+                    ))
+                    .title("CAREER OS – Start fehlgeschlagen")
+                    .kind(MessageDialogKind::Error)
+                    .show(move |_| handle.exit(1));
             }
-            // Reste abgebrochener Kompilierungen aufräumen
-            let _ = std::fs::remove_dir_all(data_dir.join("compile"));
-            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), mail: Default::default(), workflows: Default::default(), data_dir });
-            commands::discovery::start_scheduler(app.handle().clone());
-            commands::ai::start_worker(app.handle().clone());
-            commands::workflow::start_engine(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -219,6 +237,34 @@ pub fn run() {
             commands::interview::interview_speech_status,
             commands::interview::interview_transcribe,
         ])
-        .run(tauri::generate_context!())
-        .expect("CAREER OS konnte nicht gestartet werden");
+        .build(tauri::generate_context!())
+        .expect("CAREER OS konnte nicht gestartet werden")
+        .run(|_, event| {
+            // Nach einem Startfehler gibt es kein Fenster mehr – offen bleiben, bis der Dialog geschlossen ist
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = event {
+                if START_FAILED.load(std::sync::atomic::Ordering::SeqCst) {
+                    api.prevent_exit();
+                }
+            }
+        });
+}
+
+static START_FAILED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Datenbank öffnen (inkl. Sicherung vor Migrationen), Zustand und Hintergrunddienste starten.
+fn start(app: &mut tauri::App, data_dir: std::path::PathBuf) -> error::AppResult<()> {
+    // Demo-Modus (O1): eigene Datenbank, Schalter als Datei im Datenverzeichnis
+    let demo_on = demo::flag_set(&data_dir);
+    demo::set_enabled(demo_on);
+    let db = db::Db::open(&demo::db_path(&data_dir, demo_on))?;
+    if demo_on && !analytics::is_demo(&db.conn()) {
+        demo::seed(&mut db.conn())?;
+    }
+    // Reste abgebrochener Kompilierungen aufräumen
+    let _ = std::fs::remove_dir_all(data_dir.join("compile"));
+    app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), mail: Default::default(), workflows: Default::default(), data_dir });
+    commands::discovery::start_scheduler(app.handle().clone());
+    commands::ai::start_worker(app.handle().clone());
+    commands::workflow::start_engine(app.handle().clone());
+    Ok(())
 }
