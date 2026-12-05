@@ -174,3 +174,21 @@ fn frontend_follows_ipc_rules() {
         }
     }
 }
+
+#[test]
+fn release_version_is_consistent_and_msi_compatible() {
+    let pkg: serde_json::Value = serde_json::from_str(&read("../package.json")).unwrap();
+    let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
+    let v = env!("CARGO_PKG_VERSION");
+    assert_eq!(pkg["version"].as_str(), Some(v), "package.json");
+    assert_eq!(conf["version"].as_str(), Some(v), "tauri.conf.json");
+    // MSI (WiX): nur Ziffern, major/minor ≤ 255, patch ≤ 65535
+    let parts: Vec<u32> = v.split('.').map(|p| p.parse().expect("numerische Version")).collect();
+    assert!(parts.len() == 3 && parts[0] <= 255 && parts[1] <= 255 && parts[2] <= 65535, "{v}");
+    // CHANGELOG nennt die aktuelle Version
+    assert!(read("../CHANGELOG.md").contains(&format!("## {v}")), "CHANGELOG.md ohne Abschnitt {v}");
+    // Installer: Daten bleiben bei Update/Deinstallation (App-Daten liegen außerhalb des Installationsordners)
+    let bundle = &conf["bundle"];
+    assert_eq!(bundle["active"], true);
+    assert!(bundle["targets"].as_array().is_some_and(|t| t.iter().any(|x| x == "nsis")) || bundle["targets"] == "all", "{bundle}");
+}

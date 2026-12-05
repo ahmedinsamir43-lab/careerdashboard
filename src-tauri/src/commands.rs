@@ -183,6 +183,37 @@ pub async fn environment_check(state: State<'_, AppState>) -> AppResult<system::
     .map_err(|e| AppError::Internal(e.to_string()))
 }
 
+/// „Über CAREER OS“: Version, Datenordner, letzte Protokolleinträge und vorhandene Sicherungen.
+#[tauri::command]
+pub async fn app_info(state: State<'_, AppState>) -> AppResult<Value> {
+    let dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut backups: Vec<(std::time::SystemTime, Value)> = std::fs::read_dir(dir.join("backups"))
+            .map(|rd| {
+                rd.flatten()
+                    .filter(|e| e.path().extension().is_some_and(|x| x == "db"))
+                    .filter_map(|e| {
+                        let m = e.metadata().ok()?;
+                        let at = m.modified().ok()?;
+                        let stamp = chrono::DateTime::<chrono::Local>::from(at).format("%Y-%m-%d %H:%M").to_string();
+                        Some((at, serde_json::json!({"name": e.file_name().to_string_lossy(), "size": m.len(), "modified": stamp})))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        backups.sort_by_key(|b| std::cmp::Reverse(b.0));
+        Ok(serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "data_dir": dir.display().to_string(),
+            "log_file": crate::crashlog::log_path(&dir).display().to_string(),
+            "log": crate::crashlog::tail(&dir, 30),
+            "backups": backups.into_iter().take(10).map(|b| b.1).collect::<Vec<_>>(),
+        }))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
 #[tauri::command]
 pub async fn backup_create(state: State<'_, AppState>) -> AppResult<String> {
     let stamp: String = state

@@ -1342,3 +1342,13 @@ export interface AnalyticsAiOutput {
   next_steps: { text: string; refs: string[] }[];
   _warnings?: string[];
 }
+
+/** „Über CAREER OS“ (Einstellungen) */
+export interface AppInfo {
+  version: string;
+  data_dir: string;
+  log_file: string;
+  /** neueste Einträge zuerst */
+  log: string[];
+  backups: { name: string; size: number; modified: string }[];
+}

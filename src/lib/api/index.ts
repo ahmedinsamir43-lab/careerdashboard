@@ -1,5 +1,5 @@
 import type {
-  AttachmentKind,
+  AppInfo, AttachmentKind,
   AttachmentRow,
   BundleBuild,
   TailorApplied,
@@ -109,6 +109,7 @@ export interface Backend {
   ollamaStatus(): Promise<OllamaStatus>;
   environmentCheck(): Promise<EnvironmentReport>;
   backupCreate(): Promise<string>;
+  appInfo(): Promise<AppInfo>;
 
   // Document Studio
   documentAssets(documentId: number): Promise<AssetInfo[]>;
@@ -323,6 +324,7 @@ function createTauriBackend(): Backend {
     ollamaStatus: () => call("ollama_status"),
     environmentCheck: () => call("environment_check"),
     backupCreate: () => call("backup_create"),
+    appInfo: () => call("app_info"),
     documentAssets: (documentId) => call("document_assets", { documentId }),
     documentAssetPut: (documentId, name, data) => call("document_asset_put", { documentId, name, dataBase64: toBase64(data) }),
     documentAssetGet: (id) => call("document_asset_get", { id }),

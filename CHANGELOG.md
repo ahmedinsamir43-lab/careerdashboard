@@ -1,0 +1,23 @@
+# Änderungen
+
+Format: eine Version je Abschnitt, neueste oben. Versionen folgen `MAJOR.MINOR.PATCH` (für den MSI-Installer nur Ziffern).
+
+## 0.9.0 – 2026-12-05 (erste Testversion für Windows)
+
+**Neu**
+- Bewerbungen im Kanban mit Statushistorie, Aufgaben, Terminen und Matching (regelbasiert, ohne KI).
+- Master-Profil und Document Studio: Lebenslauf und Anschreiben visuell oder als LaTeX-Projekt, lokale Kompilierung (MiKTeX/TeX Live), Versionen, Bewerbungsmappe als PDF.
+- „Aus Muster erstellen & anpassen“: Kopien der Master-Dokumente je Bewerbung, regelbasiert an die Anzeige angepasst. Eigene LaTeX-Muster (auch KOMA-Brief `scrlttr2`) lassen sich als `.tex` oder ZIP importieren. Datum, Betreff, Empfänger, Anrede und der Firmenname der Musterbewerbung werden umgestellt, Stichpunkte und Kenntnisse nach Bezug zur Anzeige sortiert.
+- Job Discovery (Bundesagentur, ATS, Feeds, optional Portale), Postfach (GMX/IMAP, Gmail), Kalender, Workflows, Interview-Vorbereitung, Analytics, Demo-Modus, englische Oberfläche.
+- Lokale KI über Ollama (optional): Anschreiben-Entwurf, Lektorat und Bericht. Jede Ausgabe wird gegen Belege geprüft.
+
+**Betrieb (Phase 9)**
+- Nur eine laufende Instanz; ein zweiter Start holt das vorhandene Fenster nach vorn.
+- Fehlerprotokoll `logs/career-os.log` im Datenordner, nur lokal; die letzten Einträge stehen unter Einstellungen → „Über CAREER OS“.
+- Verständlicher Hinweis, wenn der Start scheitert; die Daten bleiben dabei unverändert.
+- Vor jedem Datenbank-Update wird automatisch eine Sicherung `backups/…-vor-update-v…` angelegt; die drei neuesten bleiben erhalten.
+- Release-Workflow: Ein Versions-Tag baut die Installer (NSIS und MSI) samt `SHA256SUMS.txt` als Entwurf.
+
+**Bekannt**
+- Die Installer sind nicht signiert: Windows SmartScreen zeigt beim ersten Start einen Hinweis („Weitere Informationen → Trotzdem ausführen“).
+- Ollama und MiKTeX werden nicht mitinstalliert (siehe README).

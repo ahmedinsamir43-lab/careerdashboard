@@ -1,4 +1,4 @@
-import { Database, Download, FlaskConical, Languages, Moon, PiggyBank, Presentation, RefreshCw, RotateCcw, ShieldCheck, Sun, Type } from "lucide-react";
+import { Copy, Database, Download, FlaskConical, Info, Languages, Moon, PiggyBank, Presentation, RefreshCw, RotateCcw, ShieldCheck, Sun, Type } from "lucide-react";
 import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { api, errorMessage } from "@/lib/api";
@@ -96,6 +96,8 @@ export function SettingsPage() {
               <Button variant="primary" loading={backingUp} onClick={backup}><Download className="size-4" /> {t("Backup erstellen")}</Button>
             </div>
           </Card>
+
+          <AboutCard refresh={checkVersion + (backingUp ? 0 : 1)} />
         </div>
       </div>
     </div>
@@ -175,6 +177,51 @@ function DemoCard() {
         footer={<><Button onClick={() => setConfirm(null)}>{t("Abbrechen")}</Button><Button variant="primary" loading={busy} data-testid="demo-confirm" onClick={() => confirm && run(confirm)}>{t("Bestätigen")}</Button></>}>
         <p className="text-[0.786rem] text-subtle">{t("Laufende KI-Aufträge, Suchläufe und Workflows müssen vorher beendet sein.")}</p>
       </Dialog>
+    </Card>
+  );
+}
+
+/** Phase 9: Version, Fehlerprotokoll (nur lokal) und vorhandene Sicherungen. */
+function AboutCard({ refresh }: { refresh: number }) {
+  const toast = useApp((s) => s.toast);
+  const { data: info } = useData(() => api.appInfo(), [refresh]);
+  const copy = async () => {
+    if (!info) return;
+    try {
+      await navigator.clipboard.writeText([`CAREER OS ${info.version}`, ...info.log].join("\n"));
+      toast("success", t("Protokoll kopiert"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    }
+  };
+  return (
+    <Card className="col-span-2" data-testid="about-card">
+      <CardHeader title={t("Über CAREER OS")} icon={<Info className="size-4" />}
+        subtitle={info ? t("Version {v}", { v: info.version }) : undefined}
+        action={<Button size="sm" onClick={() => void copy()} disabled={!info?.log.length}><Copy className="size-3.5" /> {t("Protokoll kopieren")}</Button>} />
+      <div className="grid grid-cols-2 gap-5 px-5 pb-5 text-[0.857rem]">
+        <div className="min-w-0">
+          <p className="text-muted">{t("Fehlerprotokoll (nur lokal, keine Übermittlung)")}</p>
+          <p className="font-mono text-[0.714rem] break-all text-subtle">{info?.log_file}</p>
+          {info && !info.log.length ? (
+            <p className="mt-2 text-subtle">{t("Keine Einträge – bisher keine Abstürze oder Startfehler.")}</p>
+          ) : (
+            <pre data-i18n="core" className="mt-2 max-h-40 overflow-auto rounded-lg bg-bg/60 p-2 font-mono text-[0.714rem] whitespace-pre-wrap">{info?.log.join("\n")}</pre>
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className="text-muted">{t("Sicherungen (neueste zuerst)")}</p>
+          {info && !info.backups.length && <p className="mt-2 text-subtle">{t("Noch keine Sicherung. Vor Datenbank-Updates wird automatisch eine angelegt.")}</p>}
+          <ul className="mt-2 flex flex-col gap-1">
+            {info?.backups.map((b) => (
+              <li key={b.name} className="flex gap-2 font-mono text-[0.714rem]">
+                <span className="min-w-0 flex-1 truncate" title={b.name}>{b.name}</span>
+                <span className="shrink-0 text-subtle">{b.modified} · {(b.size / 1024 / 1024).toFixed(1)} MB</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </Card>
   );
 }

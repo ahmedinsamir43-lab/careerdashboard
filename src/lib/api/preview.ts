@@ -281,6 +281,9 @@ export function createPreviewBackend(): Backend {
         os: navigator.userAgent, app_version: "preview", data_dir: "localStorage", db_path: null, schema_version: 1,
       };
     },
+    async appInfo() {
+      return { version: "preview", data_dir: "localStorage", log_file: "", log: [], backups: [] };
+    },
     async backupCreate() {
       throw { code: "internal", message: t("Backups sind nur in der Desktop-App verfügbar") };
     },

@@ -114,6 +114,7 @@ pub fn run() {
             commands::ollama_status,
             commands::environment_check,
             commands::backup_create,
+            commands::app_info,
             commands::document_assets,
             commands::document_asset_put,
             commands::document_asset_get,
