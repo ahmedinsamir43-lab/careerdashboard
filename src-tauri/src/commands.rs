@@ -10,6 +10,7 @@ use tauri::State;
 
 pub mod ai;
 pub mod discovery;
+pub mod inbox;
 
 pub struct AppState {
     pub db: Db,
@@ -17,6 +18,7 @@ pub struct AppState {
     pub compiler: crate::latex::Compiler,
     pub discovery: crate::discovery::runner::Discovery,
     pub ai: crate::ai::queue::Queue,
+    pub google: crate::google::Google,
     pub data_dir: PathBuf,
 }
 
@@ -44,11 +46,17 @@ pub async fn entity_update(state: State<'_, AppState>, entity: String, id: i64, 
     if entity == "application" {
         return applications::update(&mut state.db.conn(), id, data);
     }
+    if entity == "appointment" {
+        crate::calendar::ensure_editable(&state.db.conn(), id)?;
+    }
     entities::update(&state.db.conn(), entities::def(&entity)?, id, &data)
 }
 
 #[tauri::command]
 pub async fn entity_delete(state: State<'_, AppState>, entity: String, id: i64) -> AppResult<()> {
+    if entity == "appointment" {
+        crate::calendar::ensure_editable(&state.db.conn(), id)?;
+    }
     entities::delete(&state.db.conn(), entities::def(&entity)?, id)
 }
 
@@ -278,7 +286,7 @@ pub async fn latex_engines() -> AppResult<Vec<String>> {
     Ok(latex::ENGINES.iter().filter(|e| system::find_program(e).is_some()).map(|s| s.to_string()).collect())
 }
 
-fn save_dialog(app: &tauri::AppHandle, file_name: &str, filter: (&str, &[&str])) -> Option<PathBuf> {
+pub(crate) fn save_dialog(app: &tauri::AppHandle, file_name: &str, filter: (&str, &[&str])) -> Option<PathBuf> {
     app.dialog()
         .file()
         .set_file_name(docs::sanitize_file_name(file_name))

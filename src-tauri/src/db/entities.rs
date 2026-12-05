@@ -210,9 +210,10 @@ pub static ENTITIES: &[EntityDef] = &[
         table: "appointments",
         columns: &[
             ("application_id", Int), ("title", Text), ("kind", Text), ("starts_at", DateTime),
-            ("ends_at", DateTime), ("location", Text), ("notes", Text),
+            ("ends_at", DateTime), ("location", Text), ("notes", Text), ("all_day", Bool),
+            ("prep_minutes", Int), ("reminder_minutes", Int),
         ],
-        readonly_bool: &[],
+        readonly_bool: &["read_only"],
         order_by: "starts_at, id",
         filters: &["application_id", "kind"],
         insertable: true,

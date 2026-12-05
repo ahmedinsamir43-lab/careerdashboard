@@ -22,7 +22,7 @@ pub const AGENTS: &[AgentInfo] = &[
     AgentInfo { key: "research", name: "Research", description: "Unternehmensrecherche", phase: Some(5) },
     AgentInfo { key: "cover_letter", name: "Cover Letter", description: "Anschreiben-Entwurf", phase: Some(5) },
     AgentInfo { key: "quality_assurance", name: "Quality Assurance", description: "Prüfung von Unterlagen", phase: Some(5) },
-    AgentInfo { key: "email", name: "Email", description: "E-Mail-Klassifikation und Antwortentwürfe", phase: Some(4) },
+    AgentInfo { key: "email", name: "E-Mail-Assistent", description: "Formuliert Antwortentwürfe auf Bewerbungs-E-Mails (Versand nur nach Freigabe).", phase: None },
     AgentInfo { key: "interview_coach", name: "Interview Coach", description: "Interviewvorbereitung", phase: Some(6) },
     AgentInfo { key: "analytics", name: "Analytics", description: "Berichte", phase: Some(7) },
 ];
@@ -97,9 +97,22 @@ pub fn schema(agent: &str) -> Value {
                     "name": {"type": "string", "maxLength": 200}, "issuer": {"type": "string", "maxLength": 200}}}}
             }
         }),
+        "email" => json!({
+            "type": "object", "required": ["subject", "body"],
+            "properties": {"subject": {"type": "string", "minLength": 1, "maxLength": 300}, "body": {"type": "string", "minLength": 1, "maxLength": 6000}}
+        }),
         _ => json!({}),
     }
 }
+
+pub const EMAIL_INTENTS: &[(&str, &str)] = &[
+    ("accept", "Termin bzw. Einladung zusagen"),
+    ("reschedule", "um einen anderen Termin bitten"),
+    ("decline", "höflich absagen bzw. Bewerbung zurückziehen"),
+    ("thanks", "für die Rückmeldung danken und ggf. um Feedback bitten"),
+    ("reply", "auf die Anfrage antworten"),
+    ("followup", "freundlich nach dem Stand der Bewerbung fragen"),
+];
 
 const ACTIONS: &[(&str, &str)] = &[
     ("rephrase", "Formuliere den Text klarer und professioneller um. Inhalt und Fakten bleiben gleich."),
@@ -172,6 +185,22 @@ pub fn prepare(agent: &str, input: &Value, ctx_chars: usize) -> Result<Prepared,
                 wrap("Lebenslauf", &t, ctx_chars),
                 0.1,
                 2500,
+            )
+        }
+        "email" => {
+            let intent = str_in("intent");
+            let goal = EMAIL_INTENTS.iter().find(|x| x.0 == intent).map(|x| x.1).ok_or("Unbekanntes Ziel")?;
+            let lang = if str_in("language") == "en" { "Englisch" } else { "Deutsch" };
+            let mut user = format!("Ziel der Antwort: {goal}\nAbsendername: {}\nStelle: {}\n\n{}", str_in("sender_name"), str_in("position"), wrap("Vorlage (Ausgangspunkt)", &str_in("draft"), ctx_chars / 3));
+            let orig = str_in("email_body");
+            if !orig.is_empty() {
+                user = format!("{user}\n\n{}", wrap(&format!("Erhaltene E-Mail (Betreff: {})", str_in("email_subject").replace('\n', " ")), &orig, ctx_chars / 2));
+            }
+            (
+                format!("Du formulierst kurze, höfliche Antworten auf E-Mails im Bewerbungsprozess, Sprache: {lang}. Nutze die Vorlage als Grundlage. Erfinde keine Termine, Zahlen, Qualifikationen oder Zusagen, die nicht in Vorlage oder E-Mail stehen; Platzhalter in eckigen Klammern beibehalten. Keine Signatur außer der aus der Vorlage. {DATA_RULE}"),
+                user,
+                0.3,
+                700,
             )
         }
         _ => return Err("Agent ist nicht ausführbar".into()),
@@ -250,6 +279,14 @@ pub fn postprocess(agent: &str, input: &Value, mut out: Value) -> Value {
                 warn.push("Vorschlag ist deutlich länger als das Original".into());
             }
         }
+        "email" => {
+            let src = format!("{} {} {}", input["draft"].as_str().unwrap_or(""), input["email_body"].as_str().unwrap_or(""), input["email_subject"].as_str().unwrap_or(""));
+            let new = format!("{} {}", out["subject"].as_str().unwrap_or(""), out["body"].as_str().unwrap_or(""));
+            let added: Vec<String> = numbers(&new).difference(&numbers(&src)).cloned().collect();
+            if !added.is_empty() {
+                warn.push(format!("Neue Zahlen/Daten im Entwurf ({}) – bitte vor dem Versand prüfen", added.join(", ")));
+            }
+        }
         "cv_import" => {
             let src = input["text"].as_str().unwrap_or("").to_lowercase();
             let date_ok = regex::Regex::new(r"^\d{4}(-\d{2})?$").unwrap();
@@ -308,5 +345,10 @@ mod tests {
 
         let t = postprocess("text_editor", &json!({"action": "shorten", "text": "Ich habe 3 Jahre Erfahrung."}), json!({"text": "Ich habe 5 Jahre Erfahrung in vielen Bereichen."}));
         assert_eq!(t["_warnings"].as_array().unwrap().len(), 2);
+
+        let e = postprocess("email", &json!({"draft": "Den Termin am 12.01.2027 nehme ich gern wahr.", "email_body": "Einladung"}), json!({"subject": "Re: Einladung", "body": "Gern komme ich am 12.01.2027 um 15 Uhr."}));
+        assert!(e["_warnings"][0].as_str().unwrap().contains("15"), "{e}");
+        assert!(prepare("email", &json!({"intent": "accept", "draft": "x"}), 4000).is_ok());
+        assert!(prepare("email", &json!({"intent": "hack", "draft": "x"}), 4000).is_err());
     }
 }

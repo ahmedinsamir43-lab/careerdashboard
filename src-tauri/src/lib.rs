@@ -1,8 +1,11 @@
 pub mod ai;
+pub mod calendar;
 pub mod commands;
 pub mod db;
 pub mod discovery;
 pub mod error;
+pub mod google;
+pub mod inbox;
 pub mod latex;
 pub mod matching;
 pub mod net;
@@ -24,7 +27,7 @@ pub fn run() {
             let db = db::Db::open(&data_dir.join(DB_FILE))?;
             // Reste abgebrochener Kompilierungen aufräumen
             let _ = std::fs::remove_dir_all(data_dir.join("compile"));
-            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), data_dir });
+            app.manage(AppState { db, monitor: system::Monitor::default(), compiler: latex::Compiler::default(), discovery: Default::default(), ai: Default::default(), google: Default::default(), data_dir });
             commands::discovery::start_scheduler(app.handle().clone());
             commands::ai::start_worker(app.handle().clone());
             Ok(())
@@ -93,6 +96,36 @@ pub fn run() {
             commands::ai::match_ai,
             commands::ai::cv_docx_text,
             commands::ai::cv_import_apply,
+            commands::inbox::google_status,
+            commands::inbox::google_set_client,
+            commands::inbox::google_clear_client,
+            commands::inbox::google_connect,
+            commands::inbox::google_cancel_connect,
+            commands::inbox::google_disconnect,
+            commands::inbox::mail_sync,
+            commands::inbox::mail_import_text,
+            commands::inbox::mail_import_files,
+            commands::inbox::inbox_list,
+            commands::inbox::inbox_counts,
+            commands::inbox::inbox_get,
+            commands::inbox::inbox_update,
+            commands::inbox::inbox_apply_status,
+            commands::inbox::inbox_create_appointment,
+            commands::inbox::draft_template,
+            commands::inbox::drafts_list,
+            commands::inbox::draft_create,
+            commands::inbox::draft_update,
+            commands::inbox::draft_approve,
+            commands::inbox::draft_send,
+            commands::inbox::draft_delete,
+            commands::inbox::draft_mailto,
+            commands::inbox::sync_runs,
+            commands::inbox::calendar_events,
+            commands::inbox::calendar_conflicts,
+            commands::inbox::calendar_export_ics,
+            commands::inbox::calendar_import_ics,
+            commands::inbox::calendar_import_ics_text,
+            commands::inbox::google_calendar_sync,
         ])
         .run(tauri::generate_context!())
         .expect("CAREER OS konnte nicht gestartet werden");
