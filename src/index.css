@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+/* Design-Tokens (Premium Dark Mode als Standard, optionaler Light Mode) */
+:root,
+[data-theme="dark"] {
+  --c-bg: #080c16;
+  --c-nav: #131925;
+  --c-column: #1b2432;
+  --c-card: #111725;
+  --c-elevated: #182131;
+  --c-border: rgb(255 255 255 / 0.07);
+  --c-border-strong: rgb(255 255 255 / 0.13);
+  --c-primary: #3478f6;
+  --c-primary-hover: #4a88f7;
+  --c-text: #f1f5f9;
+  --c-muted: #94a3b8;
+  --c-subtle: #64748b;
+  --c-ai: #8b5cf6;
+  --c-success: #22c55e;
+  --c-warning: #f59e0b;
+  --c-danger: #ef4444;
+  --c-glass: rgb(19 25 37 / 0.72);
+  --c-hover: rgb(255 255 255 / 0.05);
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --c-bg: #f3f5f9;
+  --c-nav: #ffffff;
+  --c-column: #e8ecf3;
+  --c-card: #ffffff;
+  --c-elevated: #ffffff;
+  --c-border: rgb(15 23 42 / 0.08);
+  --c-border-strong: rgb(15 23 42 / 0.16);
+  --c-primary: #2563eb;
+  --c-primary-hover: #1d4ed8;
+  --c-text: #0f172a;
+  --c-muted: #475569;
+  --c-subtle: #64748b;
+  --c-ai: #7c3aed;
+  --c-glass: rgb(255 255 255 / 0.8);
+  --c-hover: rgb(15 23 42 / 0.04);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px -16px rgb(15 23 42 / 0.25);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-nav: var(--c-nav);
+  --color-column: var(--c-column);
+  --color-card: var(--c-card);
+  --color-elevated: var(--c-elevated);
+  --color-line: var(--c-border);
+  --color-line-strong: var(--c-border-strong);
+  --color-primary: var(--c-primary);
+  --color-primary-hover: var(--c-primary-hover);
+  --color-fg: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-subtle: var(--c-subtle);
+  --color-ai: var(--c-ai);
+  --color-success: var(--c-success);
+  --color-warning: var(--c-warning);
+  --color-danger: var(--c-danger);
+  --color-glass: var(--c-glass);
+  --color-hover: var(--c-hover);
+  --shadow-card: var(--shadow-card);
+  --radius-card: 14px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter,
+    system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI",
+    Inter, system-ui, sans-serif;
+}
+
+html {
+  font-size: var(--app-font-size, 14px);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--c-primary) 35%, transparent);
+}
+
+/* Dezente Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--c-border-strong);
+  border-radius: 8px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
+
+.glass {
+  background: var(--c-glass);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.animate-fade-in {
+  animation: fade-in 180ms ease-out both;
+}
+.animate-slide-in {
+  animation: slide-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.6);
+}
+[data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator,
+[data-theme="light"] input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: none;
+}

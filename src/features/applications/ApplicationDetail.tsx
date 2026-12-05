@@ -1,0 +1,369 @@
+import {
+  Archive, ArchiveRestore, CalendarClock, Check, ExternalLink, History, ListTodo, Ellipsis, Plus, StickyNote, Trash2, X, Briefcase, FileText,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Appointment, AppointmentKind, ApplicationDetail as Detail, Status, Task } from "@/lib/types";
+import { api } from "@/lib/api";
+import { PRIORITY_LABELS, STATUSES, statusMeta } from "@/lib/domain/status";
+import { fmtDate, fmtDateTime, relativeDays, todayIso } from "@/lib/domain/format";
+import { useData } from "@/lib/useData";
+import { mutate, useApp } from "@/store";
+import {
+  Badge, Button, Dialog, Drawer, DrawerClose, EmptyState, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Select, Spinner, Tabs, Textarea, cn,
+} from "@/components/ui";
+import { ApplicationFields, EMPTY_FORM, formToInput, validateForm, type FormState } from "./ApplicationForm";
+import { CompanyAvatar, MatchBadge } from "./ApplicationCard";
+
+type Tab = "overview" | "job" | "tasks" | "appointments" | "notes" | "history";
+
+function toForm(d: Detail): FormState {
+  return {
+    ...EMPTY_FORM,
+    company_name: d.company_name, position: d.position, location: d.location, remote_type: d.remote_type,
+    employment_type: d.employment_type, career_level: d.career_level, source: d.source, job_url: d.job_url,
+    job_description: d.job_description, salary_min: d.salary_min?.toString() ?? "", salary_max: d.salary_max?.toString() ?? "",
+    salary_currency: d.salary_currency, priority: String(d.priority), applied_on: d.applied_on ?? "", deadline: d.deadline ?? "",
+    contact_name: d.contact_name, contact_email: d.contact_email, contact_phone: d.contact_phone, notes: d.notes,
+  };
+}
+
+export function ApplicationDetailDrawer() {
+  const id = useApp((s) => s.detailId);
+  const openDetail = useApp((s) => s.openDetail);
+  const [tab, setTab] = useState<Tab>("overview");
+  const { data: app, error } = useData(() => (id != null ? api.applicationGet(id) : Promise.resolve(undefined)), [id]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => setTab("overview"), [id]);
+
+  const close = () => openDetail(null);
+  const header = app && (
+    <div className="border-b border-line px-6 pt-5 pb-0">
+      <div className="flex items-start gap-3">
+        <CompanyAvatar name={app.company_name} size={44} />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[1.214rem] leading-tight font-semibold">{app.position}</h2>
+          <p className="mt-0.5 text-muted">{app.company_name}{app.location && ` · ${app.location}`}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <StatusSelect app={app} />
+            <MatchBadge score={app.match_score} />
+            {app.archived && <Badge>Archiviert</Badge>}
+            <Badge>Priorität {PRIORITY_LABELS[app.priority]}</Badge>
+            {app.job_url && (
+              <a href={app.job_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-[0.786rem] text-primary hover:underline">
+                Anzeige <ExternalLink className="size-3" />
+              </a>
+            )}
+          </div>
+        </div>
+        <Menu>
+          <MenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Aktionen"><Ellipsis className="size-4" /></Button></MenuTrigger>
+          <MenuContent>
+            <MenuItem onSelect={() => void mutate(() => api.applicationArchive(app.id, !app.archived), app.archived ? "Wiederhergestellt" : "Archiviert")}>
+              {app.archived ? <><ArchiveRestore className="size-4" /> Wiederherstellen</> : <><Archive className="size-4" /> Archivieren</>}
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem danger onSelect={() => setConfirmDelete(true)}><Trash2 className="size-4" /> Endgültig löschen …</MenuItem>
+          </MenuContent>
+        </Menu>
+        <DrawerClose asChild><Button variant="ghost" size="icon" aria-label="Schließen"><X className="size-4" /></Button></DrawerClose>
+      </div>
+      <Tabs className="mt-4 mb-3" value={tab} onChange={setTab} items={[
+        { id: "overview", label: <><Briefcase className="size-3.5" />Überblick</> },
+        { id: "job", label: <><FileText className="size-3.5" />Stellenanzeige</> },
+        { id: "tasks", label: <><ListTodo className="size-3.5" />Aufgaben {app.open_tasks > 0 && <span className="text-primary">{app.open_tasks}</span>}</> },
+        { id: "appointments", label: <><CalendarClock className="size-3.5" />Termine</> },
+        { id: "notes", label: <><StickyNote className="size-3.5" />Notizen {app.notes_count > 0 && <span className="text-muted">{app.notes_count}</span>}</> },
+        { id: "history", label: <><History className="size-3.5" />Verlauf</> },
+      ]} />
+    </div>
+  );
+
+  return (
+    <Drawer open={id != null} onOpenChange={(o) => !o && close()} title={app ? `${app.position} – ${app.company_name}` : "Bewerbung"} header={header}>
+      {error && <p className="p-6 text-danger">{error}</p>}
+      {!app && !error && <div className="grid h-40 place-items-center"><Spinner /></div>}
+      {app && (
+        <div className="px-6 py-5">
+          {tab === "overview" && <OverviewTab app={app} />}
+          {tab === "job" && <JobTab app={app} />}
+          {tab === "tasks" && <TasksTab appId={app.id} />}
+          {tab === "appointments" && <AppointmentsTab appId={app.id} />}
+          {tab === "notes" && <NotesTab appId={app.id} />}
+          {tab === "history" && <HistoryTab appId={app.id} />}
+        </div>
+      )}
+      {app && (
+        <Dialog open={confirmDelete} onOpenChange={setConfirmDelete} title="Bewerbung löschen?"
+          description="Die Bewerbung wird mit Aufgaben, Terminen, Notizen und Statusverlauf dauerhaft gelöscht. Archivieren behält die Daten für Auswertungen."
+          footer={<>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>Abbrechen</Button>
+            <Button variant="danger" onClick={async () => {
+              const ok = await mutate(() => api.applicationDelete(app.id).then(() => true), "Bewerbung gelöscht");
+              setConfirmDelete(false);
+              if (ok) close();
+            }}>Löschen</Button>
+          </>}>
+          <p className="text-[0.857rem]"><b>{app.position}</b> bei <b>{app.company_name}</b></p>
+        </Dialog>
+      )}
+    </Drawer>
+  );
+}
+
+function StatusSelect({ app }: { app: Detail }) {
+  const meta = statusMeta(app.status);
+  return (
+    <select
+      aria-label="Status ändern"
+      value={app.status}
+      onChange={(e) => {
+        const to = e.target.value as Status;
+        void mutate(() => api.applicationMove(app.id, to, []), `Status: ${statusMeta(to).label}`);
+      }}
+      className="h-6 cursor-pointer rounded-md border-0 px-2 text-[0.75rem] font-semibold outline-none"
+      style={{ background: `color-mix(in srgb, ${meta.color} 18%, transparent)`, color: meta.color }}
+    >
+      {STATUSES.map((s) => <option key={s.id} value={s.id} className="bg-nav text-fg">{s.label}</option>)}
+    </select>
+  );
+}
+
+function OverviewTab({ app }: { app: Detail }) {
+  const [form, setForm] = useState(() => toForm(app));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setForm(toForm(app)), [app]);
+  const dirty = JSON.stringify(form) !== JSON.stringify(toForm(app));
+
+  const save = async () => {
+    const e = validateForm(form);
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setSaving(true);
+    const { job_description: _jd, ...input } = formToInput(form);
+    await mutate(() => api.applicationUpdate(app.id, input), "Gespeichert");
+    setSaving(false);
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-4 gap-3">
+        <Stat label="Erstellt" value={fmtDate(app.created_at)} />
+        <Stat label="Beworben" value={fmtDate(app.applied_on)} />
+        <Stat label="Nächster Termin" value={app.next_appointment ? fmtDateTime(app.next_appointment) : "–"} />
+        <Stat label="Offene Aufgaben" value={String(app.open_tasks)} />
+      </div>
+      <ApplicationFields form={form} set={(p) => setForm((f) => ({ ...f, ...p }))} errors={errors} compact />
+      <div className={cn("sticky bottom-0 flex items-center justify-end gap-2 border-t border-line bg-nav py-3 transition-opacity", !dirty && "pointer-events-none opacity-0")}>
+        <span className="mr-auto text-[0.786rem] text-warning">Ungespeicherte Änderungen</span>
+        <Button variant="ghost" onClick={() => setForm(toForm(app))}>Verwerfen</Button>
+        <Button variant="primary" loading={saving} onClick={save}>Speichern</Button>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-line bg-card px-3 py-2.5">
+      <div className="text-[0.714rem] text-subtle">{label}</div>
+      <div className="mt-0.5 truncate text-[0.857rem] font-medium">{value}</div>
+    </div>
+  );
+}
+
+function JobTab({ app }: { app: Detail }) {
+  const [text, setText] = useState(app.job_description);
+  useEffect(() => setText(app.job_description), [app.job_description]);
+  const dirty = text !== app.job_description;
+  return (
+    <div className="space-y-3">
+      <p className="text-[0.786rem] text-muted">
+        Originaltext der Stellenanzeige. Die strukturierte Extraktion (Aufgaben, Anforderungen, Keywords) folgt mit Quick Apply.
+      </p>
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={22} placeholder="Stellenanzeige einfügen …" className="font-[inherit] text-[0.857rem]" />
+      <div className="flex justify-end gap-2">
+        <span className="mr-auto self-center text-[0.75rem] text-subtle">{text.length.toLocaleString("de-DE")} Zeichen</span>
+        <Button variant="ghost" disabled={!dirty} onClick={() => setText(app.job_description)}>Verwerfen</Button>
+        <Button variant="primary" disabled={!dirty} onClick={() => void mutate(() => api.applicationUpdate(app.id, { job_description: text }), "Stellenanzeige gespeichert")}>Speichern</Button>
+      </div>
+    </div>
+  );
+}
+
+export function TaskList({ tasks, showApp }: { tasks: Task[]; showApp?: (t: Task) => string | null }) {
+  const today = todayIso();
+  return (
+    <ul className="divide-y divide-line">
+      {tasks.map((t) => {
+        const overdue = !t.done && t.due_on != null && t.due_on < today;
+        return (
+          <li key={t.id} className="group flex items-start gap-3 py-2.5">
+            <button
+              type="button"
+              aria-label={t.done ? "Als offen markieren" : "Als erledigt markieren"}
+              onClick={() => void mutate(() => api.update("task", t.id, { done: !t.done }))}
+              className={cn("mt-0.5 grid size-[18px] shrink-0 place-items-center rounded-md border transition-colors", t.done ? "border-success bg-success text-white" : "border-line-strong hover:border-primary")}
+            >
+              {t.done && <Check className="size-3" strokeWidth={3} />}
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className={cn("text-[0.857rem]", t.done && "text-subtle line-through")}>{t.title}</p>
+              <p className="text-[0.75rem] text-subtle">
+                {showApp?.(t) && <span>{showApp(t)} · </span>}
+                {t.due_on ? <span className={cn(overdue && "text-danger")}>Fällig {fmtDate(t.due_on)} ({relativeDays(t.due_on)})</span> : "Ohne Fälligkeit"}
+                {t.priority === 1 && <span className="text-danger"> · Hoch</span>}
+              </p>
+            </div>
+            <button type="button" aria-label="Aufgabe löschen" onClick={() => void mutate(() => api.remove("task", t.id))} className="rounded p-1 text-subtle opacity-0 group-hover:opacity-100 hover:text-danger focus:opacity-100">
+              <Trash2 className="size-3.5" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function TasksTab({ appId }: { appId: number }) {
+  const { data: tasks } = useData(() => api.list("task", { application_id: appId }), [appId]);
+  const [title, setTitle] = useState("");
+  const [due, setDue] = useState("");
+  const [prio, setPrio] = useState("2");
+  const add = async () => {
+    if (!title.trim()) return;
+    const r = await mutate(() => api.create("task", { application_id: appId, title: title.trim(), due_on: due || null, priority: Number(prio) }));
+    if (r) { setTitle(""); setDue(""); }
+  };
+  return (
+    <div className="space-y-4">
+      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Neue Aufgabe, z. B. „Anschreiben finalisieren“" aria-label="Aufgabe" />
+        <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="w-40" aria-label="Fällig am" />
+        <Select value={prio} onChange={(e) => setPrio(e.target.value)} className="w-28" aria-label="Priorität">
+          {[1, 2, 3].map((p) => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+        </Select>
+        <Button type="submit" variant="primary" disabled={!title.trim()}><Plus className="size-4" /></Button>
+      </form>
+      {tasks && tasks.length === 0 && <EmptyState icon={<ListTodo className="size-5" />} title="Keine Aufgaben">Nächste Schritte wie Unterlagen, Nachfassen oder Vorbereitung hier festhalten.</EmptyState>}
+      {tasks && <TaskList tasks={tasks} />}
+    </div>
+  );
+}
+
+const KIND_LABELS: Record<AppointmentKind, string> = { interview: "Interview", deadline: "Frist", preparation: "Vorbereitung", reminder: "Erinnerung", other: "Sonstiges" };
+
+export function AppointmentRow({ a, sub }: { a: Appointment; sub?: string | null }) {
+  const d = new Date(a.starts_at);
+  return (
+    <div className="flex items-center gap-3 py-2.5">
+      <div className="grid w-12 shrink-0 place-items-center rounded-xl bg-ai/12 py-1.5 text-ai">
+        <span className="text-[0.643rem] uppercase">{d.toLocaleDateString("de-DE", { month: "short" })}</span>
+        <span className="text-[1.071rem] leading-none font-semibold">{d.getDate()}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[0.857rem] font-medium">{a.title}</p>
+        <p className="truncate text-[0.75rem] text-subtle">
+          {KIND_LABELS[a.kind]} · {d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
+          {a.location && ` · ${a.location}`}{sub && ` · ${sub}`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function AppointmentsTab({ appId }: { appId: number }) {
+  const { data: appts } = useData(() => api.list("appointment", { application_id: appId }), [appId]);
+  const [draft, setDraft] = useState({ title: "", kind: "interview" as AppointmentKind, starts_at: "", ends_at: "", location: "" });
+  const valid = draft.title.trim() && draft.starts_at && (!draft.ends_at || draft.ends_at > draft.starts_at);
+  const add = async () => {
+    if (!valid) return;
+    const r = await mutate(() => api.create("appointment", { ...draft, application_id: appId, title: draft.title.trim(), ends_at: draft.ends_at || null }), "Termin gespeichert");
+    if (r) setDraft({ title: "", kind: "interview", starts_at: "", ends_at: "", location: "" });
+  };
+  return (
+    <div className="space-y-4">
+      <form className="grid grid-cols-2 gap-3 rounded-xl border border-line bg-card p-4" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+        <Field label="Titel">{(id) => <Input id={id} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="z. B. Erstgespräch mit HR" />}</Field>
+        <Field label="Art">
+          {(id) => (
+            <Select id={id} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as AppointmentKind })}>
+              {Object.entries(KIND_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Select>
+          )}
+        </Field>
+        <Field label="Beginn">{(id) => <Input id={id} type="datetime-local" value={draft.starts_at} onChange={(e) => setDraft({ ...draft, starts_at: e.target.value })} />}</Field>
+        <Field label="Ende (optional)" hint={draft.ends_at && draft.starts_at && draft.ends_at <= draft.starts_at ? <span className="text-danger">Ende muss nach Beginn liegen</span> : undefined}>
+          {(id) => <Input id={id} type="datetime-local" value={draft.ends_at} onChange={(e) => setDraft({ ...draft, ends_at: e.target.value })} />}
+        </Field>
+        <Field label="Ort / Link" className="col-span-2">{(id) => <Input id={id} value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} placeholder="Adresse oder Videokonferenz" />}</Field>
+        <div className="col-span-2 flex justify-end"><Button type="submit" variant="primary" disabled={!valid}><Plus className="size-4" /> Termin hinzufügen</Button></div>
+      </form>
+      {appts && appts.length === 0 && <EmptyState icon={<CalendarClock className="size-5" />} title="Keine Termine" />}
+      <div className="divide-y divide-line">
+        {appts?.map((a) => (
+          <div key={a.id} className="group flex items-center">
+            <div className="flex-1"><AppointmentRow a={a} /></div>
+            <button type="button" aria-label="Termin löschen" onClick={() => void mutate(() => api.remove("appointment", a.id))} className="rounded p-1 text-subtle opacity-0 group-hover:opacity-100 hover:text-danger focus:opacity-100">
+              <Trash2 className="size-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="text-[0.75rem] text-subtle">Termine werden lokal gespeichert. Kalenderansichten, ICS-Import/-Export und Google-Kalender folgen in Phase 4.</p>
+    </div>
+  );
+}
+
+function NotesTab({ appId }: { appId: number }) {
+  const { data: notes } = useData(() => api.list("note", { application_id: appId }), [appId]);
+  const [body, setBody] = useState("");
+  const add = async () => {
+    if (!body.trim()) return;
+    const r = await mutate(() => api.create("note", { application_id: appId, body: body.trim() }));
+    if (r) setBody("");
+  };
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Notiz, z. B. Gesprächseindrücke, Gehaltsrahmen, Rückfragen …" rows={3}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void add(); }} aria-label="Neue Notiz" />
+        <div className="flex justify-end"><Button variant="primary" size="sm" disabled={!body.trim()} onClick={add}>Notiz speichern <span className="text-white/60">Strg+Enter</span></Button></div>
+      </div>
+      {notes && notes.length === 0 && <EmptyState icon={<StickyNote className="size-5" />} title="Noch keine Notizen" />}
+      {notes?.map((n) => (
+        <div key={n.id} className="group rounded-xl border border-line bg-card p-3.5">
+          <div className="mb-1.5 flex items-center justify-between text-[0.75rem] text-subtle">
+            {fmtDateTime(n.created_at)}
+            <button type="button" aria-label="Notiz löschen" onClick={() => void mutate(() => api.remove("note", n.id))} className="opacity-0 group-hover:opacity-100 hover:text-danger focus:opacity-100"><Trash2 className="size-3.5" /></button>
+          </div>
+          <p className="text-[0.857rem] whitespace-pre-wrap">{n.body}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SOURCE_LABELS = { manual: "manuell", rule: "Regel", workflow: "Workflow", import: "Import" } as const;
+
+function HistoryTab({ appId }: { appId: number }) {
+  const { data: hist } = useData(() => api.list("status_history", { application_id: appId }), [appId]);
+  if (!hist) return <Spinner />;
+  return (
+    <ol className="relative ml-2 border-l border-line-strong">
+      {[...hist].reverse().map((h) => {
+        const to = statusMeta(h.to_status);
+        return (
+          <li key={h.id} className="mb-5 ml-5">
+            <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full ring-4 ring-nav" style={{ background: to.color }} />
+            <p className="text-[0.857rem]">
+              {h.from_status ? <>{statusMeta(h.from_status).label} → <b style={{ color: to.color }}>{to.label}</b></> : <>Angelegt als <b style={{ color: to.color }}>{to.label}</b></>}
+            </p>
+            <p className="text-[0.75rem] text-subtle">{fmtDateTime(h.changed_at)} · {SOURCE_LABELS[h.source]}</p>
+            {h.note && h.note !== "Bewerbung angelegt" && <p className="mt-1 text-[0.786rem] text-muted">{h.note}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

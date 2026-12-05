@@ -1,0 +1,252 @@
+import {
+  Bell, Bot, CalendarDays, ChartColumn, CircleAlert, CircleCheck, CircleX, Compass, Cpu, FileText, Info, Inbox,
+  LayoutDashboard, MessagesSquare, Plus, Settings, SquareKanban, UserRound, Workflow,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { api } from "@/lib/api";
+import { reminders } from "@/lib/domain/kpis";
+import { fmtBytes, fmtDate, fmtDateTime } from "@/lib/domain/format";
+import { useData, usePolling } from "@/lib/useData";
+import { useApp, type Page } from "@/store";
+import { Button, Menu, MenuContent, MenuTrigger, Tooltip, cn } from "./ui";
+import * as RMenu from "@radix-ui/react-dropdown-menu";
+
+interface NavItem {
+  id: Page;
+  label: string;
+  icon: ReactNode;
+  /** Phase, in der der Bereich umgesetzt wird (nur bei noch nicht verfügbaren Bereichen). */
+  phase?: number;
+}
+
+export const NAV: NavItem[] = [
+  { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard /> },
+  { id: "applications", label: "Applications", icon: <SquareKanban /> },
+  { id: "discovery", label: "Job Discovery", icon: <Compass />, phase: 4 },
+  { id: "profile", label: "My Profile", icon: <UserRound /> },
+  { id: "documents", label: "Document Studio", icon: <FileText />, phase: 2 },
+  { id: "inbox", label: "Inbox", icon: <Inbox />, phase: 4 },
+  { id: "interview", label: "Interview Center", icon: <MessagesSquare />, phase: 6 },
+  { id: "calendar", label: "Calendar", icon: <CalendarDays />, phase: 4 },
+  { id: "workflows", label: "Workflow Center", icon: <Workflow />, phase: 5 },
+  { id: "analytics", label: "Analytics", icon: <ChartColumn />, phase: 7 },
+  { id: "settings", label: "Settings", icon: <Settings /> },
+];
+
+export function Sidebar() {
+  const page = useApp((s) => s.page);
+  const navigate = useApp((s) => s.navigate);
+  return (
+    <aside className="flex w-[232px] shrink-0 flex-col border-r border-line bg-nav">
+      <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
+        <img src="/icon.svg" alt="" className="size-8" />
+        <div>
+          <div className="text-[1rem] font-semibold tracking-tight">CAREER OS</div>
+          <div className="text-[0.714rem] text-subtle">Personal Career Operating System</div>
+        </div>
+      </div>
+      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3" aria-label="Hauptnavigation">
+        {NAV.map((item) => {
+          const disabled = item.phase != null;
+          const active = page === item.id;
+          const btn = (
+            <button
+              key={item.id}
+              type="button"
+              disabled={disabled}
+              aria-current={active ? "page" : undefined}
+              onClick={() => navigate(item.id)}
+              className={cn(
+                "group flex h-9 w-full items-center gap-3 rounded-[10px] px-3 text-left text-[0.893rem] transition-colors [&_svg]:size-[18px]",
+                active ? "bg-primary/14 text-fg font-medium [&_svg]:text-primary" : "text-muted hover:bg-hover hover:text-fg",
+                disabled && "cursor-not-allowed opacity-45 hover:bg-transparent hover:text-muted",
+              )}
+            >
+              {item.icon}
+              <span className="flex-1 truncate">{item.label}</span>
+              {disabled && <span className="rounded bg-hover px-1.5 py-0.5 text-[0.643rem] text-subtle">P{item.phase}</span>}
+            </button>
+          );
+          return disabled ? (
+            <Tooltip key={item.id} side="right" content={`Noch nicht verfügbar – geplant für Phase ${item.phase}`}>
+              <span>{btn}</span>
+            </Tooltip>
+          ) : (
+            btn
+          );
+        })}
+      </nav>
+      <ResourceMonitor />
+    </aside>
+  );
+}
+
+function Meter({ label, value, max, text }: { label: string; value: number; max: number; text: string }) {
+  const ratio = max > 0 ? value / max : 0;
+  const color = ratio > 0.9 ? "var(--c-danger)" : ratio > 0.75 ? "var(--c-warning)" : "var(--c-primary)";
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-[0.714rem]">
+        <span className="text-subtle">{label}</span>
+        <span className="tabular-nums text-muted">{text}</span>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-line-strong/60">
+        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.min(100, ratio * 100)}%`, background: color }} />
+      </div>
+    </div>
+  );
+}
+
+/** Ressourcenmonitor (RAM, CPU, App, Datenbank, Speicherplatz) – fragt alle 5 s ab, nur bei sichtbarem Fenster. */
+function ResourceMonitor() {
+  const stats = usePolling(() => api.systemStats(), 5000);
+  if (!stats) return null;
+  const preview = api.kind === "preview";
+  return (
+    <div className="m-3 space-y-2.5 rounded-xl border border-line bg-bg/40 p-3">
+      <div className="flex items-center gap-1.5 text-[0.714rem] font-medium tracking-wide text-subtle uppercase">
+        <Cpu className="size-3.5" /> Ressourcen
+      </div>
+      {preview ? (
+        <p className="text-[0.714rem] text-subtle">Systemwerte nur in der Desktop-App.</p>
+      ) : (
+        <>
+          <Meter label="RAM" value={stats.used_memory} max={stats.total_memory} text={`${fmtBytes(stats.used_memory)} / ${fmtBytes(stats.total_memory)}`} />
+          <Meter label="CPU" value={stats.cpu_usage} max={100} text={`${Math.round(stats.cpu_usage)} %`} />
+          <div className="flex justify-between text-[0.714rem] text-subtle">
+            <span>App {fmtBytes(stats.app_memory)}</span>
+            <span>DB {fmtBytes(stats.db_size)}</span>
+          </div>
+          {stats.disk_free != null && (
+            <div className="text-[0.714rem] text-subtle">Speicher frei: {fmtBytes(stats.disk_free)}</div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Topbar({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  const setNew = useApp((s) => s.setNewApplicationOpen);
+  return (
+    <header className="glass sticky top-0 z-20 flex h-16 shrink-0 items-center gap-4 border-b border-line px-7">
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-[1.286rem] font-semibold">{title}</h1>
+        {subtitle && <p className="truncate text-[0.786rem] text-muted">{subtitle}</p>}
+      </div>
+      {actions}
+      <AiStatus />
+      <Notifications />
+      <Button variant="primary" size="sm" onClick={() => setNew(true)}>
+        <Plus className="size-4" /> Bewerbung
+      </Button>
+    </header>
+  );
+}
+
+function AiStatus() {
+  const status = usePolling(() => api.ollamaStatus(), 30000);
+  const ok = status?.reachable;
+  return (
+    <Tooltip
+      content={
+        ok ? (
+          <div>
+            <div className="font-medium">Ollama verbunden (v{status?.version ?? "?"})</div>
+            <div className="text-muted">{status?.models.length ? status.models.map((m) => m.name).join(", ") : "Keine Modelle installiert"}</div>
+          </div>
+        ) : (
+          <div>
+            <div className="font-medium">Lokale KI nicht verbunden</div>
+            <div className="text-muted">Ollama ist optional. Alle Kernfunktionen arbeiten ohne KI.</div>
+          </div>
+        )
+      }
+    >
+      <div className="flex h-8 items-center gap-2 rounded-full border border-line bg-bg/40 px-3 text-[0.786rem] text-muted">
+        <Bot className={cn("size-4", ok ? "text-ai" : "text-subtle")} />
+        <span>{status == null ? "KI …" : ok ? "KI lokal" : "KI offline"}</span>
+        <span className={cn("size-1.5 rounded-full", ok ? "bg-success" : "bg-subtle")} />
+      </div>
+    </Tooltip>
+  );
+}
+
+const REMINDER_LABEL = {
+  task_overdue: "Überfällige Aufgabe",
+  task_today: "Heute fällig",
+  appointment: "Termin",
+  deadline: "Bewerbungsfrist",
+} as const;
+
+function Notifications() {
+  const openDetail = useApp((s) => s.openDetail);
+  const { data } = useData(async () => {
+    const [tasks, appts, apps] = await Promise.all([
+      api.list("task", { done: false }),
+      api.list("appointment"),
+      api.applicationOverview(false),
+    ]);
+    return reminders(tasks, appts, apps);
+  });
+  const items = data ?? [];
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Benachrichtigungen (${items.length})`} className="relative">
+          <Bell className="size-[18px]" />
+          {items.length > 0 && (
+            <span className="absolute top-0.5 right-0.5 grid min-w-4 place-items-center rounded-full bg-danger px-1 text-[0.643rem] font-semibold text-white">
+              {items.length}
+            </span>
+          )}
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        <div className="w-80 p-1">
+          <div className="px-2 pt-1 pb-2 text-[0.786rem] font-semibold">Benachrichtigungen</div>
+          {items.length === 0 && <p className="px-2 pb-2 text-[0.786rem] text-muted">Keine fälligen Aufgaben, Termine oder Fristen.</p>}
+          {items.map((r, i) => (
+            <RMenu.Item
+              key={i}
+              onSelect={() => r.applicationId != null && openDetail(r.applicationId)}
+              className="flex cursor-default gap-2.5 rounded-lg px-2 py-2 outline-none data-[highlighted]:bg-hover"
+            >
+              <span className={cn("mt-1 size-2 shrink-0 rounded-full", r.kind === "task_overdue" ? "bg-danger" : r.kind === "appointment" ? "bg-ai" : "bg-warning")} />
+              <span className="min-w-0">
+                <span className="block text-[0.714rem] text-subtle">{REMINDER_LABEL[r.kind]} · {r.kind === "appointment" ? fmtDateTime(r.when) : fmtDate(r.when)}</span>
+                <span className="block truncate text-[0.857rem]">{r.title}</span>
+              </span>
+            </RMenu.Item>
+          ))}
+        </div>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+export function Toasts() {
+  const toasts = useApp((s) => s.toasts);
+  const dismiss = useApp((s) => s.dismissToast);
+  return (
+    <div className="pointer-events-none fixed right-5 bottom-5 z-[60] flex w-96 flex-col gap-2" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} role="status" onClick={() => dismiss(t.id)}
+          className="glass pointer-events-auto flex items-start gap-2.5 rounded-xl border border-line-strong px-4 py-3 text-[0.857rem] shadow-2xl animate-fade-in">
+          {t.kind === "success" ? <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" /> : t.kind === "error" ? <CircleX className="mt-0.5 size-4 shrink-0 text-danger" /> : <Info className="mt-0.5 size-4 shrink-0 text-primary" />}
+          <span className="break-words">{t.message}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function PreviewBanner() {
+  if (api.kind !== "preview") return null;
+  return (
+    <div className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-7 py-1.5 text-[0.786rem] text-warning">
+      <CircleAlert className="size-3.5" />
+      Browser-Vorschau: Daten liegen nur im localStorage dieses Browsers. Die Desktop-App speichert in SQLite.
+    </div>
+  );
+}
