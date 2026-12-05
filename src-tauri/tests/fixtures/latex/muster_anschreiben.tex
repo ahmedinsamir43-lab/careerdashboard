@@ -1,0 +1,54 @@
+% Fiktives Muster (Testdaten): KOMA-Brief einer früheren Bewerbung – gleiche Struktur wie ein
+% typisches LaTeX-Anschreiben (Du-Form). Person, Firmen und Inhalte sind erfunden.
+\documentclass[
+    fontsize=10.5pt,
+    paper=a4,
+    parskip=half,
+    fromalign=right,
+    fromphone=on,
+    fromemail=on,
+    backaddress=false,
+    addrfield=true,
+    DIV=16
+]{scrlttr2}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+
+% --- POSITIONIERUNG & ABSTÄNDE ---
+\setplength{firstheadvpos}{10mm}
+\setplength{toaddrheight}{32mm}
+\setplength{refvpos}{64mm}
+\setplength{subjectbeforevskip}{12mm}
+\setplength{subjectaftervskip}{5mm}
+\setplength{sigindent}{0mm}
+\renewcommand*{\raggedsignature}{\raggedright}
+\emergencystretch=2em
+
+% --- ABSENDERDATEN ---
+\setkomavar{fromname}{Jonas Beispiel}
+\setkomavar{fromaddress}{Musterweg 12\\12345 Beispielstadt}
+\setkomavar{fromphone}{0000 0000000}
+\setkomavar{fromemail}{jonas@example.org}
+\setkomavar{place}{Beispielstadt}
+\setkomavar{date}{4. Dezember 2026}
+\setkomavar{subject}{Bewerbung als Junior Disponent \& Prozessentwickler (m/w/d)}
+
+\begin{document}
+\begin{letter}{
+    Lagerwerk c/o Hansa Logistik GmbH \\
+    Hafenstraße 1--3 \\
+    00000 Hafenstadt
+}
+\opening{Liebes Lagerwerk-Team,}
+
+eine Disposition ist nur so gut wie die Menschen, die täglich mit ihr arbeiten. Deshalb möchte ich die Einführung eures neuen Systems bei Lagerwerk mitgestalten.
+
+Bei der Werkhof Logistik GmbH habe ich Transporte mit Speditionen abgestimmt und wöchentliche Auswertungen mit Excel und SQL erstellt.
+
+Englisch beherrsche ich auf C1-Niveau. Ich kann zum 1. Februar 2027 starten und freue mich auf ein Gespräch.
+
+\closing{Viele Grüße}
+\end{letter}
+\end{document}

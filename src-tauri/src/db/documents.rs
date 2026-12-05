@@ -84,6 +84,34 @@ pub fn work_files(conn: &Connection, document_id: i64) -> AppResult<Vec<WorkFile
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Art eines importierten LaTeX-Dokuments: Brief (KOMA `scrlttr2`, `letter`-Umgebung) oder Lebenslauf.
+pub fn detect_kind(source: &str) -> &'static str {
+    let code: String = source.lines().map(|l| l.split('%').next().unwrap_or("")).collect::<Vec<_>>().join("\n");
+    if ["{scrlttr2}", "{letter}", "\\opening{", "{dinbrief}"].iter().any(|m| code.contains(m)) {
+        "cover_letter"
+    } else {
+        "cv"
+    }
+}
+
+/// Legt ein importiertes LaTeX-Projekt als Master-Dokument an (noch nicht freigegeben).
+pub fn import_project(conn: &mut Connection, title: &str, kind: &str, project: &ZipProject) -> AppResult<i64> {
+    if !["cv", "cover_letter", "motivation", "project_profile"].contains(&kind) {
+        return validation(format!("Unbekannte Dokumentart: {kind}"));
+    }
+    let tx = conn.transaction()?;
+    tx.execute(
+        "INSERT INTO documents (title, kind, is_master, mode, latex_source, trusted) VALUES (?1, ?2, 1, 'latex', ?3, 0)",
+        (title, kind, &project.main_source),
+    )?;
+    let id = tx.last_insert_rowid();
+    for (name, data) in &project.files {
+        put_asset(&tx, id, name, data)?;
+    }
+    tx.commit()?;
+    Ok(id)
+}
+
 /// Ergebnis eines ZIP-Imports: Hauptdatei + übrige Dateien.
 pub struct ZipProject {
     pub main_name: String,

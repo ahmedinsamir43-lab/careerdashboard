@@ -1312,7 +1312,7 @@ export interface BundleRow {
 export interface BundleBuild { pages: number; size: number; parts: { title: string; pages: number; start_page: number }[]; warnings: string[] }
 
 // ----------------------------------------------------------------------------- An Anzeige anpassen
-export type TailorChangeKind = "placeholder" | "date" | "reorder_bullets" | "reorder_skills" | "add_skill" | "old_company" | "old_position";
+export type TailorChangeKind = "placeholder" | "date" | "reorder_bullets" | "reorder_skills" | "add_skill" | "old_company" | "old_position" | "subject" | "recipient" | "opening";
 export interface TailorChange { id: string; kind: TailorChangeKind; label: string; before: string[]; after: string[]; default: boolean }
 export interface TailorPlan {
   document_id: number;

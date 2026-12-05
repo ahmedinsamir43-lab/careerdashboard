@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, HashSet};
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Change {
     pub id: String,
-    /// placeholder | date | reorder_bullets | reorder_skills | add_skill | old_company | old_position
+    /// placeholder | date | subject | recipient | opening | reorder_bullets | reorder_skills | add_skill | old_company | old_position
     pub kind: String,
     pub label: String,
     pub before: Vec<String>,
@@ -138,11 +138,44 @@ fn canonical(name: &str) -> Option<&'static str> {
 
 fn format_date(d: chrono::NaiveDate, en: bool) -> String {
     if en {
-        const M: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        format!("{} {} {}", d.day(), M[d.month0() as usize], d.year())
+        format!("{} {} {}", d.day(), MONTHS[d.month0() as usize], d.year())
     } else {
         d.format("%d.%m.%Y").to_string()
     }
+}
+
+const MONATE: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/// Heutiges Datum in der Schreibweise des bisherigen Datums („4. Dezember 2026“, „04.12.2026“,
+/// „December 4, 2026“, „4 December 2026“). None, wenn der Text kein Datum ist oder schon stimmt.
+fn redate(old: &str, d: chrono::NaiveDate) -> Option<String> {
+    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^(?:(\d{1,2})\.(\d{1,2})\.(\d{4})|(\d{1,2})\.? ?(\p{L}+) (\d{4})|(\p{L}+) (\d{1,2}), (\d{4}))$").unwrap()
+    });
+    let t = old.trim();
+    let c = RE.captures(t)?;
+    let m = d.month0() as usize;
+    let new = if let Some(day) = c.get(1) {
+        let short = day.as_str().len() == 1 && c[2].len() == 1;
+        if short { format!("{}.{}.{}", d.day(), d.month(), d.year()) } else { d.format("%d.%m.%Y").to_string() }
+    } else if let Some(name) = c.get(5) {
+        let n = name.as_str();
+        if MONATE.iter().any(|x| x.eq_ignore_ascii_case(n)) || n.eq_ignore_ascii_case("Maerz") {
+            format!("{}. {} {}", d.day(), MONATE[m], d.year())
+        } else if MONTHS.iter().any(|x| x.eq_ignore_ascii_case(n)) {
+            format!("{} {} {}", d.day(), MONTHS[m], d.year())
+        } else {
+            return None;
+        }
+    } else {
+        let n = &c[7];
+        if !MONTHS.iter().any(|x| x.eq_ignore_ascii_case(n)) {
+            return None;
+        }
+        format!("{} {}, {}", MONTHS[m], d.day(), d.year())
+    };
+    (new != t).then_some(new)
 }
 
 /// Maskiert Sonderzeichen für LaTeX-Quelltext.
@@ -217,6 +250,12 @@ impl Relevance {
         if contains_term(&self.job_lower, core) {
             return true;
         }
+        // „MS Office (Excel, Word)“: zählt, wenn die Anzeige einen der Klammerbegriffe nennt
+        if let (Some(a), Some(b)) = (item.find('('), item.rfind(')')) {
+            if a < b && item[a + 1..b].split([',', '/']).map(str::trim).any(|x| x.chars().count() >= 2 && contains_term(&self.job_lower, x)) {
+                return true;
+            }
+        }
         skills.iter().any(|(n, _, kw)| n.eq_ignore_ascii_case(core) && kw.iter().any(|k| contains_term(&self.job_lower, k)))
     }
 }
@@ -248,12 +287,35 @@ fn split_list(s: &str) -> Option<(String, &'static str, Vec<String>, String)> {
         Some(i) if body[..i].chars().count() <= 40 && !SEPARATORS.iter().any(|sep| body[..i].contains(sep)) => (body[..i + 2].to_string(), &body[i + 2..]),
         _ => (String::new(), body),
     };
-    let sep = SEPARATORS.iter().max_by_key(|sep| rest.matches(*sep).count()).copied()?;
-    let items: Vec<String> = rest.split(sep).map(|x| x.trim().to_string()).collect();
+    let sep = SEPARATORS.iter().max_by_key(|sep| split_top(rest, sep).len()).copied()?;
+    let items: Vec<String> = split_top(rest, sep).into_iter().map(|x| x.trim().to_string()).collect();
     if items.len() < 3 || items.iter().any(|x| x.is_empty() || x.chars().count() > 60) {
         return None;
     }
     Some((prefix, sep, items, trail.to_string()))
+}
+
+/// Teilt nur außerhalb von Klammern: „SAP (SD, MM), Excel“ → [„SAP (SD, MM)“, „Excel“].
+fn split_top<'s>(s: &'s str, sep: &str) -> Vec<&'s str> {
+    let mut out = Vec::new();
+    let (mut depth, mut start, mut i) = (0i32, 0, 0);
+    let b = s.as_bytes();
+    while i < s.len() {
+        match b[i] {
+            b'(' | b'[' => depth += 1,
+            b')' | b']' => depth -= 1,
+            _ if depth <= 0 && b[i..].starts_with(sep.as_bytes()) => {
+                out.push(&s[start..i]);
+                i += sep.len();
+                start = i;
+                continue;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(&s[start..]);
+    out
 }
 
 fn is_skills_heading(h: &str) -> bool {
@@ -281,6 +343,8 @@ struct Run<'a> {
     /// Kenntnislisten (Pfad, erkannte Kategorie) – Ziel für ergänzte Profil-Skills
     /// Ziele für Ergänzungen: (Pfad, Kategorie, Aufzählung statt Komma-Liste)
     targets: Vec<(String, Option<String>, bool)>,
+    /// Aus dem LaTeX-Briefmuster erkannte frühere Bewerbung: (Name im Quelltext, Ersatz, Art)
+    origin: Vec<(String, String, &'static str)>,
 }
 
 impl Run<'_> {
@@ -344,6 +408,7 @@ impl Run<'_> {
             .iter()
             .map(|c| (c.clone(), self.inp.company.clone(), "old_company"))
             .chain(self.inp.other_positions.iter().map(|p| (p.clone(), self.inp.position.clone(), "old_position")))
+            .chain(self.origin.iter().cloned())
             .collect();
         for (old, new, kind) in pairs {
             if old.trim().is_empty() || new.trim().is_empty() || old.eq_ignore_ascii_case(&new) {
@@ -354,14 +419,21 @@ impl Run<'_> {
                 continue;
             }
             let re = regex::Regex::new(&format!(r"(?i)(^|[^\p{{L}}\p{{N}}]){}($|[^\p{{L}}\p{{N}}])", regex::escape(&old))).unwrap();
-            let what = if kind == "old_company" { "Unternehmen" } else { "Position" };
+            let from_template = kind.starts_with("tpl_");
+            let what = if kind.ends_with("company") { "Unternehmen" } else { "Position" };
+            let shown = if from_template { latex_plain(&old) } else { old.clone() };
             let c = Change {
                 id: format!("{kind}:{}", old.to_lowercase()),
-                kind: kind.into(),
-                label: format!("{what} „{old}“ aus einer früheren Bewerbung durch „{new}“ ersetzen?"),
-                before: vec![old.clone()],
+                kind: if kind.ends_with("company") { "old_company" } else { "old_position" }.into(),
+                label: if from_template {
+                    format!("{what} „{shown}“ aus der Musterbewerbung im Text durch „{new}“ ersetzen")
+                } else {
+                    format!("{what} „{old}“ aus einer früheren Bewerbung durch „{new}“ ersetzen?")
+                },
+                before: vec![shown],
                 after: vec![new.clone()],
-                default: false,
+                // Name der Musterfirma im Brieftext ist sicher falsch → vorausgewählt; Position nicht (Satzbau)
+                default: kind == "tpl_company",
             };
             if self.push(c) {
                 let rep = if latex { latex_escape(&new) } else { new.clone() };
@@ -566,6 +638,9 @@ fn add_skills(run: &mut Run, content: &mut Value, doc_lower: &str) {
 /// LaTeX-Projekt: einfache itemize-Umgebungen (ohne Verschachtelung) nach Bezug sortieren.
 fn latex_bullets(run: &mut Run, src: &str) -> String {
     let re = regex::Regex::new(r"(?s)(\\begin\{itemize\}(?:\[[^\]]*\])?)(.*?)(\\end\{itemize\})").unwrap();
+    let sec_re = regex::Regex::new(r"\\(?:sub)?section\*?\{((?:[^{}]|\{[^{}]*\})*)\}").unwrap();
+    let sections: Vec<(usize, String)> = sec_re.captures_iter(src).map(|c| (c.get(0).unwrap().start(), latex_plain(&c[1]))).collect();
+    let doc_plain_lower = latex_plain(src).to_lowercase();
     let mut out = String::new();
     let mut last = 0;
     for (n, cap) in re.captures_iter(src).enumerate() {
@@ -573,6 +648,17 @@ fn latex_bullets(run: &mut Run, src: &str) -> String {
         let b = body.as_str();
         if b.contains("\\begin{") {
             continue;
+        }
+        let section = sections.iter().rev().find(|(p, _)| *p < body.start()).map(|(_, t)| t.as_str()).unwrap_or("");
+        if is_skills_heading(section) {
+            if let Some(res) = latex_skills(run, n, b, &doc_plain_lower) {
+                if let Some(nb) = res {
+                    out.push_str(&src[last..body.start()]);
+                    out.push_str(&nb);
+                    last = body.end();
+                }
+                continue;
+            }
         }
         let Some(first) = b.find("\\item") else { continue };
         let head = &b[..first];
@@ -591,8 +677,8 @@ fn latex_bullets(run: &mut Run, src: &str) -> String {
             id: format!("bullets:tex{n}"),
             kind: "reorder_bullets".into(),
             label: format!("Stichpunkte (Liste {}) nach Bezug zur Anzeige ordnen", n + 1),
-            before: texts.iter().map(|t| short(t)).collect(),
-            after: order.iter().map(|i| short(&texts[*i])).collect(),
+            before: texts.iter().map(|t| short(&latex_display(t))).collect(),
+            after: order.iter().map(|i| short(&latex_display(&texts[*i]))).collect(),
             default: true,
         };
         if run.push(c) {
@@ -607,15 +693,311 @@ fn latex_bullets(run: &mut Run, src: &str) -> String {
     out
 }
 
+/// LaTeX-Stichpunkt lesbar anzeigen (Auszeichnungen entfernt).
+fn latex_display(s: &str) -> String {
+    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\\(?:textbf|textit|emph|underline|textsc)\{([^{}]*)\}").unwrap());
+    latex_plain(&RE.replace_all(s, "$1")).replace("\\,", " ").replace("$\\cdot$", "·")
+}
+
+/// LaTeX-Quelltext → lesbarer Text für Vergleiche (nur einfache Maskierungen).
+fn latex_plain(s: &str) -> String {
+    s.replace("\\&", "&").replace("\\#", "#").replace("\\%", "%").replace("\\_", "_").replace("\\$", "$").replace("--", "–").replace('~', " ")
+}
+
+/// Kurzname ohne Rechtsform und c/o-Zusatz („SupplyX c/o Otto GmbH“ → „SupplyX“, „Nordlicht Analytics GmbH“ → „Nordlicht Analytics“).
+pub fn short_company(name: &str) -> String {
+    const LEGAL: &[&str] = &["gmbh", "ag", "se", "kg", "kgaa", "ug", "mbh", "ohg", "gbr", "inc", "ltd", "llc", "plc", "e.v", "c/o"];
+    let words: Vec<&str> = name.split_whitespace().collect();
+    let mut out: Vec<&str> = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        let l = w.to_lowercase();
+        let l = l.trim_end_matches([',', '.']);
+        let co = (*w == "&" || *w == "\\&") && words.get(i + 1).is_some_and(|n| n.to_lowercase().starts_with("co"));
+        if (i > 0 && LEGAL.contains(&l)) || co || l == "c/o" {
+            break;
+        }
+        out.push(w);
+    }
+    let s = out.join(" ").trim_end_matches([',', ' ', '-']).to_string();
+    if s.is_empty() { name.trim().to_string() } else { s }
+}
+
+/// Inhalt des ersten (nicht auskommentierten) `head{…}`; Rückgabe: Bytebereich des Inhalts.
+fn macro_arg(src: &str, head: &str) -> Option<(usize, usize)> {
+    let mut from = 0;
+    while let Some(off) = src[from..].find(head) {
+        let at = from + off;
+        from = at + head.len();
+        let line_start = src[..at].rfind('\n').map_or(0, |i| i + 1);
+        let before = &src[line_start..at];
+        if before.char_indices().any(|(i, c)| c == '%' && !before[..i].ends_with('\\')) {
+            continue;
+        }
+        let rest = &src[from..];
+        let open = from + (rest.len() - rest.trim_start().len());
+        if !src[open..].starts_with('{') {
+            continue;
+        }
+        let mut depth = 0;
+        let mut prev = ' ';
+        for (i, c) in src[open..].char_indices() {
+            match c {
+                '{' if prev != '\\' => depth += 1,
+                '}' if prev != '\\' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some((open + 1, open + i));
+                    }
+                }
+                _ => {}
+            }
+            prev = if prev == '\\' && c == '\\' { ' ' } else { c };
+        }
+        return None;
+    }
+    None
+}
+
+fn opening_regex() -> &'static regex::Regex {
+    static RE: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)^(\s*(?:liebes?|hallo(?: liebes?)?|hi|hello|dear)\s+)(.+?)([- ]team\b.*)$").unwrap());
+    &RE
+}
+
+fn subject_regex() -> &'static regex::Regex {
+    static RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"(?i)^(\s*(?:bewerbung (?:als|um die stelle als|für die stelle als|für die position(?: als)?)|application for(?: the position of| the role of| the position as)?)\s+)(.+?)(\s*)$").unwrap()
+    });
+    &RE
+}
+
+/// LaTeX-Brief (KOMA-Script `scrlttr2`, auch `\begin{letter}` der Standardklasse): Datum, Betreff,
+/// Empfänger und Anrede auf die neue Bewerbung umstellen; Namen der Musterbewerbung merken.
+fn latex_letter(run: &mut Run, src: &str) -> String {
+    let inp = run.inp;
+    let mut s = src.to_string();
+    let has_ph = |t: &str| placeholder_regex().is_match(t);
+    let new_short = short_company(&inp.company);
+    let same_company = |old: &str| crate::inbox::company_key(&latex_plain(old)) == crate::inbox::company_key(&inp.company);
+
+    // Herkunft (vor allen Änderungen bestimmen)
+    let mut origin: Vec<(String, String, &'static str)> = Vec::new();
+    if let Some((a, b)) = macro_arg(&s, "\\begin{letter}") {
+        let first = s[a..b].split("\\\\").map(str::trim).find(|l| !l.is_empty()).unwrap_or("").to_string();
+        let first = short_company(&first);
+        if first.chars().count() >= 3 && !has_ph(&first) && !first.contains('\\') && !same_company(&first) && !inp.company.trim().is_empty() {
+            origin.push((first, new_short.clone(), "tpl_company"));
+        }
+    }
+    if let Some((a, b)) = macro_arg(&s, "\\opening") {
+        if let Some(c) = opening_regex().captures(&s[a..b]) {
+            let name = c[2].trim().to_string();
+            if name.chars().count() >= 3 && !has_ph(&name) && !same_company(&name) && !inp.company.trim().is_empty() && !origin.iter().any(|o| o.0.eq_ignore_ascii_case(&name)) {
+                origin.push((name, new_short.clone(), "tpl_company"));
+            }
+        }
+    }
+    if let Some((a, b)) = macro_arg(&s, "\\setkomavar{subject}") {
+        if let Some(c) = subject_regex().captures(&s[a..b]) {
+            let old = c[2].to_string();
+            if old.chars().count() >= 6 && !has_ph(&old) && latex_plain(&old) != inp.position.trim() && !inp.position.trim().is_empty() {
+                origin.push((old, inp.position.trim().to_string(), "tpl_position"));
+            }
+        }
+    }
+
+    // Datum
+    if let Some((a, b)) = macro_arg(&s, "\\setkomavar{date}") {
+        let old = s[a..b].to_string();
+        if !old.contains('\\') {
+            if let Some(today) = redate(&old, inp.today) {
+                let c = Change { id: "date".into(), kind: "date".into(), label: "Briefdatum auf heute setzen".into(), before: vec![old.trim().into()], after: vec![today.clone()], default: true };
+                if run.push(c) {
+                    s.replace_range(a..b, &today);
+                }
+            }
+        }
+    }
+    // Betreff
+    if let Some((a, b)) = macro_arg(&s, "\\setkomavar{subject}") {
+        if let Some(c) = subject_regex().captures(&s[a..b]) {
+            let new_pos = inp.position.trim();
+            if !new_pos.is_empty() && !has_ph(&c[2]) && latex_plain(&c[2]) != new_pos {
+                let new = format!("{}{}{}", &c[1], latex_escape(new_pos), &c[3]);
+                let ch = Change {
+                    id: "subject".into(),
+                    kind: "subject".into(),
+                    label: "Betreff auf die neue Stelle setzen".into(),
+                    before: vec![latex_plain(s[a..b].trim())],
+                    after: vec![latex_plain(new.trim())],
+                    default: true,
+                };
+                if run.push(ch) {
+                    s.replace_range(a..b, &new);
+                }
+            }
+        }
+    }
+    // Empfänger
+    if let Some((a, b)) = macro_arg(&s, "\\begin{letter}") {
+        let old = s[a..b].to_string();
+        let first = old.split("\\\\").map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
+        if !inp.company.trim().is_empty() && !has_ph(&old) && !same_company(&short_company(first)) {
+            let indent: String = old.trim_start_matches(['\n', '\r']).chars().take_while(|c| *c == ' ' || *c == '\t').collect();
+            let mut lines = vec![latex_escape(inp.company.trim())];
+            if !inp.contact.trim().is_empty() {
+                lines.push(latex_escape(inp.contact.trim()));
+            }
+            if !inp.location.trim().is_empty() {
+                lines.push(latex_escape(inp.location.trim()));
+            }
+            let new = if old.contains('\n') { format!("\n{indent}{}\n", lines.join(&format!(" \\\\\n{indent}"))) } else { lines.join(" \\\\ ") };
+            let shown = |t: &str| t.split("\\\\").map(|l| latex_plain(l.trim())).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" · ");
+            let ch = Change {
+                id: "recipient".into(),
+                kind: "recipient".into(),
+                label: "Empfänger auf das neue Unternehmen setzen – Straße und PLZ bitte ergänzen".into(),
+                before: vec![shown(&old)],
+                after: vec![shown(&new)],
+                default: true,
+            };
+            if run.push(ch) {
+                s.replace_range(a..b, &new);
+            }
+        }
+    }
+    // Anrede im Stil des Musters („Liebes SupplyX-Team,“ → „Liebes Nordlicht-Analytics-Team,“)
+    if let Some((a, b)) = macro_arg(&s, "\\opening") {
+        if let Some(c) = opening_regex().captures(&s[a..b]) {
+            let name = c[2].trim();
+            if !inp.company.trim().is_empty() && !has_ph(name) && !same_company(name) {
+                let new = format!("{}{}{}", &c[1], latex_escape(&new_short.split_whitespace().collect::<Vec<_>>().join("-")), &c[3]);
+                let ch = Change {
+                    id: "opening".into(),
+                    kind: "opening".into(),
+                    label: "Anrede an das neue Unternehmen richten".into(),
+                    before: vec![latex_plain(s[a..b].trim())],
+                    after: vec![latex_plain(new.trim())],
+                    default: true,
+                };
+                if run.push(ch) {
+                    s.replace_range(a..b, &new);
+                }
+            }
+        }
+    }
+    run.origin = origin;
+    s
+}
+
+/// Kategorie einer Kenntniszeile im LaTeX-Lebenslauf anhand ihres Labels („Systeme“ → technisch).
+fn label_category(label: &str) -> Option<&'static str> {
+    const KEYS: &[(&str, &[&str])] = &[
+        ("technical", &["technisch", "technical", "it", "edv", "software", "tools", "system", "programm", "daten", "data"]),
+        ("method", &["methode", "method", "prozess", "process"]),
+        ("domain", &["fachlich", "domain", "branche"]),
+        ("soft", &["persönlich", "soft", "sozial", "social"]),
+        ("other", &["weitere", "other", "sonstig"]),
+    ];
+    let l = label.to_lowercase();
+    let words: Vec<&str> = l.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    KEYS.iter().find(|(_, ks)| words.iter().any(|w| ks.iter().any(|k| *w == *k || (k.chars().count() >= 4 && w.starts_with(k))))).map(|(c, _)| *c)
+}
+
+/// Kenntnis-Aufzählung im LaTeX-Lebenslauf (`\item \textbf{Systeme:} SAP (SD, MM), Excel, …`):
+/// Einträge aus der Anzeige je Zeile nach vorn, Profil-Kenntnisse aus der Anzeige ergänzen.
+/// Sprachen und Interessen bleiben unberührt. Rückgabe: None = keine Kenntnisliste, sonst ggf. neuer Inhalt.
+fn latex_skills(run: &mut Run, n: usize, body: &str, doc_plain_lower: &str) -> Option<Option<String>> {
+    static ITEM: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^(\s*\\item\s*(?:\\textbf\{([^{}]{1,60})\}\s*:?|([^:\\{}]{1,40}):)\s*)(.*?)(\.?\s*)$").unwrap()
+    });
+    let mut lines: Vec<String> = body.split('\n').map(String::from).collect();
+    // (Zeile, Kopf, Label, Präfix, Trenner, Einträge, Ende, Kategorie)
+    type Line = (usize, String, String, String, &'static str, Vec<String>, String, Option<&'static str>);
+    let mut parsed: Vec<Line> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let Some(c) = ITEM.captures(line) else { continue };
+        let label = c.get(2).or(c.get(3)).map(|m| m.as_str().trim().trim_end_matches(':').trim().to_string()).unwrap_or_default();
+        let ll = label.to_lowercase();
+        if ["sprach", "language", "interess", "hobb"].iter().any(|x| ll.contains(x)) {
+            continue;
+        }
+        let Some((prefix, sep, items, trail)) = split_list(&c[4]) else { continue };
+        parsed.push((i, c[1].to_string(), label.clone(), prefix, sep, items, format!("{trail}{}", &c[5]), label_category(&label)));
+    }
+    if parsed.is_empty() {
+        return None;
+    }
+    let mut changed = false;
+    for (i, head, label, prefix, sep, items, end, _) in parsed.iter_mut() {
+        let scores: Vec<u32> = items.iter().map(|x| u32::from(run.rel.mentions(&latex_plain(x), &run.inp.skills))).collect();
+        let Some(order) = reorder(&scores) else { continue };
+        let after: Vec<String> = order.iter().map(|k| items[*k].clone()).collect();
+        let c = Change {
+            id: format!("skills:tex{n}:{i}"),
+            kind: "reorder_skills".into(),
+            label: format!("„{}“: Kenntnisse aus der Anzeige nach vorn", latex_plain(label)),
+            before: vec![latex_plain(&items.join(sep))],
+            after: vec![latex_plain(&after.join(sep))],
+            default: true,
+        };
+        if run.push(c) {
+            *items = after;
+            lines[*i] = format!("{head}{prefix}{}{end}", items.join(sep));
+            changed = true;
+        }
+    }
+    // Ergänzen: im Profil belegt, in der Anzeige gefordert, im Dokument noch nicht genannt
+    let wanted: Vec<(String, String)> = run
+        .inp
+        .skills
+        .iter()
+        .filter(|(nm, _, kw)| std::iter::once(nm).chain(kw.iter()).any(|t| contains_term(&run.rel.job_lower, t)))
+        .filter(|(nm, _, kw)| !std::iter::once(nm).chain(kw.iter()).any(|t| contains_term(doc_plain_lower, t)))
+        .map(|(nm, c, _)| (nm.clone(), c.clone()))
+        .take(8)
+        .collect();
+    for (name, cat) in wanted {
+        let k = parsed.iter().position(|p| p.7 == Some(cat.as_str())).unwrap_or(0);
+        let (i, head, _, prefix, sep, items, end, _) = &mut parsed[k];
+        let c = Change {
+            id: format!("add:{}", name.to_lowercase()),
+            kind: "add_skill".into(),
+            label: format!("„{name}“ aus deinem Profil ergänzen (in der Anzeige gefordert)"),
+            before: vec![latex_plain(&items.join(sep))],
+            after: vec![format!("{}{sep}{name}", latex_plain(&items.join(sep)))],
+            default: true,
+        };
+        if run.push(c) {
+            items.push(latex_escape(&name));
+            lines[*i] = format!("{head}{prefix}{}{end}", items.join(sep));
+            changed = true;
+        }
+    }
+    Some(changed.then(|| lines.join("\n")))
+}
+
 /// Führt die Anpassung aus. `accept` entscheidet je Änderungs-ID, ob sie angewendet wird;
 /// gemeldet werden immer alle möglichen Änderungen.
 pub fn run(inp: &Input, accept: &dyn Fn(&str) -> bool) -> (Value, String, Vec<Change>, Coverage, Vec<String>) {
-    let mut r = Run { inp, rel: Relevance::new(inp), accept, changes: BTreeMap::new(), order: Vec::new(), targets: Vec::new() };
+    let mut r = Run { inp, rel: Relevance::new(inp), accept, changes: BTreeMap::new(), order: Vec::new(), targets: Vec::new(), origin: Vec::new() };
     let mut model = inp.model.clone();
     let mut latex = inp.latex.clone();
     let mut notes = Vec::new();
     if inp.is_latex() {
-        if let Some(n) = r.text(&latex, true) {
+        if let Some(n) = r.placeholders(&latex, true) {
+            latex = n;
+        }
+        if inp.is_letter() {
+            latex = latex_letter(&mut r, &latex);
+            if let Some((old, _, _)) = r.origin.iter().find(|o| o.2 == "tpl_company") {
+                notes.push(format!(
+                    "Der Brieftext stammt aus deiner Bewerbung bei „{}“. Firmennamen werden ersetzt – Absätze, die sich auf die alte Stelle beziehen, bitte selbst oder per KI-Entwurf an die neue Anzeige anpassen.",
+                    latex_plain(old)
+                ));
+            }
+        }
+        if let Some(n) = r.old_names(&latex, true) {
             latex = n;
         }
         if matches!(inp.kind.as_str(), "cv" | "project_profile") && !r.rel.empty() {
@@ -638,12 +1020,10 @@ pub fn run(inp: &Input, accept: &dyn Fn(&str) -> bool) -> (Value, String, Vec<Ch
             // Briefdatum
             if inp.is_letter() {
                 if let Some(d) = meta.get("date").and_then(Value::as_str).map(String::from) {
-                    let today = format_date(inp.today, inp.english());
-                    let looks_date = regex::Regex::new(r"^\s*(\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\.? [\p{L}]+ \d{4}|[\p{L}]+ \d{1,2}, \d{4})\s*$").unwrap().is_match(&d);
                     let ph = r.placeholders(&d, false);
                     if let Some(n) = ph {
                         meta.insert("date".into(), json!(n));
-                    } else if looks_date && d.trim() != today {
+                    } else if let Some(today) = redate(&d, inp.today) {
                         let c = Change { id: "date".into(), kind: "date".into(), label: "Briefdatum auf heute setzen".into(), before: vec![d.trim().into()], after: vec![today.clone()], default: true };
                         if r.push(c) {
                             meta.insert("date".into(), json!(today));
@@ -980,6 +1360,151 @@ mod tests {
         // Nichts gewählt → unverändert
         let (_, l2, _, _, _) = run(&inp, &|_| false);
         assert_eq!(l2, inp.latex);
+    }
+
+    fn latex_fixture_input(kind: &str, file: &str) -> Input {
+        let mut inp = base();
+        inp.kind = kind.into();
+        inp.mode = "latex".into();
+        inp.latex = std::fs::read_to_string(format!("{}/tests/fixtures/latex/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        inp.position = "Disponent Logistik (m/w/d)".into();
+        inp.job = "Disponent Logistik\nIhr Profil:\n- Erfahrung mit SQL und Power BI\n- Kenntnisse in Tableau\n- Reporting von KPIs\n- Englisch verhandlungssicher".into();
+        inp.skills = vec![("SQL".into(), "technical".into(), vec![]), ("Power BI".into(), "technical".into(), vec![]), ("Tableau".into(), "technical".into(), vec![])];
+        inp
+    }
+
+    #[test]
+    fn helpers_dates_lists_and_company_names() {
+        let d = chrono::NaiveDate::from_ymd_opt(2026, 12, 5).unwrap();
+        assert_eq!(redate("4. Dezember 2026", d).as_deref(), Some("5. Dezember 2026"));
+        assert_eq!(redate("04.12.2026", d).as_deref(), Some("05.12.2026"));
+        assert_eq!(redate("December 4, 2026", d).as_deref(), Some("December 5, 2026"));
+        assert_eq!(redate("4 December 2026", d).as_deref(), Some("5 December 2026"));
+        assert_eq!(redate("5. Dezember 2026", d), None, "schon aktuell");
+        assert_eq!(redate("Berlin", d), None);
+        assert_eq!(split_top("SAP (SD, MM), Excel, Power BI (DAX)", ", "), ["SAP (SD, MM)", "Excel", "Power BI (DAX)"]);
+        assert_eq!(short_company("Lagerwerk c/o Hansa Logistik GmbH"), "Lagerwerk");
+        assert_eq!(short_company("Nordlicht Analytics GmbH"), "Nordlicht Analytics");
+        assert_eq!(short_company("Müller \\& Co. KG"), "Müller");
+        assert_eq!(short_company("AG Beispiel"), "AG Beispiel");
+        assert_eq!(label_category("Systeme"), Some("technical"));
+        assert_eq!(label_category("Prozesse & Digitalisierung"), Some("method"));
+        assert_eq!(label_category("KI-Tools"), Some("technical"));
+        assert_eq!(crate::db::documents::detect_kind(&std::fs::read_to_string(format!("{}/tests/fixtures/latex/muster_anschreiben.tex", env!("CARGO_MANIFEST_DIR"))).unwrap()), "cover_letter");
+        assert_eq!(crate::db::documents::detect_kind(&std::fs::read_to_string(format!("{}/tests/fixtures/latex/muster_lebenslauf.tex", env!("CARGO_MANIFEST_DIR"))).unwrap()), "cv");
+    }
+
+    #[test]
+    fn latex_cv_in_user_layout_is_tailored() {
+        let inp = latex_fixture_input("cv", "muster_lebenslauf.tex");
+        let (_, l, changes, _, _) = run(&inp, &|_| true);
+        // Stichpunkte einer Station: Bezug zur Anzeige zuerst, Einträge selbst bleiben
+        let a = l.find("Reporting \\& KPIs").unwrap();
+        assert!(a < l.find("Prozessautomatisierung").unwrap() && l.find("Prozessautomatisierung").unwrap() < l.find("Teamorganisation").unwrap(), "{l}");
+        assert!(l.find("Tourenplaner").unwrap() < l.find("Haushaltsplaner").unwrap());
+        // Kenntniszeile: Klammern bleiben zusammen, Anzeige-Begriffe nach vorn, Profil-Kenntnis ergänzt
+        assert!(l.contains("\\item \\textbf{Systeme:} Power BI (DAX), SQL, SAP (SD, MM, WM), MS Office (Excel, Word), WMS, Tableau\n"), "{l}");
+        // Sprachen und Interessen unverändert
+        assert!(l.contains("\\item \\textbf{Sprachen:} Deutsch (Muttersprache), Englisch (verhandlungssicher, C1), Spanisch (B1)\n"));
+        assert!(l.contains("\\item \\textbf{Interessen:} Radfahren, Kochen, Schach\n"));
+        // Kopfzeile, Profil und Abschnittsfolge unverändert
+        let head = |s: &str| s[..s.find("\\section*{Berufserfahrung}").unwrap()].to_string();
+        assert_eq!(head(&l), head(&inp.latex));
+        assert!(changes.iter().any(|c| c.id == "add:tableau"));
+        assert!(changes.iter().any(|c| c.kind == "reorder_skills" && c.label.contains("Systeme")));
+        let (_, l0, _, _, _) = run(&inp, &|_| false);
+        assert_eq!(l0, inp.latex);
+    }
+
+    #[test]
+    fn latex_letter_in_user_layout_is_tailored() {
+        let mut inp = latex_fixture_input("cover_letter", "muster_anschreiben.tex");
+        let (_, l, changes, _, notes) = run(&inp, &|_| true);
+        assert!(l.contains("\\setkomavar{date}{5. Dezember 2026}"), "{l}");
+        assert!(l.contains("\\setkomavar{subject}{Bewerbung als Disponent Logistik (m/w/d)}"));
+        assert!(l.contains("\\begin{letter}{\n    Nordlicht Analytics GmbH \\\\\n    Hamburg\n}"), "{l}");
+        assert!(l.contains("\\opening{Liebes Nordlicht-Analytics-Team,}"));
+        assert!(l.contains("eures neuen Systems bei Nordlicht Analytics mitgestalten"));
+        assert!(!l.contains("Lagerwerk") && !l.contains("Hafenstraße"));
+        // Absender, frühere Station im Text und Grußformel bleiben
+        assert!(l.contains("\\setkomavar{fromname}{Jonas Beispiel}") && l.contains("Bei der Werkhof Logistik GmbH") && l.contains("\\closing{Viele Grüße}"));
+        let ids: Vec<&str> = changes.iter().map(|c| c.id.as_str()).collect();
+        for id in ["date", "subject", "recipient", "opening", "tpl_company:lagerwerk"] {
+            assert!(ids.contains(&id), "{id}: {ids:?}");
+        }
+        assert!(changes.iter().find(|c| c.id == "recipient").unwrap().label.contains("Straße"));
+        assert!(notes.iter().any(|n| n.contains("„Lagerwerk“")), "{notes:?}");
+        // Keine Auswahl → unverändert; Muster bereits für dieses Unternehmen → keine Firmenänderung
+        let (_, l0, _, _, _) = run(&inp, &|_| false);
+        assert_eq!(l0, inp.latex);
+        inp.company = "Lagerwerk GmbH".into();
+        let (_, _, changes, _, _) = run(&inp, &|_| false);
+        assert!(!changes.iter().any(|c| matches!(c.kind.as_str(), "recipient" | "opening" | "old_company")), "{changes:?}");
+    }
+
+    #[test]
+    fn latex_fixtures_compile_after_tailoring() {
+        if crate::system::find_program("pdflatex").is_none() {
+            eprintln!("pdflatex nicht installiert – Test übersprungen");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let foto = std::fs::read(format!("{}/tests/fixtures/latex/foto.png", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let c = crate::latex::Compiler::default();
+        for (kind, file) in [("cv", "muster_lebenslauf.tex"), ("cover_letter", "muster_anschreiben.tex")] {
+            let (_, l, _, _, _) = run(&latex_fixture_input(kind, file), &|_| true);
+            let out = dir.path().join(format!("{kind}.pdf"));
+            let r = c.compile("pdflatex", &l, vec![crate::latex::WorkFile { name: "foto.png".into(), data: foto.clone() }], dir.path(), &out, std::time::Duration::from_secs(120)).unwrap();
+            assert!(r.ok, "{kind}: {:?}\n{}", r.errors, r.log.chars().rev().take(1500).collect::<String>().chars().rev().collect::<String>());
+        }
+    }
+
+    #[test]
+    fn imported_latex_letter_becomes_master_and_is_tailored_per_application() {
+        let db = crate::db::Db::open_in_memory().unwrap();
+        crate::matching::tests::seed_application(&db);
+        let mut conn = db.conn();
+        let dir = format!("{}/tests/fixtures/latex", env!("CARGO_MANIFEST_DIR"));
+        let src = std::fs::read_to_string(format!("{dir}/muster_anschreiben.tex")).unwrap();
+        let project = crate::db::documents::ZipProject { main_name: "main.tex".into(), main_source: src.clone(), files: vec![("foto.png".into(), std::fs::read(format!("{dir}/foto.png")).unwrap())] };
+        let kind = crate::db::documents::detect_kind(&src);
+        let master = crate::db::documents::import_project(&mut conn, "Anschreiben Lagerwerk", kind, &project).unwrap();
+        let (is_master, trusted): (bool, bool) = conn.query_row("SELECT is_master, trusted FROM documents WHERE id = ?1", [master], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert!(is_master && !trusted, "Import ist Master, aber noch nicht freigegeben");
+        assert!(crate::db::documents::import_project(&mut conn, "x", "rechnung", &project).is_err());
+        let r = prepare(&mut conn, 1).unwrap();
+        let doc = r["documents"].as_array().unwrap().iter().find(|d| d["kind"] == "cover_letter").unwrap().clone();
+        assert_eq!(doc["status"], "tailored", "{r}");
+        let id = doc["document_id"].as_i64().unwrap();
+        let (latex, assets): (String, i64) = conn.query_row("SELECT latex_source, (SELECT count(*) FROM document_assets WHERE document_id = ?1) FROM documents WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert!(latex.contains("\\opening{Liebes Muster-Team,}") && latex.contains("\\begin{letter}{\n    Muster GmbH\n}") &&latex.contains("Bewerbung als Data Analyst}"), "{latex}");
+        assert!(!latex.contains("Lagerwerk"));
+        assert_eq!(assets, 1, "Foto wird mitkopiert");
+    }
+
+    /// Lokal mit eigenen Dateien (werden nie eingecheckt):
+    /// `CAREER_OS_TEX_CV=… CAREER_OS_TEX_LETTER=… CAREER_OS_TEX_OUT=… cargo test own_latex -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn own_latex_templates() {
+        let out = std::env::var("CAREER_OS_TEX_OUT").unwrap_or_else(|_| std::env::temp_dir().to_string_lossy().into_owned());
+        for (var, kind) in [("CAREER_OS_TEX_CV", "cv"), ("CAREER_OS_TEX_LETTER", "cover_letter")] {
+            let Ok(path) = std::env::var(var) else { continue };
+            let mut inp = latex_fixture_input(kind, "muster_lebenslauf.tex");
+            inp.latex = std::fs::read_to_string(&path).unwrap();
+            if let Ok(job) = std::env::var("CAREER_OS_TEX_JOB") {
+                inp.job = std::fs::read_to_string(job).unwrap();
+            }
+            if let Ok(skills) = std::env::var("CAREER_OS_TEX_SKILLS") {
+                inp.skills = skills.split(',').map(|s| (s.trim().to_string(), "technical".to_string(), vec![])).collect();
+            }
+            let (_, l, changes, cov, notes) = run(&inp, &|_| true);
+            for c in &changes {
+                println!("[{kind}] {} {} | {:?} → {:?} (vorausgewählt: {})", c.id, c.label, c.before, c.after, c.default);
+            }
+            println!("[{kind}] Abdeckung {cov:?}\n[{kind}] Hinweise {notes:?}");
+            std::fs::write(format!("{out}/{kind}.tex"), l).unwrap();
+        }
     }
 
     #[test]

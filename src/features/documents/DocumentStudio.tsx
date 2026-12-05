@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
 import {
-  AlertTriangle, ArrowLeft, Bot, CheckCircle2, ChevronDown, Download, FileCode2, FileDown, Hammer, Loader2, ShieldCheck, Square, XCircle,
+  AlertTriangle, ArrowLeft, Bot, CheckCircle2, ChevronDown, Download, FileCode2, FileDown, Hammer, Loader2, ShieldCheck, Square, Star, XCircle,
 } from "lucide-react";
-import { Badge, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Spinner, Tabs, Tooltip, cn } from "@/components/ui";
+import { Badge, Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Select, Spinner, Tabs, Tooltip, cn } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
 import { useApp } from "@/store";
 import type { AssetInfo, CompileResult, DocumentRow, DocumentVersion, Profile, TemplateRecord } from "@/lib/types";
 import { t } from "@/lib/i18n";
-import { exportFileName, kindLabel, parseModel, type DocModel, type DocSettings, type PmNode } from "./model";
+import { exportFileName, kindLabel, parseModel, type DocKind, type DocModel, type DocSettings, type PmNode } from "./model";
 import { findTemplate, templateLabel, type TemplateRow } from "./templates";
 import { generateDocument, sourceToModel } from "./latex";
 import { VisualEditor } from "./editor/VisualEditor";
@@ -370,6 +370,17 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     }
   };
 
+  /** Art und Master-Kennzeichen (nur Dokumente ohne Bewerbung – Muster für „An Anzeige anpassen“). */
+  const updateRole = async (data: { kind?: DocKind; is_master?: boolean }) => {
+    try {
+      const r = await api.update("document", id, data);
+      setRow(r);
+      if (data.is_master !== undefined) toast("success", data.is_master ? t("Als Master gespeichert – wird für neue Bewerbungen kopiert und angepasst") : t("Kein Master mehr"));
+    } catch (e) {
+      toast("error", errorMessage(e));
+    }
+  };
+
   // PDF → Editor: Textstelle im Editor markieren
   const pickFromPdf = (line: string, word: string) => {
     const needle = line.trim().slice(0, 60);
@@ -486,8 +497,20 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
           aria-label={t("Dokumenttitel")}
           className="min-w-0 max-w-[280px] flex-1 rounded-md bg-transparent px-2 py-1 font-semibold outline-none hover:bg-hover focus:bg-bg/60 focus:ring-2 focus:ring-primary/20"
         />
-        <Badge>{kindLabel(row.kind)}</Badge>
-        {row.is_master && <Badge color="var(--c-primary)">{t("Master")}</Badge>}
+        {row.application_id == null ? (
+          <>
+            <Select aria-label={t("Dokumentart")} value={row.kind} onChange={(e) => void updateRole({ kind: e.target.value as DocKind })} className="h-7 w-auto py-0 text-[0.786rem]" data-testid="doc-kind">
+              {(["cv", "cover_letter", "motivation", "project_profile"] as DocKind[]).map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
+            </Select>
+            <Tooltip content={row.is_master ? t("Master: wird bei „Aus Muster erstellen & anpassen“ für jede Bewerbung kopiert") : t("Als Master verwenden")}>
+              <Button size="sm" variant={row.is_master ? "primary" : "ghost"} aria-pressed={row.is_master} data-testid="doc-master" onClick={() => void updateRole({ is_master: !row.is_master })}>
+                <Star className="size-3.5" /> {t("Master")}
+              </Button>
+            </Tooltip>
+          </>
+        ) : (
+          <Badge>{kindLabel(row.kind)}</Badge>
+        )}
         {company && <Badge>{company}</Badge>}
         {isLatexProject && <Badge color="var(--c-ai)">{t("LaTeX-Projekt")}</Badge>}
         <SaveIndicator state={saveState} />

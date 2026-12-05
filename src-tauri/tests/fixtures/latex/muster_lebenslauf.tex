@@ -1,0 +1,103 @@
+% Fiktives Muster (Testdaten): gleiche Struktur wie ein typischer einseitiger LaTeX-Lebenslauf
+% mit rundem Foto, Abschnittslinien und Kenntniszeilen. Person, Firmen und Zahlen sind erfunden.
+\documentclass[a4paper,10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+
+% --- LAYOUT FÜR 1 SEITE ---
+\geometry{left=1.4cm, right=1.4cm, top=0.7cm, bottom=0.6cm}
+
+\pagestyle{empty}
+
+\titleformat{\section}{\large\bfseries\uppercase}{}{0em}{}[\titlerule]
+\titlespacing{\section}{0pt}{10pt}{4pt}
+
+\parindent=0pt
+
+\setlist[itemize]{leftmargin=1.1em, nosep, topsep=1pt, itemsep=1.5pt, parsep=0pt}
+
+% --- RUNDES PROFILBILD ---
+\newcommand{\profilbild}[4]{%
+    \begin{tikzpicture}
+        \begin{scope}
+            \clip (0,0) circle (#2);
+            \node at (0,#4) {\includegraphics[width=#3]{#1}};
+        \end{scope}
+        \draw[line width=0.8pt, gray!60] (0,0) circle (#2);
+    \end{tikzpicture}%
+}
+
+\begin{document}
+
+% --- KOPFZEILE ---
+\begin{minipage}[c]{0.17\linewidth}
+    \profilbild{foto.png}{1.25cm}{2.55cm}{-0.42cm}
+\end{minipage}%
+\hfill
+\begin{minipage}[c]{0.81\linewidth}
+    {\LARGE \textbf{Jonas Beispiel}}\\[3pt]
+    Musterweg 12, 12345 Beispielstadt $\cdot$ 0000 0000000 $\cdot$ \href{mailto:jonas@example.org}{jonas@example.org}
+\end{minipage}
+
+\vspace{-2pt}
+
+% --- PROFILTEXT ---
+\section*{Profil}
+Wirtschaftsingenieur (B.Eng.) mit praktischer Erfahrung in Lagerlogistik, Prozessanalyse und Systemeinführung. Strukturiert, analytisch und gern im Team.
+
+% --- BERUFSERFAHRUNG ---
+\section*{Berufserfahrung}
+
+\textbf{Kranich Mobility AG} \hfill Beispielstadt \\
+\textit{Werkstudent – Einkauf} \hfill Apr 2026 – Jul 2026
+\begin{itemize}
+    \item Pflege von Lieferantenstammdaten im ERP-System.
+    \item Abstimmung mit Fachbereichen und externen Dienstleistern.
+\end{itemize}
+
+\vspace{6pt}
+
+\textbf{Werkhof Logistik GmbH} \hfill Nordhausen \\
+\textit{Praktikant – Versand \& Disposition} \hfill Sep 2025 – Mär 2026
+\begin{itemize}
+    \item \textbf{Teamorganisation:} Planung von Schichtübergaben und Teamterminen.
+    \item \textbf{Transportabstimmung:} Koordination mit Speditionen und dem Zentrallager.
+    \item \textbf{Reporting \& KPIs:} Wöchentliche Auswertungen mit Excel und SQL zu Durchlaufzeiten und Beständen.
+    \item \textbf{Prozessautomatisierung:} Automatisierte Prüfung von Lieferabrufen mit Power BI.
+\end{itemize}
+
+% --- AUSBILDUNG ---
+\section*{Ausbildung}
+
+\textbf{Hochschule Beispielstadt} \hfill Beispielstadt \\
+\textit{Bachelor of Engineering (B.Eng.) – Wirtschaftsingenieurwesen} \hfill Okt 2021 – Jan 2026
+\begin{itemize}
+    \item Schwerpunkt: Logistik $\cdot$ Gesamtnote: \textbf{2,0}
+\end{itemize}
+
+% --- EIGENE PROJEKTE ---
+\section*{Eigene Projekte}
+\begin{itemize}
+    \item \textbf{Haushaltsplaner:} App zur Planung von Einkäufen und Mahlzeiten.
+    \item \textbf{Tourenplaner:} Prototyp zur Optimierung von Lieferrouten mit Python und SQL.
+\end{itemize}
+
+% --- KENNTNISSE & FÄHIGKEITEN ---
+\section*{Kenntnisse \& Fähigkeiten}
+
+\begin{itemize}
+    \item \textbf{Prozesse \& Digitalisierung:} Prozessanalyse, Prozessmodellierung (BPMN), RPA, Jira
+    \item \textbf{Systeme:} SAP (SD, MM, WM), MS Office (Excel, Word), Power BI (DAX), SQL, WMS
+    \item \textbf{Sprachen:} Deutsch (Muttersprache), Englisch (verhandlungssicher, C1), Spanisch (B1)
+    \item \textbf{Interessen:} Radfahren, Kochen, Schach
+\end{itemize}
+
+\end{document}

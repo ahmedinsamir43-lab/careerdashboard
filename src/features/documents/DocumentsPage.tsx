@@ -93,8 +93,11 @@ function DocumentList() {
   const shown = (docs ?? []).filter((d) => (filter === "master" ? d.is_master : filter === "applications" ? d.application_id != null : true));
 
   const importZip = async () => {
-    const doc = await mutate(() => api.documentImportZip("cv"));
-    if (doc) openDocument(doc.id);
+    const doc = await mutate(() => api.documentImportZip("auto"));
+    if (doc) {
+      useApp.getState().toast("success", t("Als Master importiert ({kind}) – Art oben prüfen und vor dem Kompilieren freigeben", { kind: kindLabel(doc.kind) }));
+      openDocument(doc.id);
+    }
   };
 
   return (
@@ -107,7 +110,7 @@ function DocumentList() {
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
           <Button onClick={() => setImportOpen(true)}><FileUp className="size-4" /> {t("Vorlage importieren")}</Button>
-          <Button onClick={() => void importZip()} disabled={api.kind === "preview"}><FileArchive className="size-4" /> {t("LaTeX-Projekt (ZIP)")}</Button>
+          <Button onClick={() => void importZip()} disabled={api.kind === "preview"}><FileArchive className="size-4" /> {t("LaTeX-Datei / Projekt (.tex, ZIP)")}</Button>
           <Button variant="primary" onClick={() => setNewOpen(true)}><FilePlus2 className="size-4" /> {t("Neues Dokument")}</Button>
         </div>
       </div>

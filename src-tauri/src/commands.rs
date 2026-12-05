@@ -417,28 +417,29 @@ pub async fn document_open_tex(app: tauri::AppHandle) -> AppResult<Option<TexFil
     .map_err(|e| AppError::Internal(e.to_string()))?
 }
 
-/// Importiert ein LaTeX-Projekt (ZIP, z. B. Overleaf-Export) als neues, noch nicht freigegebenes Dokument.
+/// Importiert eine LaTeX-Datei (.tex) oder ein Projekt (ZIP, z. B. Overleaf-Export) als neues,
+/// noch nicht freigegebenes Master-Dokument. `kind = "auto"` erkennt Brief/Lebenslauf am Quelltext.
 #[tauri::command]
 pub async fn document_import_zip(app: tauri::AppHandle, kind: String) -> AppResult<Option<Value>> {
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Manager;
-        let Some(path) = app.dialog().file().add_filter("ZIP", &["zip"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else {
+        let Some(path) = app.dialog().file().add_filter("LaTeX", &["tex", "zip"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else {
             return Ok(None);
         };
-        let project = docs::read_zip_project(std::fs::File::open(&path)?)?;
+        let project = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tex")) {
+            if std::fs::metadata(&path)?.len() > 2_000_000 {
+                return validation("Datei ist zu groß (max. 2 MB)");
+            }
+            let main_source = String::from_utf8(std::fs::read(&path)?).map_err(|_| AppError::Validation("Datei ist nicht UTF-8-kodiert".into()))?;
+            docs::ZipProject { main_name: "main.tex".into(), main_source, files: vec![] }
+        } else {
+            docs::read_zip_project(std::fs::File::open(&path)?)?
+        };
+        let kind = if kind == "auto" { docs::detect_kind(&project.main_source).to_string() } else { kind };
         let title = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Importiertes Projekt".into());
         let state = app.state::<AppState>();
         let mut conn = state.db.conn();
-        let tx = conn.transaction()?;
-        tx.execute(
-            "INSERT INTO documents (title, kind, mode, latex_source, trusted) VALUES (?1, ?2, 'latex', ?3, 0)",
-            (&title, &kind, &project.main_source),
-        )?;
-        let id = tx.last_insert_rowid();
-        for (name, data) in &project.files {
-            docs::put_asset(&tx, id, name, data)?;
-        }
-        tx.commit()?;
+        let id = docs::import_project(&mut conn, &title, &kind, &project)?;
         Ok(Some(entities::get(&conn, entities::def("document")?, id)?))
     })
     .await

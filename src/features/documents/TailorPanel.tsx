@@ -18,6 +18,9 @@ const KIND_LABEL: Record<TailorChange["kind"], string> = {
   get add_skill() { return t("Aus Profil"); },
   get old_company() { return t("Prüfen"); },
   get old_position() { return t("Prüfen"); },
+  get subject() { return t("Betreff"); },
+  get recipient() { return t("Empfänger"); },
+  get opening() { return t("Anrede"); },
 };
 
 export function TailorPanel({ documentId, beforeLoad, onApplied }: {
