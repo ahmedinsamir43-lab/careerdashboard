@@ -12,7 +12,7 @@ function groupRows(g: AnGroup[]) {
 }
 
 /** B1: Funnel, Quoten, Branchen, Stellen, Matching, Skill-Gaps, Prozesszeiten, Automatisierung. */
-export function Overview({ r }: { r: AnReport }) {
+export function Overview({ r, range, onRange }: { r: AnReport; range: { from: string | null; to: string | null }; onRange: (r: { from: string | null; to: string | null }) => void }) {
   const first = r.funnel[0]?.count ?? 0;
   const iv = r.funnel.find((f) => f.status === "interview");
   const off = r.funnel.find((f) => f.status === "offer");
@@ -27,7 +27,7 @@ export function Overview({ r }: { r: AnReport }) {
       <Stat className="col-span-6 xl:col-span-3" label={t("Noch offen")} value={a.open} sub={t("ohne endgültige Antwort")} origin="measured" testid="an-open" />
       <Card className="col-span-12">
         <CardHeader icon={<CalendarRange className="size-4" />} title={t("Verlauf je Monat")} subtitle={t("Nach Monat des Versands: wie viele Bewerbungen verschickt wurden und wie viele davon bisher zu einer Einladung oder Absage führten")} action={<OriginBadge origin="measured" />} />
-        <div data-testid="an-timeline"><Timeline data={r.timeline} /></div>
+        <div data-testid="an-timeline"><Timeline data={r.timeline} range={range} onRange={onRange} /></div>
       </Card>
       {!slim && <>
       <Stat className="col-span-6 xl:col-span-2" label={t("Bewerbungen")} value={r.applications.total} sub={t("{n} versendet", { n: r.applications.submitted })} origin="measured" testid="an-total" />

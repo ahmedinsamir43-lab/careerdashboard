@@ -148,6 +148,22 @@ try {
   R.kachel_absagen = /\b4\b/.test(await tile('an-rejected'));
   R.kachel_einladungen = /\b4\b/.test(await tile('an-invited'));
   R.verlauf_balken = (await js("return document.querySelectorAll('[data-testid=an-timeline] svg rect').length")) > 0;
+  // Zeitraum-Regler: linken Griff per Tastatur zwei Monate nach rechts → Seite gefiltert, Verlauf bleibt vollständig
+  const brushInfo = () => js("return document.querySelector('[data-testid=an-brush]')?.innerText ?? ''");
+  R.regler_sichtbar = (await brushInfo()).includes('Juni 2026');
+  for (let i = 0; i < 2; i++) {
+    await js(`document.querySelector('[data-testid=an-brush-a]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return true`);
+    await sleep(900);
+  }
+  await waitFor("return (document.querySelector('[data-testid=an-brush]')?.innerText ?? '').includes('August 2026')", 'Regler verschoben');
+  await sleep(800);
+  R.regler_filtert_seite = /\b6\b/.test(await tile('an-sent')) && (await js("return document.querySelector('[data-testid=an-period]').value")) === 'custom';
+  R.regler_alle_monate = (await js("return document.querySelectorAll('[data-testid=an-brush] svg rect[rx=\"1\"]').length")) === 6;
+  await shot('analytics-brush');
+  await click("//button[@data-testid='an-brush-reset']");
+  await waitFor("return document.querySelector('[data-testid=an-period]').value === 'all'", 'Regler zurückgesetzt');
+  await sleep(600);
+  R.regler_zuruecksetzen = /\b8\b/.test(await tile('an-sent'));
   R.erweitert_ausgeblendet = !(await js("return !!document.querySelector('[data-testid=an-auto-rate]')"));
   await shot('analytics');
   await nav('Bewerbungsmappen');

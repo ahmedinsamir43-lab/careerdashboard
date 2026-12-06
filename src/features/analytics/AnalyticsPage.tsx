@@ -72,7 +72,10 @@ export function AnalyticsPage() {
         </div>
         {data.error && <p className="text-danger">{data.error}</p>}
         {!(tab === "overview" ? d?.report : tab === "impact" ? d?.impact : d?.costs) && !data.error && <div className="grid h-40 place-items-center"><Spinner /></div>}
-        {d?.report && tab === "overview" && <Overview r={d.report} />}
+        {d?.report && tab === "overview" && <Overview r={d.report} range={range} onRange={(r) => {
+          if (!r.from && !r.to) setPreset("all");
+          else { setCustom({ from: r.from ?? "", to: r.to ?? "" }); setPreset("custom"); }
+        }} />}
         {d?.report && tab === "overview" && d.report.applications.total > 0 && <div className="mt-4 grid grid-cols-12"><AiReport from={range.from} to={range.to} /></div>}
         {d?.impact && tab === "impact" && <Impact r={d.impact} />}
         {d?.costs && tab === "costs" && <Costs c={d.costs} />}

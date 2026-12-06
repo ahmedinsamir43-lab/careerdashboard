@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { QUICK, quickRows, weeksSince } from "./QuickView";
-import { ticks } from "@/features/analytics/Timeline";
+import { fillMonths, rangeFromWindow, ticks, windowFromRange } from "@/features/analytics/Timeline";
 import { guessKind } from "@/features/documents/Bundles";
 import type { ApplicationOverview, Status } from "@/lib/types";
 
@@ -58,5 +58,19 @@ describe("Hilfen", () => {
     expect(guessKind("Arbeitszeugnis.pdf")).toBe("reference");
     expect(guessKind("Notenspiegel.pdf")).toBe("transcript");
     expect(guessKind("Bachelorurkunde.pdf")).toBe("certificate");
+  });
+
+  it("Zeitraum-Regler: Monate lückenlos, Ausschnitt ↔ Zeitraum", () => {
+    const m = (month: string, sent: number) => ({ month, sent, invited: 0, rejected: 0, open: 0 });
+    const all = fillMonths([m("2025-11", 2), m("2026-02", 1)]);
+    expect(all.map((d) => d.month)).toEqual(["2025-11", "2025-12", "2026-01", "2026-02"]);
+    expect(all[1].sent).toBe(0);
+    const keys = all.map((d) => d.month);
+    expect(windowFromRange(keys, null, null)).toEqual([0, 3]);
+    expect(windowFromRange(keys, "2025-12-01", "2026-01-31")).toEqual([1, 2]);
+    expect(windowFromRange(keys, "2026-01-15", null)).toEqual([2, 3]);
+    expect(rangeFromWindow(keys, 0, 3)).toEqual({ from: null, to: null });
+    expect(rangeFromWindow(keys, 1, 2)).toEqual({ from: "2025-12-01", to: "2026-01-31" });
+    expect(rangeFromWindow(keys, 3, 3)).toEqual({ from: "2026-02-01", to: "2026-02-28" });
   });
 });

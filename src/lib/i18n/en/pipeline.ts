@@ -483,4 +483,8 @@ export const PIPELINE: Record<string, string> = {
   "Quote {p} · davon {n} mit Gespräch": "Rate {p} · {n} of them with interview",
   "{d} direkt · {g} nach Telefonat/Gespräch": "{d} direct · {g} after call/interview",
   "nach Gespräch": "after interview",
+  "(Griffe ziehen oder Fenster verschieben – gilt für die ganze Seite)": "(drag the handles or move the window – applies to the whole page)",
+  "Beginn des Zeitraums": "Start of period",
+  "Ende des Zeitraums": "End of period",
+  "Ganzer Verlauf": "Full history",
 };

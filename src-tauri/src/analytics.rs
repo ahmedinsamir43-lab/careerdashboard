@@ -357,9 +357,11 @@ pub fn report(conn: &Connection, p: &Period) -> AppResult<Value> {
         v
     }).collect();
 
-    // Verlauf je Monat des Versands: verschickt, Einladung (ab Telefonat/Gespräch), Absage, offen
+    // Verlauf je Monat des Versands: verschickt, Einladung (ab Telefonat/Gespräch), Absage, offen.
+    // Immer über alle Monate – die Oberfläche grenzt den Zeitraum darin per Schieberegler ein.
+    let all_apps = if p.all() { None } else { Some(load_apps(conn, &Period::new(None, None)?)?) };
     let mut months: std::collections::BTreeMap<String, [usize; 4]> = std::collections::BTreeMap::new();
-    for a in apps.iter().filter(|a| a.submitted()) {
+    for a in all_apps.as_ref().unwrap_or(&apps).iter().filter(|a| a.submitted()) {
         let Some(m) = a.sent_at().filter(|s| s.len() >= 7).map(|s| s[..7].to_string()) else { continue };
         let e = months.entry(m).or_default();
         e[0] += 1;
