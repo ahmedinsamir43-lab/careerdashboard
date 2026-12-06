@@ -131,7 +131,7 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
           </div>
           <div className="max-h-[55vh] overflow-auto rounded-lg border border-line">
             <table className="w-full text-[0.786rem]">
-              <thead className="sticky top-0 bg-elevated text-left text-subtle">
+              <thead className="sticky top-0 z-10 bg-elevated text-left text-subtle">
                 <tr>{["", t("Zeile"), t("Stelle / Unternehmen"), t("Beworben"), t("Excel"), t("Übernommener Status"), t("Verlauf")].map((h, i) => <th key={i} className="px-2 py-1.5 font-medium">{h}</th>)}</tr>
               </thead>
               <tbody>
@@ -155,7 +155,10 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
                         <span className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-full border border-line" style={{ background: col.css }} />{col.label()}</span>
                         {r.status_text && <div>„{r.status_text}“</div>}
                       </td>
-                      <td className="px-2 py-1.5"><Badge color={meta.color}>{meta.label}</Badge></td>
+                      <td className="px-2 py-1.5">
+                        <Badge color={meta.color}>{meta.label}</Badge>
+                        {r.status === "rejected" && r.steps.some((x) => x.status === "interview" || x.status === "second_interview") && <div className="pt-0.5 text-[0.714rem] text-subtle">{t("nach Gespräch")}</div>}
+                      </td>
                       <td className="px-2 py-1.5 text-muted">{r.steps.map((s) => `${statusMeta(s.status).short}${s.date ? ` ${fmtDate(s.date)}` : ""}`).join(" → ")}</td>
                     </tr>
                   );

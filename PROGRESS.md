@@ -21,10 +21,10 @@ Nutzerentscheidung: Anschreiben und Lebenslauf erstellt der Nutzer künftig exte
   - Wechsel können ein eigenes Datum bekommen (Feld „Datum“; Tag der Einladung oder Absage; nicht in der Zukunft).
   - `undo_moves` nimmt nur die eigenen, jeweils neuesten manuellen Wechsel zurück; die Liste existiert nur, solange die Ansicht offen ist.
 - Verlauf je Bewerbung: Das Datum jedes Schritts ist änderbar (`status_history_set_date`); dabei entfällt der Vermerk „Datum unbekannt“. Analytics nimmt das Bewerbungsdatum vor dem Zeitpunkt des Statuswechsels.
-- Analytics: `timeline` je Versandmonat (verschickt, Einladung ≥ Screening, Absage, offen), dazu `invited`, `invite_rate` und `open`. Die Farben wurden mit dem Palettenvalidator geprüft (CVD).
+- Analytics: `timeline` je Versandmonat (verschickt, Einladung ≥ Screening, Absage, offen), dazu `invited`, `invite_rate`, `open`, `interviews` und Absagen `rejected_direct` / `rejected_after_invite` (lila + Absage = nach Gespräch). Die Farben wurden mit dem Palettenvalidator geprüft (CVD).
 - Migration 0011: Anlagenarten `cover_letter` und `cv`. Der Mappenvorschlag bevorzugt eigene PDFs (bewerbungsbezogen vor allgemein), die Art wird aus dem Dateinamen vorgeschlagen.
 - Tests:
-  - `cargo test` 173/173 (+4 zuschaltbar) · Clippy sauber · Vitest 62/62 · Typecheck/Build OK.
+  - `cargo test` 174/174 (+4 zuschaltbar) · Clippy sauber · Vitest 62/62 · Typecheck/Build OK.
   - Neu `e2e/desktop-excel.mjs` 29/29 mit den fiktiven Dateien `tests/fixtures/excel/bewerbungsstatus.xlsx` und `mehrere_blaetter.xlsx`: Blattauswahl, schlanker Standard, Vorschau, Übernahme, Historie, Wiederholung ohne Dubletten, Datei unverändert, Tasten, Mehrfachauswahl, Rückgängig, eigenes Datum, Datum nachtragen, Kacheln, Verlauf.
   - Neu `e2e/preview-slim.cjs` (Browser).
   - Die bestehenden Desktop-E2E schalten vorab auf „Alle Module“ (`e2e/full-mode.mjs`); Haupttest und Analytics-E2E erneut bestanden.

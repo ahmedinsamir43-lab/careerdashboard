@@ -839,6 +839,9 @@ mod tests {
         let rep = crate::analytics::report(&conn, &crate::analytics::Period { from: "2000-01-01".into(), to: "2100-01-01".into() }).unwrap();
         assert_eq!(rep["applications"]["submitted"], 8);
         assert_eq!(rep["applications"]["rejected"], 4);
+        // lila + Absage (Werkhof) = Absage nach Gespräch; rot + Absage = direkte Absage
+        assert_eq!((rep["applications"]["rejected_after_invite"].as_i64(), rep["applications"]["rejected_direct"].as_i64()), (Some(1), Some(3)));
+        assert_eq!(rep["applications"]["interviews"], 3);
         let iv = rep["funnel"].as_array().unwrap().iter().find(|f| f["status"] == "interview").unwrap();
         assert_eq!(iv["count"], 3, "{rep:#}");
         let rejection = rep["process"].as_array().unwrap().iter().find(|p| p["key"] == "sent_to_rejection").unwrap();
@@ -846,6 +849,20 @@ mod tests {
         let months = rep["timeline"].as_array().unwrap();
         let nov = months.iter().find(|m| m["month"] == "2026-11").unwrap();
         assert_eq!((nov["sent"].as_i64(), nov["invited"].as_i64()), (Some(2), Some(1)));
+    }
+
+    #[test]
+    fn purple_with_rejection_counts_as_interview() {
+        let c = |t: &str, f: Option<(u8, u8, u8)>| Cell { text: t.into(), fill: f };
+        let (lila, rot) = (Some((0xA6, 0x4C, 0xA6)), Some((0xC5, 0x9A, 0x86)));
+        let sheet = vec![
+            vec![c("Stelle", None), c("Unternehmen", None), c("Bewerbungsdatum", None), c("Status", None)],
+            vec![c("Order Manager", lila), c("Lila GmbH", lila), c("13.12.2025", lila), c("Absage", lila)],
+            vec![c("Einkäufer", rot), c("Rot GmbH", rot), c("13.12.2025", rot), c("Absage", rot)],
+        ];
+        let (rows, _) = rows_of(&sheet).unwrap();
+        assert_eq!(rows[0].steps, vec![("applied", Some("2025-12-13".into())), ("interview", None), ("rejected", None)]);
+        assert_eq!(rows[1].steps, vec![("applied", Some("2025-12-13".into())), ("rejected", None)]);
     }
 
     #[test]

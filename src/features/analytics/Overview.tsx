@@ -22,8 +22,8 @@ export function Overview({ r }: { r: AnReport }) {
   return (
     <div className="grid grid-cols-12 gap-4" data-testid="an-overview">
       <Stat className="col-span-6 xl:col-span-3" label={t("Verschickt")} value={a.submitted} sub={t("{n} Bewerbungen insgesamt", { n: a.total })} origin="measured" testid="an-sent" />
-      <Stat className="col-span-6 xl:col-span-3" label={t("Einladungen")} value={a.invited} sub={t("Quote {p} (Telefonat oder Gespräch)", { p: pct(a.invite_rate) })} origin="measured" testid="an-invited" />
-      <Stat className="col-span-6 xl:col-span-3" label={t("Absagen")} value={a.rejected} sub={t("{p} der verschickten", { p: pct(a.submitted ? a.rejected / a.submitted : null) })} origin="measured" testid="an-rejected" />
+      <Stat className="col-span-6 xl:col-span-3" label={t("Einladungen")} value={a.invited} sub={t("Quote {p} · davon {n} mit Gespräch", { p: pct(a.invite_rate), n: a.interviews })} origin="measured" testid="an-invited" />
+      <Stat className="col-span-6 xl:col-span-3" label={t("Absagen")} value={a.rejected} sub={t("{d} direkt · {g} nach Telefonat/Gespräch", { d: a.rejected_direct, g: a.rejected_after_invite })} origin="measured" testid="an-rejected" />
       <Stat className="col-span-6 xl:col-span-3" label={t("Noch offen")} value={a.open} sub={t("ohne endgültige Antwort")} origin="measured" testid="an-open" />
       <Card className="col-span-12">
         <CardHeader icon={<CalendarRange className="size-4" />} title={t("Verlauf je Monat")} subtitle={t("Nach Monat des Versands: wie viele Bewerbungen verschickt wurden und wie viele davon bisher zu einer Einladung oder Absage führten")} action={<OriginBadge origin="measured" />} />

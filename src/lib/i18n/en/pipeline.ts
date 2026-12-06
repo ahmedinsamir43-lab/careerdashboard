@@ -429,7 +429,6 @@ export const PIPELINE: Record<string, string> = {
   "Noch keine versendeten Bewerbungen im Zeitraum.": "No sent applications in this period yet.",
   "Noch offen": "Still open",
   "Nur „Beworben“ (ohne Rückmeldung)": "Only “Applied” (no response)",
-  "Quote {p} (Telefonat oder Gespräch)": "Rate {p} (call or interview)",
   "Rückgängig: {l}": "Undone: {l}",
   "Schlank": "Slim",
   "Schnell": "Quick",
@@ -465,7 +464,6 @@ export const PIPELINE: Record<string, string> = {
   "{n} noch offen": "{n} still open",
   "{n} schon vorhanden": "{n} already present",
   "{n} → {s}": "{n} → {s}",
-  "{p} der verschickten": "{p} of sent",
   "Übernommener Status": "Imported status",
   "älter als {n} Wochen": "older than {n} weeks",
   "„{f}“ erneut einlesen": "Re-read “{f}”",
@@ -482,4 +480,7 @@ export const PIPELINE: Record<string, string> = {
   "Liest deine Bewerbungsübersicht (.xlsx), auf Wunsch mehrere Blätter. Spalten werden über die Überschriften erkannt (Stelle, Unternehmen, Ort, Bewerbungsdatum, Status …). Der Status ergibt sich aus der Spalte „Status“ und der Zeilenfarbe: rot = Absage, lila = Gespräch/Einladung. Die Datei wird nur gelesen, nie verändert.": "Reads your application overview (.xlsx), several sheets if you like. Columns are recognised by their headers (position, company, location, application date, status …). The status follows from the “Status” column and the row colour: red = rejection, purple = interview/invitation. The file is only read, never changed.",
   "ausgeblendet": "hidden",
   "keine Bewerbungen erkannt": "no applications recognised",
+  "Quote {p} · davon {n} mit Gespräch": "Rate {p} · {n} of them with interview",
+  "{d} direkt · {g} nach Telefonat/Gespräch": "{d} direct · {g} after call/interview",
+  "nach Gespräch": "after interview",
 };

@@ -376,12 +376,17 @@ pub fn report(conn: &Connection, p: &Period) -> AppResult<Value> {
     let timeline: Vec<Value> = months.into_iter().map(|(m, c)| json!({"month": m, "sent": c[0], "invited": c[1], "rejected": c[2], "open": c[3]})).collect();
     let invited = apps.iter().filter(|a| a.submitted() && a.reached() >= 2).count();
     let open = apps.iter().filter(|a| a.submitted() && matches!(a.status.as_str(), "applied" | "screening" | "interview" | "second_interview")).count();
+    // Gespräch erreicht (lila in der Excel-Übersicht), Absagen direkt vs. nach Telefonat/Gespräch
+    let interviews = apps.iter().filter(|a| a.submitted() && a.reached() >= 3).count();
+    let rejected_after_invite = apps.iter().filter(|a| a.submitted() && a.status == "rejected" && a.reached() >= 2).count();
+    let rejected_direct = apps.iter().filter(|a| a.submitted() && a.status == "rejected" && a.reached() < 2).count();
 
     Ok(json!({
         "period": {"from": p.from, "to": p.to, "all": p.all()},
         "timeline": timeline,
         "demo": is_demo(conn),
-        "applications": {"total": apps.len(), "submitted": submitted, "rejected": rejected, "invited": invited, "invite_rate": rate(invited, submitted), "open": open},
+        "applications": {"total": apps.len(), "submitted": submitted, "rejected": rejected, "invited": invited, "invite_rate": rate(invited, submitted), "open": open,
+            "interviews": interviews, "rejected_direct": rejected_direct, "rejected_after_invite": rejected_after_invite},
         "funnel": funnel,
         "industries": industries,
         "positions": positions,
