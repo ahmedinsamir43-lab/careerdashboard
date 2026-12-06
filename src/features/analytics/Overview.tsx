@@ -1,4 +1,6 @@
-import { Bot, Clock, Gauge, Layers, ListChecks, Sparkles, Target, Workflow } from "lucide-react";
+import { Bot, CalendarRange, Clock, Gauge, Layers, ListChecks, Sparkles, Target, Workflow } from "lucide-react";
+import { useApp } from "@/store";
+import { Timeline } from "./Timeline";
 import type { AnGroup, AnReport } from "@/lib/types";
 import { Badge, Card, CardHeader } from "@/components/ui";
 import { t } from "@/lib/i18n";
@@ -15,14 +17,26 @@ export function Overview({ r }: { r: AnReport }) {
   const iv = r.funnel.find((f) => f.status === "interview");
   const off = r.funnel.find((f) => f.status === "offer");
   const head = [t("Gruppe"), t("Gesamt"), t("Versendet"), t("Interview"), t("Interviewquote")];
+  const slim = useApp((s) => s.slim);
+  const a = r.applications;
   return (
     <div className="grid grid-cols-12 gap-4" data-testid="an-overview">
+      <Stat className="col-span-6 xl:col-span-3" label={t("Verschickt")} value={a.submitted} sub={t("{n} Bewerbungen insgesamt", { n: a.total })} origin="measured" testid="an-sent" />
+      <Stat className="col-span-6 xl:col-span-3" label={t("Einladungen")} value={a.invited} sub={t("Quote {p} (Telefonat oder Gespräch)", { p: pct(a.invite_rate) })} origin="measured" testid="an-invited" />
+      <Stat className="col-span-6 xl:col-span-3" label={t("Absagen")} value={a.rejected} sub={t("{p} der verschickten", { p: pct(a.submitted ? a.rejected / a.submitted : null) })} origin="measured" testid="an-rejected" />
+      <Stat className="col-span-6 xl:col-span-3" label={t("Noch offen")} value={a.open} sub={t("ohne endgültige Antwort")} origin="measured" testid="an-open" />
+      <Card className="col-span-12">
+        <CardHeader icon={<CalendarRange className="size-4" />} title={t("Verlauf je Monat")} subtitle={t("Nach Monat des Versands: wie viele Bewerbungen verschickt wurden und wie viele davon bisher zu einer Einladung oder Absage führten")} action={<OriginBadge origin="measured" />} />
+        <div data-testid="an-timeline"><Timeline data={r.timeline} /></div>
+      </Card>
+      {!slim && <>
       <Stat className="col-span-6 xl:col-span-2" label={t("Bewerbungen")} value={r.applications.total} sub={t("{n} versendet", { n: r.applications.submitted })} origin="measured" testid="an-total" />
       <Stat className="col-span-6 xl:col-span-2" label={t("Interviewquote")} value={pct(iv?.rate)} sub={t("{n} bis Interview", { n: iv?.count ?? 0 })} origin="measured" testid="an-iv-rate" />
       <Stat className="col-span-6 xl:col-span-2" label={t("Angebotsquote")} value={pct(off?.rate)} sub={t("{n} Angebot(e)", { n: off?.count ?? 0 })} origin="measured" />
       <Stat className="col-span-6 xl:col-span-2" label={t("Absagen")} value={r.applications.rejected} sub={t("Status „Absage“")} origin="measured" />
       <Stat className="col-span-6 xl:col-span-2" label={t("Ø Matching")} value={r.matching.avg != null ? `${num(r.matching.avg, 0)} %` : "–"} sub={t("{n} bewertet", { n: r.matching.scored })} origin="measured" />
       <Stat className="col-span-6 xl:col-span-2" label={t("Automatisierungsgrad")} value={pct(r.automation.rate)} sub={t("{a} von {b} Einträgen automatisch", { a: r.automation.automated, b: r.automation.total })} origin="measured" testid="an-auto-rate" />
+      </>}
 
       <Card className="col-span-12 xl:col-span-6">
         <CardHeader icon={<Gauge className="size-4" />} title={t("Funnel")} subtitle={t("Versendete Bewerbungen, die die Stufe mindestens erreicht haben (aus Statushistorie)")} />
@@ -56,6 +70,7 @@ export function Overview({ r }: { r: AnReport }) {
         <Table empty={t("Noch keine Bewerbungen im Zeitraum.")} head={head} rows={groupRows(r.sources)} />
       </Card>
 
+      {!slim && <>
       <Card className="col-span-12 xl:col-span-6">
         <CardHeader icon={<Sparkles className="size-4" />} title={t("Matching-Score und Ergebnis")}
           subtitle={t("Interviewquote je Score-Band – Zusammenhang, keine Ursache; bei kleinen Fallzahlen nur Tendenz")} action={<OriginBadge origin="measured" />} />
@@ -103,6 +118,7 @@ export function Overview({ r }: { r: AnReport }) {
           </dl>
         </div>
       </Card>
+      </>}
     </div>
   );
 }

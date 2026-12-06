@@ -1,6 +1,7 @@
 //! Bewerbungs-Domäne: Anlegen mit Unternehmenszuordnung, Statuswechsel mit Historie,
 //! Kanban-Reihenfolge und Archivierung. Alle Mehrschritt-Änderungen laufen in Transaktionen.
 
+use chrono::Datelike;
 use super::entities::{self, query_json};
 use crate::error::{validation, AppError, AppResult};
 use rusqlite::types::Value as SqlValue;
@@ -63,21 +64,53 @@ fn record_history(
     to: &str,
     source: &str,
     note: &str,
+    on: Option<&str>,
 ) -> AppResult<()> {
     if !HISTORY_SOURCES.contains(&source) {
         return validation(format!("Unbekannte Quelle: {source}"));
     }
     tx.execute(
-        "INSERT INTO application_status_history (application_id, from_status, to_status, source, note)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        (id, from, to, source, note),
+        "INSERT INTO application_status_history (application_id, from_status, to_status, source, note, changed_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, COALESCE(?6, strftime('%Y-%m-%dT%H:%M:%fZ','now')))",
+        (id, from, to, source, note, on.map(day_stamp)),
     )?;
     // Bewerbungsdatum automatisch setzen, sobald die Bewerbung den Entwurf verlässt.
     if to != "draft" && to != "withdrawn" {
         tx.execute(
-            "UPDATE applications SET applied_on = date('now','localtime') WHERE id = ?1 AND applied_on IS NULL",
-            [id],
+            "UPDATE applications SET applied_on = COALESCE(?2, date('now','localtime')) WHERE id = ?1 AND applied_on IS NULL",
+            (id, on),
         )?;
+    }
+    Ok(())
+}
+
+/// Tagesdatum (YYYY-MM-DD) als Zeitstempel der Historie (Mittag UTC, damit es in jeder Zeitzone derselbe Tag bleibt).
+fn day_stamp(d: &str) -> String {
+    format!("{d}T12:00:00.000Z")
+}
+
+/// Vom Nutzer genanntes Datum eines Statuswechsels: gültig, ab 2000, nicht in der Zukunft.
+pub fn check_day(d: &str) -> AppResult<String> {
+    let day = chrono::NaiveDate::parse_from_str(d.trim(), "%Y-%m-%d").map_err(|_| AppError::Validation("Ungültiges Datum (JJJJ-MM-TT)".into()))?;
+    let today = chrono::Local::now().date_naive();
+    if day.year() < 2000 || day > today {
+        return validation("Das Datum darf nicht in der Zukunft liegen");
+    }
+    Ok(day.format("%Y-%m-%d").to_string())
+}
+
+/// Datum eines Historieneintrags nachträglich setzen (z. B. „Datum unbekannt“ aus dem Excel-Import).
+pub fn set_history_day(conn: &Connection, history_id: i64, day: &str) -> AppResult<()> {
+    let day = check_day(day)?;
+    let n = conn.execute(
+        "UPDATE application_status_history
+         SET changed_at = ?2,
+             note = CASE WHEN note LIKE '%' || ?3 THEN substr(note, 1, length(note) - length(?3)) ELSE note END
+         WHERE id = ?1",
+        (history_id, day_stamp(&day), format!(" – {}", crate::excel::UNKNOWN_DATE)),
+    )?;
+    if n == 0 {
+        return Err(AppError::NotFound(format!("Verlaufseintrag #{history_id}")));
     }
     Ok(())
 }
@@ -142,7 +175,7 @@ pub fn create(conn: &mut Connection, mut data: Map<String, Value>) -> AppResult<
     );
     tx.execute(&sql, rusqlite::params_from_iter(vals.iter()))?;
     let id = tx.last_insert_rowid();
-    record_history(&tx, id, None, &status, &source, "Bewerbung angelegt")?;
+    record_history(&tx, id, None, &status, &source, "Bewerbung angelegt", None)?;
     tx.commit()?;
     get_detail(conn, id)
 }
@@ -179,17 +212,7 @@ pub fn move_to(
         return validation("Reihenfolge enthält die verschobene Bewerbung nicht");
     }
     let tx = conn.transaction()?;
-    let current: String = tx
-        .query_row("SELECT status FROM applications WHERE id = ?1", [id], |r| r.get(0))
-        .optional()?
-        .ok_or_else(|| AppError::NotFound(format!("Bewerbung #{id}")))?;
-    if current != status {
-        tx.execute(
-            "UPDATE applications SET status = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?2",
-            (status, id),
-        )?;
-        record_history(&tx, id, Some(&current), status, source, note)?;
-    }
+    change_status(&tx, id, status, note, source, None)?;
     if ordered_ids.is_empty() {
         let order = next_sort_order(&tx, status)?;
         tx.execute("UPDATE applications SET sort_order = ?1 WHERE id = ?2", (order, id))?;
@@ -202,6 +225,114 @@ pub fn move_to(
     }
     tx.commit()?;
     get_detail(conn, id)
+}
+
+/// Statuswechsel innerhalb einer Transaktion (mit Historie). Gibt die Historien-ID zurück, falls sich etwas ändert.
+fn change_status(tx: &Transaction, id: i64, status: &str, note: &str, source: &str, on: Option<&str>) -> AppResult<Option<i64>> {
+    let current: String = tx
+        .query_row("SELECT status FROM applications WHERE id = ?1", [id], |r| r.get(0))
+        .optional()?
+        .ok_or_else(|| AppError::NotFound(format!("Bewerbung #{id}")))?;
+    if current == status {
+        return Ok(None);
+    }
+    tx.execute(
+        "UPDATE applications SET status = ?1, sort_order = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?3",
+        (status, next_sort_order(tx, status)?, id),
+    )?;
+    record_history(tx, id, Some(&current), status, source, note, on)?;
+    Ok(Some(tx.last_insert_rowid()))
+}
+
+/// Schnellbearbeitung: mehrere Bewerbungen auf einen Status setzen (eine Transaktion, je ein Historieneintrag).
+/// `on`: Datum des Ereignisses (Telefonat, Einladung, Absage …), sonst jetzt.
+/// Rückgabe: IDs der neuen Historieneinträge (für „Rückgängig“).
+pub fn move_many(conn: &mut Connection, ids: &[i64], status: &str, note: &str, on: Option<&str>) -> AppResult<Vec<i64>> {
+    check_status(status)?;
+    let on = on.filter(|d| !d.trim().is_empty()).map(check_day).transpose()?;
+    if ids.len() > 5000 {
+        return validation("Zu viele Bewerbungen auf einmal");
+    }
+    let tx = conn.transaction()?;
+    let mut hist = vec![];
+    for id in ids {
+        if let Some(h) = change_status(&tx, *id, status, note, "manual", on.as_deref())? {
+            hist.push(h);
+        }
+    }
+    tx.commit()?;
+    Ok(hist)
+}
+
+/// Macht Statuswechsel aus der Schnellbearbeitung rückgängig: nur manuelle, jeweils neueste Einträge
+/// (die Liste führt das Frontend nur, solange die Ansicht offen ist). Der Historieneintrag wird entfernt, damit Auswertungen keinen
+/// versehentlich gesetzten Status zählen.
+pub fn undo_moves(conn: &mut Connection, history_ids: &[i64]) -> AppResult<usize> {
+    let tx = conn.transaction()?;
+    let mut n = 0;
+    for h in history_ids {
+        let row: Option<(i64, Option<String>)> = tx
+            .query_row(
+                "SELECT h.application_id, h.from_status FROM application_status_history h
+                 WHERE h.id = ?1 AND h.source = 'manual' AND h.from_status IS NOT NULL
+                   AND h.id = (SELECT MAX(id) FROM application_status_history x WHERE x.application_id = h.application_id)",
+                [h],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((app, Some(from))) = row else { continue };
+        tx.execute("DELETE FROM application_status_history WHERE id = ?1", [h])?;
+        tx.execute(
+            "UPDATE applications SET status = ?1, sort_order = ?2, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?3",
+            (&from, next_sort_order(&tx, &from)?, app),
+        )?;
+        n += 1;
+    }
+    tx.commit()?;
+    Ok(n)
+}
+
+/// Übernahme einer bereits laufenden Bewerbung (Excel) mit datierter Historie. `steps` beginnt mit
+/// dem Versand; Schritte ohne Datum erhalten das letzte bekannte Datum und den Vermerk „Datum unbekannt“.
+pub fn import_with_history(tx: &Transaction, mut data: Map<String, Value>, steps: &[(&'static str, Option<String>)]) -> AppResult<i64> {
+    let Some(last) = steps.last() else { return validation("Kein Status angegeben") };
+    for (s, _) in steps {
+        check_status(s)?;
+    }
+    resolve_company(tx, &mut data)?;
+    if !data.contains_key("company_id") {
+        return validation("Unternehmen fehlt");
+    }
+    let d = entities::def("application")?;
+    let (mut cols, mut vals) = (vec![], vec![]);
+    for (k, v) in &data {
+        let (name, ty) = d.columns.iter().find(|(n, _)| *n == k.as_str()).ok_or_else(|| AppError::Validation(format!("Feld '{k}' ist nicht erlaubt")))?;
+        cols.push(*name);
+        vals.push(entities::to_sql(name, *ty, v)?);
+    }
+    cols.push("status");
+    vals.push(SqlValue::Text(last.0.to_string()));
+    cols.push("sort_order");
+    vals.push(SqlValue::Real(next_sort_order(tx, last.0)?));
+    tx.execute(&format!("INSERT INTO applications ({}) VALUES ({})", cols.join(", "), vec!["?"; cols.len()].join(", ")), rusqlite::params_from_iter(vals.iter()))?;
+    let id = tx.last_insert_rowid();
+    let now = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let (mut from, mut known): (Option<&str>, Option<String>) = (None, None);
+    for (status, date) in steps {
+        let (at, note) = match date {
+            Some(d) => {
+                known = Some(d.clone());
+                (d.clone(), "Aus Excel übernommen".to_string())
+            }
+            None => (known.clone().unwrap_or_else(|| now.clone()), format!("Aus Excel übernommen – {}", crate::excel::UNKNOWN_DATE)),
+        };
+        tx.execute(
+            "INSERT INTO application_status_history (application_id, from_status, to_status, changed_at, source, note) VALUES (?1, ?2, ?3, ?4, 'import', ?5)",
+            (id, from, status, format!("{at}T12:00:00.000Z"), note),
+        )?;
+        from = Some(status);
+    }
+    Ok(id)
 }
 
 pub fn set_archived(conn: &Connection, id: i64, archived: bool) -> AppResult<Value> {
@@ -281,6 +412,55 @@ mod tests {
 
     fn obj(v: Value) -> Map<String, Value> {
         v.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn quick_moves_for_many_and_undo() {
+        let db = Db::open_in_memory().unwrap();
+        let mut conn = db.conn();
+        let ids: Vec<i64> = (0..3)
+            .map(|i| create(&mut conn, obj(json!({"company_name": format!("Firma {i}"), "position": "Analyst", "status": "applied"}))).unwrap()["id"].as_i64().unwrap())
+            .collect();
+        let h = move_many(&mut conn, &ids, "rejected", "Schnellbearbeitung", None).unwrap();
+        assert_eq!(h.len(), 3);
+        // unveränderte Einträge erzeugen keine Historie
+        assert!(move_many(&mut conn, &ids[..1], "rejected", "", None).unwrap().is_empty());
+        assert!(move_many(&mut conn, &ids, "unbekannt", "", None).is_err());
+        assert_eq!(history(&conn, ids[0]).last().unwrap(), &(Some("applied".into()), "rejected".into()));
+        // Rückgängig: Status zurück, Historieneintrag entfernt
+        assert_eq!(undo_moves(&mut conn, &h[..2]).unwrap(), 2);
+        let st: String = conn.query_row("SELECT status FROM applications WHERE id = ?1", [ids[0]], |r| r.get(0)).unwrap();
+        assert_eq!(st, "applied");
+        assert_eq!(history(&conn, ids[0]).len(), 1);
+        // nicht mehr der neueste Eintrag → kein Rückgängig
+        move_to(&mut conn, ids[2], "interview", &[], "", "manual").unwrap();
+        assert_eq!(undo_moves(&mut conn, &h[2..]).unwrap(), 0);
+        // doppeltes Rückgängig ist wirkungslos
+        assert_eq!(undo_moves(&mut conn, &h[..1]).unwrap(), 0);
+    }
+
+    #[test]
+    fn status_changes_with_own_date() {
+        let db = Db::open_in_memory().unwrap();
+        let mut conn = db.conn();
+        let id = create(&mut conn, obj(json!({"company_name": "Firma Datum", "position": "Analyst", "status": "draft"}))).unwrap()["id"].as_i64().unwrap();
+        move_many(&mut conn, &[id], "applied", "", Some("2026-10-01")).unwrap();
+        let h = move_many(&mut conn, &[id], "interview", "", Some("2026-10-20")).unwrap();
+        let (applied_on, at): (String, String) = conn
+            .query_row("SELECT a.applied_on, h.changed_at FROM applications a JOIN application_status_history h ON h.application_id = a.id WHERE h.id = ?1", [h[0]], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap();
+        assert_eq!((applied_on.as_str(), at.as_str()), ("2026-10-01", "2026-10-20T12:00:00.000Z"));
+        assert!(move_many(&mut conn, &[id], "rejected", "", Some("2999-01-01")).is_err(), "Zukunft");
+        assert!(move_many(&mut conn, &[id], "rejected", "", Some("20.10.2026")).is_err(), "Format");
+        // Rückgängig auch bei zurückdatiertem Eintrag
+        assert_eq!(undo_moves(&mut conn, &h).unwrap(), 1);
+        // Datum nachträglich setzen entfernt den Vermerk „Datum unbekannt“
+        conn.execute("UPDATE application_status_history SET note = 'Aus Excel übernommen – Datum unbekannt' WHERE application_id = ?1", [id]).unwrap();
+        let hid: i64 = conn.query_row("SELECT MAX(id) FROM application_status_history WHERE application_id = ?1", [id], |r| r.get(0)).unwrap();
+        set_history_day(&conn, hid, "2026-10-05").unwrap();
+        let (at, note): (String, String) = conn.query_row("SELECT changed_at, note FROM application_status_history WHERE id = ?1", [hid], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!((at.as_str(), note.as_str()), ("2026-10-05T12:00:00.000Z", "Aus Excel übernommen"));
+        assert!(set_history_day(&conn, 999_999, "2026-10-05").is_err());
     }
 
     fn history(conn: &Connection, id: i64) -> Vec<(Option<String>, String)> {

@@ -2,6 +2,7 @@
 // Sicherung erscheint nach „Backup erstellen“; ein zweiter Programmstart beendet sich und holt das Fenster nach vorn.
 // Start (Linux braucht für die Einzelinstanz einen Session-Bus; Windows nutzt einen Mutex):
 // dbus-run-session -- xvfb-run tauri-driver &  ·  CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-release.mjs
+import { fullMode } from './full-mode.mjs';
 import fs from 'node:fs';
 import { spawn, execSync } from 'node:child_process';
 const BASE = 'http://127.0.0.1:4444';
@@ -57,6 +58,7 @@ const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.met
 try {
   await waitFor("return !!document.querySelector('nav')", 'App geladen');
   await sleep(800);
+  await fullMode(wd, S, sleep);
   if (await js("return !!document.querySelector('[role=dialog]')")) await click("//div[@role='dialog']//button[contains(., 'Los geht')]").catch(() => {});
   const info = await ok('app_info');
   R.version_gleich_package_json = info.version === VERSION;

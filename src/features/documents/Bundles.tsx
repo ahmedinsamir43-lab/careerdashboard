@@ -12,6 +12,8 @@ import { kindLabel } from "./model";
 import { PdfView } from "./editor/PdfView";
 
 export const ATTACHMENT_KIND: Record<AttachmentKind, string> = {
+  get cover_letter() { return t("Anschreiben (eigene PDF)"); },
+  get cv() { return t("Lebenslauf (eigene PDF)"); },
   get reference() { return t("Arbeitszeugnis"); },
   get certificate() { return t("Abschlusszeugnis / Zertifikat"); },
   get transcript() { return t("Notenübersicht"); },
@@ -277,6 +279,16 @@ function BundleEditor({ bundle, apps, docs, attachments, onDeleted }: {
   );
 }
 
+/** Art aus dem Dateinamen vorschlagen (änderbar): Anschreiben, Lebenslauf, Zeugnis … */
+export function guessKind(name: string): AttachmentKind {
+  const n = name.toLowerCase();
+  if (/anschreiben|cover.?letter|motivationsschreiben|bewerbungsschreiben/.test(n)) return "cover_letter";
+  if (/lebenslauf|\bcv\b|_cv|cv_|resume|résumé/.test(n)) return "cv";
+  if (/arbeitszeugnis|zwischenzeugnis|referenz/.test(n)) return "reference";
+  if (/notenspiegel|notenübersicht|transcript|leistungsnachweis/.test(n)) return "transcript";
+  return "certificate";
+}
+
 function AttachmentsCard({ attachments, apps }: { attachments: AttachmentRow[] | undefined; apps: ApplicationOverview[] }) {
   const toast = useApp((s) => s.toast);
   const [busy, setBusy] = useState(false);
@@ -292,7 +304,7 @@ function AttachmentsCard({ attachments, apps }: { attachments: AttachmentRow[] |
         continue;
       }
       try {
-        await api.attachmentAdd(f.name, new Uint8Array(await f.arrayBuffer()), "certificate", null);
+        await api.attachmentAdd(f.name, new Uint8Array(await f.arrayBuffer()), guessKind(f.name), null);
         ok++;
       } catch (e) {
         toast("error", t("„{name}“: {error}", { name: f.name, error: errorMessage(e) }));
@@ -311,11 +323,11 @@ function AttachmentsCard({ attachments, apps }: { attachments: AttachmentRow[] |
   };
   return (
     <Card data-testid="attachments">
-      <CardHeader title={t("Anlagen (Zeugnisse, Zertifikate)")} icon={<Paperclip className="size-4" />}
+      <CardHeader title={t("Eigene PDFs (Anschreiben, Lebenslauf, Zeugnisse)")} icon={<Paperclip className="size-4" />}
         subtitle={t("PDF-Dateien bis 20 MB; passwortgeschützte PDFs werden abgelehnt. Die Dateien werden lokal in der Datenbank gespeichert.")}
         action={<Button size="sm" variant="primary" loading={busy} onClick={() => void upload()} disabled={api.kind === "preview"} data-testid="attachment-upload"><Upload className="size-4" /> {t("PDF hinzufügen")}</Button>} />
       <div className="px-5 pb-4">
-        {!attachments ? <Spinner /> : attachments.length === 0 ? <p className="text-[0.786rem] text-subtle">{t("Noch keine Anlagen. Füge z. B. Arbeits- und Abschlusszeugnisse als PDF hinzu.")}</p> : (
+        {!attachments ? <Spinner /> : attachments.length === 0 ? <p className="text-[0.786rem] text-subtle">{t("Noch keine PDFs. Füge dein Anschreiben, deinen Lebenslauf und Zeugnisse als PDF hinzu – die Art wird aus dem Dateinamen vorgeschlagen und ist änderbar.")}</p> : (
           <ul className="divide-y divide-line">
             {attachments.map((a) => (
               <li key={a.id} className="flex items-center gap-2 py-2 text-[0.857rem]" data-testid="attachment-row">

@@ -5,6 +5,11 @@ Format: eine Version je Abschnitt, neueste oben. Versionen folgen `MAJOR.MINOR.P
 ## 0.9.0 – 2026-12-05 (erste Testversion für Windows)
 
 **Neu**
+- Schlanker Modus als Standard: nur Bewerbungen tracken, Unterlagen zusammenfügen, auswerten. Alle Module lassen sich unter Einstellungen → Funktionsumfang wieder einblenden.
+- Excel-Übersicht übernehmen (.xlsx): Spalten werden an den Überschriften erkannt, der Status ergibt sich aus Statustext und Zeilenfarbe (rot = Absage, lila = Einladung/Gespräch). Vor der Übernahme gibt es eine Vorschau. Erneutes Einlesen legt nichts doppelt an. Die Datei wird nie verändert.
+- Schnellbearbeitung für viele Bewerbungen: Status per Taste O/T/G/A, Mehrfachauswahl, Altersfilter, Rückgängig mit Strg+Z. Statuswechsel lassen sich mit eigenem Datum speichern (Tag des Telefonats, der Einladung oder der Absage). Im Verlauf ist das Datum jedes Schritts nachträglich änderbar.
+- Analytics: Kacheln für verschickt, Einladungen, Absagen und offen sowie ein Monatsverlauf nach Versandmonat.
+- Bewerbungsmappe: eigene PDFs mit den Arten „Anschreiben“ und „Lebenslauf“; die Art wird aus dem Dateinamen vorgeschlagen.
 - Bewerbungen im Kanban mit Statushistorie, Aufgaben, Terminen und Matching (regelbasiert, ohne KI).
 - Master-Profil und Document Studio: Lebenslauf und Anschreiben visuell oder als LaTeX-Projekt, lokale Kompilierung (MiKTeX/TeX Live), Versionen, Bewerbungsmappe als PDF.
 - „Aus Muster erstellen & anpassen“: Kopien der Master-Dokumente je Bewerbung, regelbasiert an die Anzeige angepasst. Eigene LaTeX-Muster (auch KOMA-Brief `scrlttr2`) lassen sich als `.tex` oder ZIP importieren. Datum, Betreff, Empfänger, Anrede und der Firmenname der Musterbewerbung werden umgestellt, Stichpunkte und Kenntnisse nach Bezug zur Anzeige sortiert.

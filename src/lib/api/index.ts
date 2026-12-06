@@ -1,5 +1,5 @@
 import type {
-  CvImportData,
+  CvImportData, ExcelImportPreview,
   AppInfo, AttachmentKind,
   AttachmentRow,
   BundleBuild,
@@ -100,6 +100,14 @@ export interface Backend {
   applicationCreate(data: ApplicationInput): Promise<ApplicationDetail>;
   applicationUpdate(id: number, data: ApplicationInput): Promise<ApplicationDetail>;
   applicationMove(id: number, status: Status, orderedIds: number[], note?: string): Promise<ApplicationDetail>;
+  /** Schnellbearbeitung: Rückgabe = Historien-IDs für „Rückgängig“ */
+  /** on = Datum des Ereignisses (YYYY-MM-DD), sonst jetzt */
+  applicationsMoveMany(ids: number[], status: Status, note?: string, on?: string): Promise<number[]>;
+  statusHistorySetDate(id: number, date: string): Promise<void>;
+  applicationsUndoMoves(historyIds: number[]): Promise<number>;
+  /** Excel-Übersicht wählen (reuse = zuletzt gewählte Datei); null = abgebrochen */
+  excelImportPreview(reuse: boolean): Promise<ExcelImportPreview | null>;
+  excelImportApply(rows: number[]): Promise<{ created: number; skipped: number }>;
   applicationArchive(id: number, archived: boolean): Promise<ApplicationDetail>;
   applicationDelete(id: number): Promise<void>;
 
@@ -318,6 +326,11 @@ function createTauriBackend(): Backend {
     applicationUpdate: (id, data) => call("entity_update", { entity: "application", id, data }),
     applicationMove: (id, status, orderedIds, note) =>
       call("application_move", { id, status, orderedIds, note: note ?? null }),
+    applicationsMoveMany: (ids, status, note, on) => call("applications_move_many", { ids, status, note: note ?? null, on: on ?? null }),
+    statusHistorySetDate: (id, date) => call("status_history_set_date", { id, date }),
+    applicationsUndoMoves: (historyIds) => call("applications_undo_moves", { historyIds }),
+    excelImportPreview: (reuse) => call("excel_import_preview", { reuse }),
+    excelImportApply: (rows) => call("excel_import_apply", { rows }),
     applicationArchive: (id, archived) => call("application_archive", { id, archived }),
     applicationDelete: (id) => call("application_delete", { id }),
     settingsGetAll: () => call("settings_get_all"),

@@ -14,6 +14,7 @@ pub mod crashlog;
 pub mod cvparse;
 pub mod db;
 pub mod demo;
+pub mod excel;
 pub mod discovery;
 pub mod error;
 pub mod google;
@@ -98,6 +99,11 @@ pub fn run() {
             commands::application_get,
             commands::application_create,
             commands::application_move,
+            commands::applications_move_many,
+            commands::status_history_set_date,
+            commands::applications_undo_moves,
+            commands::excel_import_preview,
+            commands::excel_import_apply,
             commands::application_archive,
             commands::application_delete,
             commands::analytics::analytics_report,

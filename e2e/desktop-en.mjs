@@ -1,6 +1,7 @@
 // Desktop-E2E Phase 8: englische Oberfläche. Wechselt auf EN, öffnet jede Seite (mit Beispieldaten) und meldet
 // sichtbare deutsche Oberflächentexte. Daten stehen in ALLOW; Meldungen des App-Kerns sind mit data-i18n="core" markiert.
 // Start: xvfb-run tauri-driver &  ·  CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-en.mjs
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -57,6 +58,7 @@ const R = {};
 const ok = async (cmd, args) => { const r = await invoke(cmd, args); if (r.err) throw new Error(`${cmd}: ${r.err}`); return r.ok; };
 const closeOnboarding = async () => {
   await sleep(800);
+  await fullMode(wd, S, sleep);
   if (await js("return !!document.querySelector('[role=dialog]')")) await click("//div[@role='dialog']//button[contains(., 'Los geht') or contains(., 'started')]").catch(() => {});
   await waitFor("return !document.querySelector('[role=dialog]')", 'Onboarding geschlossen', 8000).catch(() => {});
 };

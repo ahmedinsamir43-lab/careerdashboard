@@ -1,4 +1,4 @@
-import { Copy, Database, Download, FlaskConical, Info, Languages, Moon, PiggyBank, Presentation, RefreshCw, RotateCcw, ShieldCheck, Sun, Type } from "lucide-react";
+import { Copy, Database, LayoutGrid, Download, FlaskConical, Info, Languages, Moon, PiggyBank, Presentation, RefreshCw, RotateCcw, ShieldCheck, Sun, Type } from "lucide-react";
 import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { api, errorMessage } from "@/lib/api";
@@ -17,6 +17,8 @@ export function SettingsPage() {
   const fontSize = useApp((s) => s.fontSize);
   const setFontSize = useApp((s) => s.setFontSize);
   const toast = useApp((s) => s.toast);
+  const slim = useApp((s) => s.slim);
+  const setSlim = useApp((s) => s.setSlim);
   const [checkVersion, setCheckVersion] = useState(0);
   const { data: report, loading } = useData(() => api.environmentCheck(), [checkVersion]);
   const [backingUp, setBackingUp] = useState(false);
@@ -57,6 +59,17 @@ export function SettingsPage() {
                 <input type="range" min={12} max={18} step={1} value={fontSize} onChange={(e) => setFontSize(Number(e.target.value))} className="w-full accent-[var(--c-primary)]" aria-label={t("Schriftgröße")} />
               </div>
               <LanguagePicker />
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-[0.786rem] text-muted"><LayoutGrid className="size-3.5" /> {t("Funktionsumfang")}</p>
+                <div className="grid grid-cols-2 gap-2" data-testid="modules">
+                  {([[true, t("Schlank"), t("Bewerbungen, Mappen, Analytics")], [false, t("Alle Module"), t("inkl. Jobsuche, Postfach, KI, Workflows")]] as const).map(([on, label, sub]) => (
+                    <button key={label} type="button" onClick={() => setSlim(on)} aria-pressed={slim === on}
+                      className={cn("rounded-xl border px-3 py-2 text-left text-[0.857rem]", slim === on ? "border-primary bg-primary/10" : "border-line hover:border-line-strong")}>
+                      {label}<div className="text-[0.714rem] text-subtle">{sub}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </Card>
 
@@ -73,10 +86,12 @@ export function SettingsPage() {
           </Card>
 
           <DemoCard />
-          <AiSettingsCard />
-          <WeightsCard />
-          <IntegrationsCard />
-          <ImapCard />
+          {!slim && <>
+            <AiSettingsCard />
+            <WeightsCard />
+            <IntegrationsCard />
+            <ImapCard />
+          </>}
 
           <Card className="col-span-2">
             <CardHeader title={t("Systemprüfung")} icon={<RefreshCw className="size-4" />}

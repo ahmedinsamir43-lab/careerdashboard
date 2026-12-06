@@ -2,6 +2,7 @@
 // (E-Mail → Lauf → Entwurf + Aufgabe, kein Versand), Monitoring, grafischen Editor mit Live-Validierung,
 // Kreisschutz, Freigabe-Knoten, Daily Briefing und Wiederaufnahme nach Neustart. Ohne Ollama/Konten.
 // Start: xvfb-run tauri-driver &  ·  CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-workflows.mjs
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -69,6 +70,7 @@ const R = {};
 try {
   await waitFor("return !!document.querySelector('nav')", 'App geladen');
   await sleep(3000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
   const a1 = await invoke('application_create', { data: { company_name: 'Muster GmbH', position: 'Data Analyst', contact_email: 'hr@muster.de', status: 'applied' } });

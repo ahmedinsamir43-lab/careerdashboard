@@ -73,9 +73,32 @@ export function DocumentsPage() {
   return <DocumentList />;
 }
 
+/** Schlanker Modus: nur Bewerbungsmappen (eigene PDFs zusammenfügen), kein Dokumenterstellen. */
+function SlimBundles() {
+  const bundleFor = useApp((s) => s.bundleFor);
+  const { data: docs } = useData(() => api.list("document"), []);
+  const { data: apps } = useData(() => api.applicationOverview(true), []);
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-5 p-6" data-testid="slim-bundles">
+        <div>
+          <h1 className="text-[1.5rem] font-semibold">{t("Bewerbungsmappen")}</h1>
+          <p className="text-[0.857rem] text-muted">{t("Eigene PDFs (Anschreiben, Lebenslauf, Zeugnisse) hochladen und je Bewerbung zu einer Mappe zusammenfügen.")}</p>
+        </div>
+        <BundlesView apps={apps ?? []} docs={docs ?? []} initialApplication={bundleFor} />
+      </div>
+    </div>
+  );
+}
+
 type Filter = "all" | "master" | "applications" | "bundles";
 
 function DocumentList() {
+  const slim = useApp((s) => s.slim);
+  return slim ? <SlimBundles /> : <FullDocumentList />;
+}
+
+function FullDocumentList() {
   const openDocument = useApp((s) => s.openDocument);
   const docTab = useApp((s) => s.docTab);
   const bundleFor = useApp((s) => s.bundleFor);

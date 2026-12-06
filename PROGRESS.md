@@ -1,9 +1,35 @@
 # Fortschritt
 
-## Stand 2026-12-05 – Version 0.9.0 · Phasen 0–9 ✅
+## Stand 2026-12-06 – Version 0.9.0 · Phasen 0–10 ✅
 Nicht live verifiziert: Installation unter Windows, echte Job-Quellen, Portale, Google-/GMX-Konten, Websites, whisper.cpp und Agentenqualität mit echtem Ollama (siehe jeweilige Phase).
 
-### Phase 9 – Installer & Release, eigene LaTeX-Muster
+### Phase 10 – Schwerpunkt Bewerbungstracking (Nutzerwunsch)
+Nutzerentscheidung: Anschreiben und Lebenslauf erstellt der Nutzer künftig extern. CAREER OS soll Bewerbungen tracken, Unterlagen zusammenfügen und auswerten, Datenquelle ist die eigene Excel-Übersicht.
+- Schlanker Modus (Standard, Einstellung `ui.modules`): Navigation Dashboard / Bewerbungen / Bewerbungsmappen / Analytics / Einstellungen. Erweiterte Karten in Analytics und Einstellungen sind ausgeblendet, Document Studio zeigt nur Mappen. Nichts wurde entfernt; „Alle Module“ stellt den vorherigen Zustand her.
+- `excel.rs`: xlsx per zip + quick-xml, ohne neue Abhängigkeit.
+  - Gelesen werden erstes Blatt, Shared Strings, Datumsformate und Füllfarben samt Designfarben mit Tönung.
+  - Kopfzeile über Spaltennamen; Zeilenfarbe → Ton über HSL.
+  - Status aus Statustext, Farbe und den Spalten Telefonat/Gespräch.
+  - Die Historie wird mit den Excel-Daten geschrieben (`applications::import_with_history`, Quelle `import`).
+  - Schritte ohne Datum sind als „Datum unbekannt“ vermerkt und zählen nicht in Prozesszeiten.
+  - Gehalt nur als Jahresangabe, sonst bleibt der Text in den Notizen.
+  - Dubletten über Unternehmen + Stelle + Datum.
+  - Der Dateipfad wird nur über den Rust-Dialog gesetzt (Schlüssel `excel.*` sind für das Frontend gesperrt).
+- Schnellbearbeitung (`QuickView`, Standardansicht):
+  - Tasten O/T/G/A, ↑/↓, Leertaste, Enter, Strg+Z.
+  - `applications::move_many` schreibt in einer Transaktion je Wechsel eine Historie.
+  - Wechsel können ein eigenes Datum bekommen (Feld „Datum“; Tag der Einladung oder Absage; nicht in der Zukunft).
+  - `undo_moves` nimmt nur die eigenen, jeweils neuesten manuellen Wechsel zurück; die Liste existiert nur, solange die Ansicht offen ist.
+- Verlauf je Bewerbung: Das Datum jedes Schritts ist änderbar (`status_history_set_date`); dabei entfällt der Vermerk „Datum unbekannt“. Analytics nimmt das Bewerbungsdatum vor dem Zeitpunkt des Statuswechsels.
+- Analytics: `timeline` je Versandmonat (verschickt, Einladung ≥ Screening, Absage, offen), dazu `invited`, `invite_rate` und `open`. Die Farben wurden mit dem Palettenvalidator geprüft (CVD).
+- Migration 0011: Anlagenarten `cover_letter` und `cv`. Der Mappenvorschlag bevorzugt eigene PDFs (bewerbungsbezogen vor allgemein), die Art wird aus dem Dateinamen vorgeschlagen.
+- Tests:
+  - `cargo test` 172/172 (+4 zuschaltbar) · Clippy sauber · Vitest 62/62 · Typecheck/Build OK.
+  - Neu `e2e/desktop-excel.mjs` 25/25 mit der fiktiven Datei `tests/fixtures/excel/bewerbungsstatus.xlsx`: schlanker Standard, Vorschau, Übernahme, Historie, Wiederholung ohne Dubletten, Datei unverändert, Tasten, Mehrfachauswahl, Rückgängig, eigenes Datum, Datum nachtragen, Kacheln, Verlauf.
+  - Neu `e2e/preview-slim.cjs` (Browser).
+  - Die bestehenden Desktop-E2E schalten vorab auf „Alle Module“ (`e2e/full-mode.mjs`); Haupttest und Analytics-E2E erneut bestanden.
+- Nicht verifiziert: die echte Excel-Datei des Nutzers (nur nach Screenshots nachgebaut); Windows.
+
 - Betrieb: Einzelinstanz (zweiter Start holt das Fenster nach vorn), lokales Fehlerprotokoll `logs/career-os.log` (Panics, Startfehler; Rotation 512 KB), Startfehler-Dialog mit Datenordner und Protokollpfad – Daten bleiben unverändert, Sicherung `backups/…-vor-update-v{alt}-….db` vor jeder Schemamigration (3 behalten).
 - Release: Version 0.9.0 in allen Manifesten (Audit-Test: Gleichstand, MSI-Format, CHANGELOG-Abschnitt); `CHANGELOG.md`; Workflow *Windows build*: Tag `v*` → Versionsprüfung, Tests, NSIS + MSI, `SHA256SUMS.txt`, Release-Entwurf. Einstellungen → „Über CAREER OS“ (Version, Protokoll, Sicherungen).
 - Behoben (durch Cross-Build gefunden): Bibliothek wurde zusätzlich als DLL gebaut, MinGW-Linker scheiterte an > 65 535 Exporten → nur `rlib`. Installer 5,1 MB, Importe nur System-DLLs + `WebView2Loader.dll`.

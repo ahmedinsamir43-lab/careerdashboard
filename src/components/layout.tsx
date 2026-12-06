@@ -39,8 +39,12 @@ export const NAV: NavItem[] = [
   { id: "settings", label: "Settings", icon: <Settings /> },
 ];
 
+/** Schlanke Ansicht: Bewerbungen verfolgen, Unterlagen zur Mappe zusammenfügen, auswerten. */
+export const SLIM_PAGES: Page[] = ["dashboard", "applications", "documents", "analytics", "settings"];
+
 export function Sidebar() {
   const page = useApp((s) => s.page);
+  const slim = useApp((s) => s.slim);
   const navigate = useApp((s) => s.navigate);
   const newJobs = useMonitor((s) => s.newJobs);
   const searching = useMonitor((s) => s.running);
@@ -57,7 +61,7 @@ export function Sidebar() {
         </div>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3" aria-label={t("Hauptnavigation")}>
-        {NAV.map((item) => {
+        {NAV.filter((item) => !slim || SLIM_PAGES.includes(item.id)).map((item) => {
           const disabled = item.phase != null;
           const active = page === item.id;
           const btn = (
@@ -74,7 +78,7 @@ export function Sidebar() {
               )}
             >
               {item.icon}
-              <span className="flex-1 truncate">{item.label}</span>
+              <span className="flex-1 truncate">{slim && item.id === "documents" ? t("Bewerbungsmappen") : item.label}</span>
               {item.id === "discovery" && newJobs > 0 && <span className="rounded-full bg-primary px-1.5 text-[0.643rem] font-semibold text-white" aria-label={t("{n} neue Stellen", { n: newJobs })}>{newJobs > 99 ? "99+" : newJobs}</span>}
               {item.id === "inbox" && (unread > 0 || suggestions > 0) && (
                 <span className={cn("rounded-full px-1.5 text-[0.643rem] font-semibold text-white", suggestions > 0 ? "bg-warning" : "bg-primary")} aria-label={t("{u} ungelesen, {s} Vorschläge", { u: unread, s: suggestions })} data-testid="inbox-badge">

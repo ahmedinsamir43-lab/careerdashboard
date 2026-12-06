@@ -721,6 +721,14 @@ export interface CvImportData {
   _warnings?: string[];
 }
 
+export interface ExcelImportRow {
+  row: number; position: string; company: string; location: string; applied_on: string | null;
+  contact: string; source: string; salary_min: number | null; salary_max: number | null;
+  status_text: string; color: "red" | "purple" | "green" | "none" | "other"; status: Status;
+  steps: { status: Status; date: string | null }[]; warnings: string[]; exists: boolean;
+}
+export interface ExcelImportPreview { file: string; rows: ExcelImportRow[]; notes: string[] }
+
 // ----------------------------------------------------------------------------- Phase 4: Inbox & Kalender
 
 export type MailCategory = "invitation" | "rejection" | "confirmation" | "request" | "offer" | "job_alert" | "other";
@@ -1266,7 +1274,8 @@ export interface AnAutomation {
 }
 export interface AnReport {
   period: AnPeriod; demo: boolean;
-  applications: { total: number; submitted: number; rejected: number };
+  applications: { total: number; submitted: number; rejected: number; invited: number; invite_rate: number | null; open: number };
+  timeline: { month: string; sent: number; invited: number; rejected: number; open: number }[];
   funnel: { status: Status; label: string; count: number; rate: number | null }[];
   industries: AnGroup[]; positions: AnGroup[]; sources: AnGroup[];
   matching: { bands: (Omit<AnGroup, "offer">)[]; scored: number; unscored: number; avg: number | null };
@@ -1299,7 +1308,7 @@ export interface CoverLetterOutput {
 }
 
 // Bewerbungsmappe: Anlagen (PDF) und Zusammenstellung zu einer PDF
-export type AttachmentKind = "certificate" | "reference" | "transcript" | "other";
+export type AttachmentKind = "cover_letter" | "cv" | "certificate" | "reference" | "transcript" | "other";
 export interface AttachmentRow {
   id: number; title: string; kind: AttachmentKind; application_id: number | null;
   file_name: string; pages: number; size: number; created_at: string;

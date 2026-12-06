@@ -1,5 +1,6 @@
 // Desktop-E2E Document Studio: echte App (WebKitGTK) + echter LaTeX-Compiler + PDF.js unter der App-CSP.
 // Voraussetzungen wie e2e/desktop.mjs; zusätzlich pdflatex im PATH.
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/release/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -24,6 +25,7 @@ const waitFor = async (script, label, ms = 60000) => {
 const results = {};
 try {
   await sleep(4000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
   await click("//nav//button[normalize-space()='Document Studio']");

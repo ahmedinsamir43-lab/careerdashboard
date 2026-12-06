@@ -4,6 +4,7 @@
 // unverändert) und Anschreiben-Agent gegen Mock-Ollama (Belegprüfung entfernt erfundene Zahl und fehlende Qualifikation).
 // Start: MOCK_OLLAMA_PORT=11500 node e2e/mock-ollama.mjs &  ·  CAREER_OS_OLLAMA_ADDR=127.0.0.1:11500 xvfb-run tauri-driver &
 //        CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-analytics.mjs
+import { fullMode } from './full-mode.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -97,6 +98,7 @@ function makePdf(title, pages = 1) {
 const ok = async (cmd, args) => { const r = await invoke(cmd, args); if (r.err) throw new Error(`${cmd}: ${r.err}`); return r.ok; };
 const closeOnboarding = async () => {
   await sleep(800);
+  await fullMode(wd, S, sleep);
   if (await js("return !!document.querySelector('[role=dialog]')")) await click("//div[@role='dialog']//button[contains(., 'Los geht')]").catch(() => {});
   await waitFor("return !document.querySelector('[role=dialog]')", 'Onboarding geschlossen', 8000).catch(() => {});
 };

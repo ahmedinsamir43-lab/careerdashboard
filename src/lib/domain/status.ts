@@ -24,6 +24,10 @@ export const STATUSES: StatusMeta[] = [
   { id: "withdrawn", get label() { return t("Zurückgezogen"); }, get short() { return t("Zurückgez."); }, color: "#94A3B8", stage: -1, terminal: true },
 ];
 
+/** Monatsverlauf (Analytics): verschickt / Einladung / Absage – mit dem Palettenprüfer (dataviz) auf
+ *  hellem und dunklem Grund auf Farbsehschwäche-Abstand geprüft; Blau/Lila wären dafür zu ähnlich. */
+export const TIMELINE_COLORS = { sent: "#06B6D4", invited: "#8B5CF6", rejected: "#EF4444" } as const;
+
 export const STATUS_ORDER: Status[] = STATUSES.map((s) => s.id);
 export const PIPELINE_STAGES = STATUSES.filter((s) => s.stage >= 0);
 export const MAX_STAGE = 6;

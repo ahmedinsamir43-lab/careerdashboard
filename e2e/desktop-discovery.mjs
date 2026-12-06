@@ -1,6 +1,7 @@
 // Desktop-E2E Job Discovery: echte App (WebKitGTK), echte Rust-Imports, Dublettenerkennung,
 // Übernahme in Bewerbung, Suchmonitor/Laufhistorie. Kein Netzwerk nötig (Quelle RSS ohne Feeds → Fehlerstatus).
 // Voraussetzungen wie e2e/desktop.mjs.
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -57,6 +58,7 @@ const MCP = `**Job Title:** Data Analyst (m/w/d)
 const results = {};
 try {
   await sleep(4000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
   await click("//nav//button[normalize-space()='Job Discovery']");

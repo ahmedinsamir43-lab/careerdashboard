@@ -1,4 +1,4 @@
-import { Archive, ArrowUpDown, Filter, List, Search, SquareKanban, X, Briefcase } from "lucide-react";
+import { Archive, ArrowUpDown, Filter, List, Search, SquareKanban, X, Briefcase, Zap, FileSpreadsheet } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ApplicationOverview } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -13,9 +13,13 @@ import { Kanban } from "./Kanban";
 import { applyFilter, DEFAULT_FILTER, isFiltered, SORT_LABELS, type AppFilter, type SortKey } from "./filter";
 import { CompanyAvatar, MatchBadge } from "./ApplicationCard";
 import { t } from "@/lib/i18n";
+import { QuickView } from "./QuickView";
+import { ExcelImportDialog } from "./ExcelImport";
 
 export function ApplicationsPage() {
-  const [view, setView] = useState<"board" | "list">("board");
+  const [view, setView] = useState<"board" | "list" | "quick">(() => (localStorage.getItem("careeros.apps.view") as "board" | "list" | "quick") || "quick");
+  const [excelOpen, setExcelOpen] = useState(false);
+  const changeView = (v: "board" | "list" | "quick") => { setView(v); localStorage.setItem("careeros.apps.view", v); };
   const [showArchived, setShowArchived] = useState(false);
   const [filter, setFilter] = useState<AppFilter>(DEFAULT_FILTER);
   const setNew = useApp((s) => s.setNewApplicationOpen);
@@ -48,7 +52,9 @@ export function ApplicationsPage() {
           <Archive className="size-4" /> {t("Archiv")}
           <Switch checked={showArchived} onChange={setShowArchived} label={t("Archivierte anzeigen")} />
         </label>
-        <Tabs value={view} onChange={setView} items={[
+        <Button size="sm" onClick={() => setExcelOpen(true)} data-testid="excel-import"><FileSpreadsheet className="size-4" /> {t("Excel übernehmen")}</Button>
+        <Tabs value={view} onChange={changeView} items={[
+          { id: "quick", label: <><Zap className="size-4" /> {t("Schnell")}</> },
           { id: "board", label: <><SquareKanban className="size-4" /> {t("Board")}</> },
           { id: "list", label: <><List className="size-4" /> {t("Liste")}</> },
         ]} />
@@ -60,13 +66,15 @@ export function ApplicationsPage() {
         {error && <p className="px-7 text-danger">{error}</p>}
         {!apps && !error && <div className="grid h-40 place-items-center"><Spinner /></div>}
         {apps && apps.length === 0 && !showArchived && (
-          <EmptyState icon={<Briefcase className="size-6" />} title={t("Noch keine Bewerbungen")} action={<Button variant="primary" onClick={() => setNew(true)}>{t("Erste Bewerbung anlegen")}</Button>}>
+          <EmptyState icon={<Briefcase className="size-6" />} title={t("Noch keine Bewerbungen")} action={<div className="flex gap-2"><Button variant="primary" onClick={() => setExcelOpen(true)}><FileSpreadsheet className="size-4" />{t("Excel-Übersicht übernehmen")}</Button><Button onClick={() => setNew(true)}>{t("Erste Bewerbung anlegen")}</Button></div>}>
             {t("Lege Bewerbungen an und verfolge sie per Drag-and-drop von „Entwurf“ bis „Zusage“. Jeder Statuswechsel wird im Verlauf protokolliert.")}
           </EmptyState>
         )}
         {apps && apps.length > 0 && view === "board" && <Kanban apps={visible} reorderable={reorderable} onCreate={(s) => setNew(true, s)} />}
         {apps && apps.length > 0 && view === "list" && <ListView apps={visible} />}
+        {apps && apps.length > 0 && view === "quick" && <QuickView apps={visible} />}
       </div>
+      <ExcelImportDialog open={excelOpen} onClose={() => setExcelOpen(false)} />
     </div>
   );
 }

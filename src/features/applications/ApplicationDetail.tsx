@@ -404,9 +404,17 @@ function NotesTab({ appId }: { appId: number }) {
 
 const sourceLabel = (k: "manual" | "rule" | "workflow" | "import") => ({ manual: t("manuell"), rule: t("Regel"), workflow: t("Workflow"), import: t("Import") })[k];
 
+/** Ereignisse mit eigenem Datum (Schnellbearbeitung, Excel) liegen auf 12:00 UTC → nur das Datum zeigen. */
+const dayOnly = (at: string) => at.endsWith("T12:00:00.000Z");
+
 function HistoryTab({ appId }: { appId: number }) {
   const { data: hist } = useData(() => api.list("status_history", { application_id: appId }), [appId]);
+  const [editing, setEditing] = useState<number | null>(null);
   if (!hist) return <Spinner />;
+  const setDate = async (id: number, date: string) => {
+    setEditing(null);
+    if (date) await mutate(() => api.statusHistorySetDate(id, date), t("Datum geändert"));
+  };
   return (
     <ol className="relative ml-2 border-l border-line-strong">
       {[...hist].reverse().map((h) => {
@@ -417,7 +425,18 @@ function HistoryTab({ appId }: { appId: number }) {
             <p className="text-[0.857rem]">
               {h.from_status ? <>{statusMeta(h.from_status).label} → <b style={{ color: to.color }}>{to.label}</b></> : <>{t("Angelegt als")} <b style={{ color: to.color }}>{to.label}</b></>}
             </p>
-            <p className="text-[0.75rem] text-subtle">{fmtDateTime(h.changed_at)} · {sourceLabel(h.source)}</p>
+            <p className="flex items-center gap-1 text-[0.75rem] text-subtle">
+              {editing === h.id ? (
+                <Input type="date" autoFocus defaultValue={h.changed_at.slice(0, 10)} max={todayIso()} className="h-7 w-36 text-[0.75rem]" aria-label={t("Datum des Statuswechsels")}
+                  onBlur={(e) => void setDate(h.id, e.target.value !== h.changed_at.slice(0, 10) ? e.target.value : "")}
+                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }} />
+              ) : (
+                <button type="button" className="hover:text-fg hover:underline" title={t("Datum ändern")} onClick={() => setEditing(h.id)} data-testid="history-date">
+                  {dayOnly(h.changed_at) ? fmtDate(h.changed_at) : fmtDateTime(h.changed_at)}
+                </button>
+              )}
+              · {sourceLabel(h.source)}
+            </p>
             {h.note && h.note !== "Bewerbung angelegt" && <p className="mt-1 text-[0.786rem] text-muted">{h.note}</p>}
           </li>
         );

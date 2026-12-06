@@ -4,6 +4,7 @@
 // Rückfrage und Auswertung (Heuristik), lokale Transkription mit whisper-Attrappe, Workflow-Vorlage.
 // Start: MOCK_RESEARCH_PORT=11900 node e2e/mock-research.mjs &  ·  CAREER_OS_RESEARCH_MOCK=127.0.0.1:11900 xvfb-run tauri-driver &
 //        CAREER_OS_BIN=src-tauri/target/debug/career-os node e2e/desktop-interview.mjs
+import { fullMode } from './full-mode.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -89,6 +90,7 @@ const GOOD = 'Im Projekt bei meinem letzten Arbeitgeber dauerten die Monatsberic
 try {
   await waitFor("return !!document.querySelector('nav')", 'App geladen');
   await sleep(3000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
 

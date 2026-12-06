@@ -1,4 +1,5 @@
 // E2E gegen die echte Desktop-App über tauri-driver (WebDriver, WebKitGTK)
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/release/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -18,6 +19,7 @@ const type = async (xpath, text) => wd('POST', S(`/element/${await find(xpath)}/
 const js = (script, args = []) => wd('POST', S('/execute/sync'), { script, args });
 try {
   await sleep(4000);
+  await fullMode(wd, S, sleep);
   await click("//button[normalize-space()='Los geht’s']");
   await sleep(500);
   for (const [c, p] of [['Arvato', 'Process Analyst'], ['Miele', 'Werkstudent Digitalisierung']]) {

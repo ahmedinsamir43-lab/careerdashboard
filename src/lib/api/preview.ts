@@ -244,6 +244,23 @@ export function createPreviewBackend(): Backend {
       save();
       return overviewRow(row);
     },
+    async applicationsMoveMany(ids, status, note, on) {
+      if (on) throw desktopOnly(t("Eigenes Datum für Statuswechsel"));
+      for (const id of ids) await this.applicationMove(id, status, [], note);
+      return [];
+    },
+    async statusHistorySetDate() {
+      throw desktopOnly(t("Eigenes Datum für Statuswechsel"));
+    },
+    async applicationsUndoMoves() {
+      throw desktopOnly(t("Rückgängig"));
+    },
+    async excelImportPreview() {
+      throw desktopOnly(t("Excel-Import"));
+    },
+    async excelImportApply() {
+      throw desktopOnly(t("Excel-Import"));
+    },
     async applicationArchive(id, archived) {
       const row = find("application", id);
       row.archived = archived;

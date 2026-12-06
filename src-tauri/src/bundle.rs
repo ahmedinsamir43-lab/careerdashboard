@@ -16,7 +16,7 @@ pub const MAX_FILE: usize = 20 * 1024 * 1024;
 pub const MAX_TOTAL: usize = 80 * 1024 * 1024;
 pub const MAX_PAGES_FILE: usize = 200;
 pub const MAX_ITEMS: usize = 30;
-pub const KINDS: &[&str] = &["certificate", "reference", "transcript", "other"];
+pub const KINDS: &[&str] = &["cover_letter", "cv", "certificate", "reference", "transcript", "other"];
 
 /// Ablage kompilierter PDFs; im Demo-Modus getrennt, damit keine echten Dokumente erscheinen.
 pub fn pdf_dir(data_dir: &Path) -> PathBuf {
@@ -470,29 +470,57 @@ pub fn bundle_delete(conn: &Connection, data_dir: &Path, id: i64) -> AppResult<(
 pub fn suggest(conn: &Connection, application_id: i64) -> AppResult<Vec<Item>> {
     check_application(conn, Some(application_id))?;
     let mut out = Vec::new();
+    // Eigene PDFs (Anlagearten „Anschreiben“/„Lebenslauf“): die der Bewerbung vor allgemeinen, neueste zuerst
+    let own = |kind: &str| -> AppResult<Option<i64>> {
+        Ok(conn
+            .query_row(
+                "SELECT id FROM attachments WHERE kind = ?1 AND (application_id = ?2 OR application_id IS NULL)
+                 ORDER BY application_id IS NULL, created_at DESC, id DESC LIMIT 1",
+                (kind, application_id),
+                |r| r.get(0),
+            )
+            .optional()?)
+    };
+    let (own_letter, own_cv) = (own("cover_letter")?, own("cv")?);
     let mut docs = conn.prepare(
         "SELECT id, kind FROM documents WHERE application_id = ?1
          ORDER BY CASE kind WHEN 'cover_letter' THEN 0 WHEN 'motivation' THEN 1 WHEN 'cv' THEN 2 ELSE 3 END, updated_at DESC",
     )?;
     let rows: Vec<(i64, String)> = docs.query_map([application_id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     let mut seen_kind = std::collections::HashSet::new();
+    if let Some(id) = own_letter {
+        out.push(Item::Attachment { id });
+        seen_kind.insert("cover_letter".to_string());
+    }
     for (id, kind) in &rows {
+        if kind == "cv" {
+            if let Some(cv) = own_cv {
+                if seen_kind.insert("cv".into()) {
+                    out.push(Item::Attachment { id: cv });
+                }
+                continue;
+            }
+        }
         // je Art nur das zuletzt bearbeitete Dokument
         if seen_kind.insert(kind.clone()) {
             out.push(Item::Document { id: *id });
         }
     }
     if !seen_kind.contains("cv") {
-        let master: Option<i64> = conn
-            .query_row("SELECT id FROM documents WHERE kind = 'cv' AND is_master = 1 ORDER BY updated_at DESC LIMIT 1", [], |r| r.get(0))
-            .optional()?;
-        if let Some(id) = master {
-            let pos = out.iter().position(|i| matches!(i, Item::Document { id } if rows.iter().any(|(d, k)| d == id && k == "project_profile"))).unwrap_or(out.len());
-            out.insert(pos, Item::Document { id });
+        let pos = out.iter().position(|i| matches!(i, Item::Document { id } if rows.iter().any(|(d, k)| d == id && k == "project_profile"))).unwrap_or(out.len());
+        if let Some(id) = own_cv {
+            out.insert(pos, Item::Attachment { id });
+        } else {
+            let master: Option<i64> = conn
+                .query_row("SELECT id FROM documents WHERE kind = 'cv' AND is_master = 1 ORDER BY updated_at DESC LIMIT 1", [], |r| r.get(0))
+                .optional()?;
+            if let Some(id) = master {
+                out.insert(pos, Item::Document { id });
+            }
         }
     }
     let mut att = conn.prepare(
-        "SELECT id FROM attachments WHERE application_id = ?1 OR application_id IS NULL
+        "SELECT id FROM attachments WHERE (application_id = ?1 OR application_id IS NULL) AND kind NOT IN ('cover_letter','cv')
          ORDER BY application_id IS NULL, CASE kind WHEN 'reference' THEN 0 WHEN 'certificate' THEN 1 WHEN 'transcript' THEN 2 ELSE 3 END, created_at",
     )?;
     let ids: Vec<i64> = att.query_map([application_id], |r| r.get(0))?.collect::<Result<_, _>>()?;
@@ -644,5 +672,20 @@ mod tests {
         assert_eq!(list[0]["items"].as_array().unwrap().len(), 1);
         bundle_delete(&conn, dir.path(), bid).unwrap();
         assert!(!bundle_pdf(dir.path(), bid).exists());
+    }
+
+    #[test]
+    fn own_pdfs_for_cover_letter_and_cv_are_suggested_first() {
+        let db = Db::open_in_memory().unwrap();
+        let conn = db.conn();
+        conn.execute("INSERT INTO companies (name) VALUES ('Beispiel AG')", []).unwrap();
+        conn.execute("INSERT INTO applications (company_id, position) VALUES (1, 'Analyst')", []).unwrap();
+        conn.execute("INSERT INTO applications (company_id, position) VALUES (1, 'Planer')", []).unwrap();
+        let zeugnis = attachment_add(&conn, "Arbeitszeugnis.pdf", &text_pdf("Z", &[], 1), "reference", None).unwrap()["id"].as_i64().unwrap();
+        let cv = attachment_add(&conn, "Lebenslauf.pdf", &text_pdf("L", &[], 1), "cv", None).unwrap()["id"].as_i64().unwrap();
+        let letter = attachment_add(&conn, "Anschreiben_Beispiel.pdf", &text_pdf("A", &[], 1), "cover_letter", Some(1)).unwrap()["id"].as_i64().unwrap();
+        assert_eq!(suggest(&conn, 1).unwrap(), vec![Item::Attachment { id: letter }, Item::Attachment { id: cv }, Item::Attachment { id: zeugnis }]);
+        // fremdes Anschreiben wird nicht genommen, allgemeiner Lebenslauf schon
+        assert_eq!(suggest(&conn, 2).unwrap(), vec![Item::Attachment { id: cv }, Item::Attachment { id: zeugnis }]);
     }
 }

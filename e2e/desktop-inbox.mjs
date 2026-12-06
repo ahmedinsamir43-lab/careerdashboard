@@ -3,6 +3,7 @@
 // Konflikt, Freigabe vor Versand, OAuth-Ablauf (PKCE), eingeschränkten Abruf, Versand, Kalenderabgleich, Trennen.
 // Prüft NICHT Googles echten Dienst.
 // Start: MOCK_GOOGLE_PORT=11600 node e2e/mock-google.mjs & ; tauri-driver mit CAREER_OS_GOOGLE_MOCK=127.0.0.1:11600
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const MOCK = `http://127.0.0.1:${process.env.MOCK_GOOGLE_PORT ?? 11600}`;
@@ -63,6 +64,7 @@ const R = {};
 try {
   await waitFor("return !!document.querySelector('nav')", 'App geladen');
   await sleep(3000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
 

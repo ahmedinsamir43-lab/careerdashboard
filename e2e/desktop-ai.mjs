@@ -1,6 +1,7 @@
 // Desktop-E2E Phase 3 (KI): echte App + echter Rust-Worker gegen einen Mock-Ollama (e2e/mock-ollama.mjs).
 // Prüft Warteschlange, Streaming, Schema-/Belegprüfung und UI-Abläufe – nicht die Modellqualität.
 // Start: MOCK_OLLAMA_PORT=11500 node e2e/mock-ollama.mjs & ; App mit CAREER_OS_OLLAMA_ADDR=127.0.0.1:11500
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -60,6 +61,7 @@ Dein Profil
 const R = {};
 try {
   await sleep(4000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
   await waitFor("return document.body.innerText.includes('KI lokal')", 'KI-Status in Kopfzeile');

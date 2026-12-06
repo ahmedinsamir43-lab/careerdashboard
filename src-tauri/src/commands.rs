@@ -104,6 +104,75 @@ pub async fn application_move(
     applications::move_to(&mut state.db.conn(), id, &status, &ordered_ids, &note, "manual")
 }
 
+/// Schnellbearbeitung: mehrere Bewerbungen auf einen Status setzen. Rückgabe: Historien-IDs für „Rückgängig“.
+#[tauri::command]
+pub async fn applications_move_many(state: State<'_, AppState>, ids: Vec<i64>, status: String, note: Option<String>, on: Option<String>) -> AppResult<Vec<i64>> {
+    let note = note.unwrap_or_default();
+    if note.len() > 2000 {
+        return validation("Notiz ist zu lang");
+    }
+    applications::move_many(&mut state.db.conn(), &ids, &status, &note, on.as_deref())
+}
+
+/// Datum eines Verlaufseintrags ändern (YYYY-MM-DD).
+#[tauri::command]
+pub async fn status_history_set_date(state: State<'_, AppState>, id: i64, date: String) -> AppResult<()> {
+    applications::set_history_day(&state.db.conn(), id, &date)
+}
+
+#[tauri::command]
+pub async fn applications_undo_moves(state: State<'_, AppState>, history_ids: Vec<i64>) -> AppResult<usize> {
+    applications::undo_moves(&mut state.db.conn(), &history_ids)
+}
+
+/// Excel-Übersicht wählen (Dialog in Rust) oder die zuletzt gewählte erneut lesen; nur Vorschau.
+#[tauri::command]
+pub async fn excel_import_preview(app: tauri::AppHandle, reuse: bool) -> AppResult<Option<Value>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::Manager;
+        let state = app.state::<AppState>();
+        let last = crate::discovery::runner::setting(&state.db, "excel.import_path");
+        let path = if reuse && !last.is_empty() {
+            std::path::PathBuf::from(last)
+        } else {
+            let Some(p) = app.dialog().file().add_filter("Excel", &["xlsx", "xlsm"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else {
+                return Ok(None);
+            };
+            p
+        };
+        let bytes = read_excel(&path)?;
+        state.db.conn().execute(
+            "INSERT INTO settings (key, value) VALUES ('excel.import_path', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')",
+            [serde_json::to_string(&path.to_string_lossy())?],
+        )?;
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let preview = crate::excel::preview(&state.db.conn(), &bytes, &name)?;
+        Ok(Some(preview))
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+fn read_excel(path: &std::path::Path) -> AppResult<Vec<u8>> {
+    let meta = std::fs::metadata(path).map_err(|_| AppError::Validation("Excel-Datei nicht gefunden – bitte neu auswählen".into()))?;
+    if meta.len() > 20 * 1024 * 1024 {
+        return validation("Excel-Datei ist zu groß (max. 20 MB)");
+    }
+    std::fs::read(path).map_err(|e| AppError::Validation(format!("Excel-Datei konnte nicht gelesen werden (in Excel geöffnet?): {e}")))
+}
+
+/// Übernimmt die gewählten Zeilen der zuletzt eingelesenen Excel-Datei.
+#[tauri::command]
+pub async fn excel_import_apply(state: State<'_, AppState>, rows: Vec<usize>) -> AppResult<Value> {
+    let last = crate::discovery::runner::setting(&state.db, "excel.import_path");
+    if last.is_empty() {
+        return validation("Keine Excel-Datei gewählt");
+    }
+    let bytes = read_excel(std::path::Path::new(&last))?;
+    crate::excel::apply(&mut state.db.conn(), &bytes, &rows)
+}
+
 #[tauri::command]
 pub async fn application_archive(state: State<'_, AppState>, id: i64, archived: bool) -> AppResult<Value> {
     applications::set_archived(&state.db.conn(), id, archived)
@@ -140,6 +209,9 @@ pub async fn settings_set(state: State<'_, AppState>, key: String, value: Value)
     }
     if key == "impact" || key.starts_with("demo.") {
         return validation("Diese Einstellung wird über einen eigenen Dialog geändert");
+    }
+    if key.starts_with("excel.") {
+        return validation("Der Excel-Pfad wird nur über die Dateiauswahl gesetzt");
     }
     if key.starts_with("discovery.portal_") {
         return validation("Die Portalsuche wird nur über den Einwilligungsdialog geschaltet");

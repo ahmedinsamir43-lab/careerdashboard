@@ -3,6 +3,7 @@
 // Pause und Cache – NICHT das Verhalten der echten Portale.
 // Start: MOCK_PORTAL_PORT=11700 node e2e/mock-portals.mjs &
 //        CAREER_OS_PORTAL_MOCK=127.0.0.1:11700 CAREER_OS_PLAYWRIGHT_DEV=1 NODE_PATH=$(npm root -g) xvfb-run tauri-driver &
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORTAL_PORT ?? 11700}`;
@@ -64,6 +65,7 @@ const R = {};
 try {
   await waitFor("return !!document.querySelector('nav')", 'App geladen');
   await sleep(3000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
 

@@ -47,6 +47,9 @@ interface AppState {
   lang: Lang;
   /** Demo-Modus aktiv (fiktive Daten, externe Aktionen gesperrt) */
   demo: boolean;
+  /** Schlanke Ansicht: nur Bewerbungen, Mappen, Analytics (Standard); sonst alle Module */
+  slim: boolean;
+  setSlim: (slim: boolean) => void;
   settingsLoaded: boolean;
   onboardingDone: boolean;
   navigate: (p: Page) => void;
@@ -86,6 +89,7 @@ export const useApp = create<AppState>((set, get) => ({
   fontSize: 14,
   lang: "de",
   demo: false,
+  slim: true,
   settingsLoaded: false,
   onboardingDone: true,
   navigate: (page) => set({ page }),
@@ -110,7 +114,7 @@ export const useApp = create<AppState>((set, get) => ({
       setLang(lang);
       applyAppearance(theme, fontSize);
       const demo = await api.demoStatus().then((d) => d.enabled).catch(() => false);
-      set({ theme, fontSize, lang, demo, settingsLoaded: true, onboardingDone: s["onboarding.completed"] === true });
+      set({ theme, fontSize, lang, demo, slim: s["ui.modules"] !== "full", settingsLoaded: true, onboardingDone: s["onboarding.completed"] === true });
     } catch (e) {
       set({ settingsLoaded: true });
       get().toast("error", t("Einstellungen konnten nicht geladen werden: {error}", { error: errorMessage(e) }));
@@ -130,6 +134,10 @@ export const useApp = create<AppState>((set, get) => ({
     setLang(lang);
     set({ lang });
     void api.settingsSet("ui.language", lang);
+  },
+  setSlim: (slim) => {
+    set({ slim });
+    void api.settingsSet("ui.modules", slim ? "slim" : "full");
   },
   completeOnboarding: () => {
     set({ onboardingDone: true });

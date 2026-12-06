@@ -4,6 +4,7 @@
 // inkrementellen Abruf, Versand per SMTP nur nach Freigabe, Trennen. Prüft NICHT den echten GMX-Dienst.
 // Start: MOCK_MAIL_PORT=11800 node e2e/mock-mail.mjs &
 //        CAREER_OS_IMAP_MOCK=127.0.0.1:11800 CAREER_OS_SMTP_MOCK=127.0.0.1:11801 xvfb-run tauri-driver &
+import { fullMode } from './full-mode.mjs';
 const BASE = 'http://127.0.0.1:4444';
 const APP = process.env.CAREER_OS_BIN ?? new URL('../src-tauri/target/debug/career-os', import.meta.url).pathname;
 const wd = async (method, path, body) => {
@@ -65,6 +66,7 @@ const R = {};
 try {
   await waitFor("return !!document.querySelector('nav')", 'App geladen');
   await sleep(3000);
+  await fullMode(wd, S, sleep);
   await js("const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes('Los geht')); b && b.click();");
   await sleep(500);
 

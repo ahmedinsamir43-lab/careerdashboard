@@ -113,7 +113,8 @@ impl App {
         self.history.iter().find(|h| h.1 == status).map(|h| h.0.as_str())
     }
     fn sent_at(&self) -> Option<String> {
-        self.first("applied").map(String::from).or_else(|| self.applied_on.clone())
+        // Das Bewerbungsdatum (vom Nutzer korrigierbar) hat Vorrang vor dem Zeitpunkt des Statuswechsels
+        self.applied_on.clone().or_else(|| self.first("applied").filter(|s| !s.is_empty()).map(String::from))
     }
 }
 
@@ -141,12 +142,14 @@ fn load_apps(conn: &Connection, p: &Period) -> AppResult<Vec<App>> {
         .collect::<Result<_, _>>()?;
     let idx: HashMap<i64, usize> = apps.iter().enumerate().map(|(i, a)| (a.id, i)).collect();
     let mut stmt = conn.prepare(
-        "SELECT application_id, changed_at, to_status, source FROM application_status_history ORDER BY changed_at, id",
+        "SELECT application_id, changed_at, to_status, source, note FROM application_status_history ORDER BY changed_at, id",
     )?;
-    let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)))?;
+    let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?)))?;
     for row in rows {
-        let (id, at, to, src) = row?;
+        let (id, at, to, src, note) = row?;
         if let Some(&i) = idx.get(&id) {
+            // Übernommene Schritte ohne Datum (Excel): zählen für Stufen, nicht für Prozesszeiten
+            let at = if note.contains(crate::excel::UNKNOWN_DATE) { String::new() } else { at };
             apps[i].history.push((at, to, src));
         }
     }
@@ -354,10 +357,31 @@ pub fn report(conn: &Connection, p: &Period) -> AppResult<Value> {
         v
     }).collect();
 
+    // Verlauf je Monat des Versands: verschickt, Einladung (ab Telefonat/Gespräch), Absage, offen
+    let mut months: std::collections::BTreeMap<String, [usize; 4]> = std::collections::BTreeMap::new();
+    for a in apps.iter().filter(|a| a.submitted()) {
+        let Some(m) = a.sent_at().filter(|s| s.len() >= 7).map(|s| s[..7].to_string()) else { continue };
+        let e = months.entry(m).or_default();
+        e[0] += 1;
+        if a.reached() >= 2 {
+            e[1] += 1;
+        }
+        if a.status == "rejected" {
+            e[2] += 1;
+        }
+        if matches!(a.status.as_str(), "applied" | "screening" | "interview" | "second_interview") {
+            e[3] += 1;
+        }
+    }
+    let timeline: Vec<Value> = months.into_iter().map(|(m, c)| json!({"month": m, "sent": c[0], "invited": c[1], "rejected": c[2], "open": c[3]})).collect();
+    let invited = apps.iter().filter(|a| a.submitted() && a.reached() >= 2).count();
+    let open = apps.iter().filter(|a| a.submitted() && matches!(a.status.as_str(), "applied" | "screening" | "interview" | "second_interview")).count();
+
     Ok(json!({
         "period": {"from": p.from, "to": p.to, "all": p.all()},
+        "timeline": timeline,
         "demo": is_demo(conn),
-        "applications": {"total": apps.len(), "submitted": submitted, "rejected": rejected},
+        "applications": {"total": apps.len(), "submitted": submitted, "rejected": rejected, "invited": invited, "invite_rate": rate(invited, submitted), "open": open},
         "funnel": funnel,
         "industries": industries,
         "positions": positions,
