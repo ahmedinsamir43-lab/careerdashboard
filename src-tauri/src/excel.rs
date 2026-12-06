@@ -1,4 +1,4 @@
-//! Excel-Übersicht (.xlsx) → Bewerbungen. Liest das erste Tabellenblatt samt Zellfüllfarben
+//! Excel-Übersicht (.xlsx) → Bewerbungen. Liest alle Tabellenblätter (Auswahl in der Vorschau) samt Zellfüllfarben
 //! (direkt oder über Designfarben + Tönung), erkennt die Kopfzeile an den Spaltennamen und leitet
 //! den Status aus Statustext und Zeilenfarbe ab (rot/braun = Absage, lila = Gespräch/Einladung).
 //! Unbekannte Daten werden nicht erfunden: Schritte ohne Datum werden als „Datum unbekannt“
@@ -223,33 +223,83 @@ fn col_index(r: &str) -> usize {
     r.chars().take_while(|c| c.is_ascii_alphabetic()).fold(0, |a, c| a * 26 + (c.to_ascii_uppercase() as usize - 'A' as usize + 1)).saturating_sub(1)
 }
 
-/// Erstes Tabellenblatt als Zeilen mit Zellen (Text + Füllfarbe). Datumszellen als `YYYY-MM-DD`.
-pub fn read_xlsx(bytes: &[u8]) -> AppResult<Vec<Vec<Cell>>> {
+/// Ein Tabellenblatt: Name wie im Reiter, ausgeblendet?, Zeilen mit Zellen (Text + Füllfarbe).
+#[derive(Debug, Clone)]
+pub struct Sheet {
+    pub name: String,
+    pub hidden: bool,
+    pub rows: Vec<Vec<Cell>>,
+}
+
+/// Blätter in Reiter-Reihenfolge: (Name, Pfad im Archiv, ausgeblendet).
+fn sheet_list(wb: &str, rels: &str) -> Vec<(String, String, bool)> {
+    static SHEET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"<(?:\w+:)?sheet\b[^>]*>"#).unwrap());
+    static ATTR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"([\w:]+)="([^"]*)""#).unwrap());
+    static REL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"<(?:\w+:)?Relationship\b[^>]*>"#).unwrap());
+    let attrs = |tag: &str| -> HashMap<String, String> { ATTR.captures_iter(tag).map(|c| (c[1].to_string(), c[2].to_string())).collect() };
+    let targets: HashMap<String, String> = REL
+        .find_iter(rels)
+        .filter_map(|m| {
+            let a = attrs(m.as_str());
+            Some((a.get("Id")?.clone(), a.get("Target")?.clone()))
+        })
+        .collect();
+    SHEET
+        .find_iter(wb)
+        .enumerate()
+        .filter_map(|(i, m)| {
+            let a = attrs(m.as_str());
+            let name = xml_unescape(a.get("name")?);
+            // Beziehungs-ID: `r:id` (Präfix je nach Programm verschieden)
+            let rid = a.iter().find(|(k, _)| k.ends_with(":id")).map(|(_, v)| v);
+            let path = rid
+                .and_then(|rid| targets.get(rid))
+                .map(|t| if let Some(abs) = t.strip_prefix('/') { abs.to_string() } else { format!("xl/{t}") })
+                .unwrap_or_else(|| format!("xl/worksheets/sheet{}.xml", i + 1));
+            let hidden = a.get("state").is_some_and(|s| s != "visible");
+            Some((name, path, hidden))
+        })
+        .collect()
+}
+
+fn xml_unescape(s: &str) -> String {
+    quick_xml::escape::unescape(s).map(|c| c.into_owned()).unwrap_or_else(|_| s.to_string())
+}
+
+/// Alle Tabellenblätter (höchstens 50). Datumszellen als `YYYY-MM-DD`.
+pub fn read_sheets(bytes: &[u8]) -> AppResult<Vec<Sheet>> {
     if bytes.len() as u64 > MAX_FILE {
         return validation("Excel-Datei ist zu groß (max. 20 MB)");
     }
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| AppError::Validation("Keine gültige Excel-Datei (.xlsx)".into()))?;
-    let sheet_path = {
-        let wb = part(&mut zip, "xl/workbook.xml")?.ok_or_else(|| AppError::Validation("Keine gültige Excel-Datei (.xlsx)".into()))?;
-        let rels = part(&mut zip, "xl/_rels/workbook.xml.rels")?.unwrap_or_default();
-        static SHEET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"<(?:\w+:)?sheet\b[^>]*?\br:id="([^"]+)""#).unwrap());
-        let rid = SHEET.captures(&wb).map(|c| c[1].to_string());
-        rid.and_then(|rid| {
-            Regex::new(&format!(r#"<Relationship\b[^>]*?Id="{}"[^>]*?Target="([^"]+)""#, regex::escape(&rid)))
-                .ok()?
-                .captures(&rels)
-                .or_else(|| Regex::new(&format!(r#"<Relationship\b[^>]*?Target="([^"]+)"[^>]*?Id="{}""#, regex::escape(&rid))).ok()?.captures(&rels))
-                .map(|c| c[1].to_string())
-        })
-        .map(|t| if let Some(abs) = t.strip_prefix('/') { abs.to_string() } else { format!("xl/{t}") })
-        .unwrap_or_else(|| "xl/worksheets/sheet1.xml".into())
-    };
+    let wb = part(&mut zip, "xl/workbook.xml")?.ok_or_else(|| AppError::Validation("Keine gültige Excel-Datei (.xlsx)".into()))?;
+    let rels = part(&mut zip, "xl/_rels/workbook.xml.rels")?.unwrap_or_default();
+    let mut list = sheet_list(&wb, &rels);
+    if list.is_empty() {
+        list.push(("Tabelle1".into(), "xl/worksheets/sheet1.xml".into(), false));
+    }
     let theme = part(&mut zip, "xl/theme/theme1.xml")?.map(|t| theme_colors(&t)).unwrap_or_default();
     let st = part(&mut zip, "xl/styles.xml")?.map(|s| styles(&s, &theme)).unwrap_or(Styles { fill: vec![], date: vec![] });
     let ss = part(&mut zip, "xl/sharedStrings.xml")?.map(|s| shared_strings(&s)).unwrap_or_default();
-    let xml = part(&mut zip, &sheet_path)?.ok_or_else(|| AppError::Validation("Tabellenblatt nicht gefunden".into()))?;
+    let mut out = vec![];
+    for (name, path, hidden) in list.into_iter().take(50) {
+        // Diagramm- oder Makroblätter haben kein Arbeitsblatt-XML → leer
+        let rows = match part(&mut zip, &path)? {
+            Some(xml) => parse_sheet(&xml, &st, &ss)?,
+            None => vec![],
+        };
+        out.push(Sheet { name, hidden, rows });
+    }
+    Ok(out)
+}
 
-    let mut r = quick_xml::Reader::from_str(&xml);
+/// Erstes Tabellenblatt (Tests und einfache Aufrufer).
+pub fn read_xlsx(bytes: &[u8]) -> AppResult<Vec<Vec<Cell>>> {
+    Ok(read_sheets(bytes)?.into_iter().next().map(|s| s.rows).unwrap_or_default())
+}
+
+fn parse_sheet(xml: &str, st: &Styles, ss: &[String]) -> AppResult<Vec<Vec<Cell>>> {
+    let mut r = quick_xml::Reader::from_str(xml);
     let mut rows: Vec<Vec<Cell>> = vec![];
     let (mut row_no, mut row_style): (usize, Option<usize>) = (0, None);
     let (mut c_col, mut c_style, mut c_type, mut val, mut in_v, mut in_is_t) = (0usize, None::<usize>, String::new(), String::new(), false, false);
@@ -483,7 +533,7 @@ fn txt(row: &[Cell], i: Option<usize>) -> String {
 }
 
 /// Liest die Bewerbungszeilen. Rückgabe: (Zeilen, Hinweise zur Datei).
-pub fn rows(sheet: &[Vec<Cell>]) -> AppResult<(Vec<Row>, Vec<String>)> {
+pub fn rows_of(sheet: &[Vec<Cell>]) -> AppResult<(Vec<Row>, Vec<String>)> {
     let (hi, cols) = sheet.iter().take(30).enumerate().find_map(|(i, r)| header(r).map(|c| (i, c))).ok_or_else(|| {
         AppError::Validation("Keine Kopfzeile mit „Stelle“ und „Unternehmen“ gefunden (erste 30 Zeilen)".into())
     })?;
@@ -588,25 +638,59 @@ fn key(company: &str, position: &str, applied: Option<&str>) -> String {
     format!("{}|{}|{}", norm(company), norm(position), applied.unwrap_or(""))
 }
 
-/// Vorschau: Zeilen mit Statusvorschlag und Kennzeichnung bereits vorhandener Bewerbungen.
+/// Zeilen-ID über alle Blätter: Blattindex × 100 000 + Zeilennummer (MAX_ROWS < 100 000).
+const SHEET_STRIDE: usize = 100_000;
+
+/// Bewerbungszeilen aller Blätter mit Kopfzeile und je Blatt eine Beschreibung für die Auswahl.
+fn all_rows(bytes: &[u8]) -> AppResult<(Vec<(usize, String, Row)>, Vec<Value>)> {
+    let sheets = read_sheets(bytes)?;
+    let (mut rows, mut info) = (vec![], vec![]);
+    for (i, sh) in sheets.iter().enumerate() {
+        let filled = sh.rows.iter().any(|r| r.iter().any(|c| !c.text.trim().is_empty()));
+        let res = if filled { rows_of(&sh.rows) } else { validation("Blatt ist leer") };
+        match res {
+            Ok((found, notes)) => {
+                info.push(json!({ "index": i, "name": sh.name, "hidden": sh.hidden, "rows": found.len(), "usable": !found.is_empty(), "reason": if found.is_empty() { Some("Keine Bewerbungszeilen") } else { None }, "notes": notes }));
+                rows.extend(found.into_iter().map(|r| (i, sh.name.clone(), r)));
+            }
+            Err(e) => info.push(json!({ "index": i, "name": sh.name, "hidden": sh.hidden, "rows": 0, "usable": false, "reason": e.to_string(), "notes": [] })),
+        }
+    }
+    Ok((rows, info))
+}
+
+/// Vorschau: Blätter zur Auswahl, Zeilen mit Statusvorschlag und Kennzeichnung bereits vorhandener Bewerbungen.
 pub fn preview(conn: &rusqlite::Connection, bytes: &[u8], file: &str) -> AppResult<Value> {
-    let (rows, notes) = rows(&read_xlsx(bytes)?)?;
+    let (rows, sheets) = all_rows(bytes)?;
+    if rows.is_empty() {
+        let why = sheets.iter().filter_map(|s| Some(format!("„{}“: {}", s["name"].as_str()?, s["reason"].as_str()?))).collect::<Vec<_>>().join(" · ");
+        return validation(format!("Keine Bewerbungen gefunden. {why}"));
+    }
     let existing = existing_keys(conn)?;
+    let mut seen: HashMap<String, String> = HashMap::new();
     let items: Vec<Value> = rows
         .iter()
-        .map(|r| {
+        .map(|(si, sheet, r)| {
+            let k = key(&r.company, &r.position, r.applied_on.as_deref());
+            let mut warnings = r.warnings.clone();
+            if let Some(first) = seen.get(&k) {
+                warnings.push(format!("Steht auch auf {first} – wird nur einmal angelegt"));
+            } else {
+                seen.insert(k.clone(), format!("Blatt „{sheet}“, Zeile {}", r.row));
+            }
             json!({
+                "id": si * SHEET_STRIDE + r.row, "sheet": sheet, "sheet_index": si,
                 "row": r.row, "position": r.position, "company": r.company, "location": r.location,
                 "applied_on": r.applied_on, "contact": r.contact, "source": r.source,
                 "salary_min": r.salary.map(|s| s.0), "salary_max": r.salary.map(|s| s.1),
                 "status_text": r.status_text, "color": tone_key(r.tone), "status": r.status,
                 "steps": r.steps.iter().map(|(s, d)| json!({"status": s, "date": d})).collect::<Vec<_>>(),
-                "warnings": r.warnings,
-                "exists": existing.contains(&key(&r.company, &r.position, r.applied_on.as_deref())),
+                "warnings": warnings,
+                "exists": existing.contains(&k),
             })
         })
         .collect();
-    Ok(json!({ "file": file, "rows": items, "notes": notes }))
+    Ok(json!({ "file": file, "sheets": sheets, "rows": items }))
 }
 
 fn existing_keys(conn: &rusqlite::Connection) -> AppResult<std::collections::HashSet<String>> {
@@ -615,13 +699,13 @@ fn existing_keys(conn: &rusqlite::Connection) -> AppResult<std::collections::Has
     Ok(v.collect::<Result<_, _>>()?)
 }
 
-/// Übernimmt die gewählten Zeilen (Zeilennummern) in einer Transaktion; vorhandene werden übersprungen.
+/// Übernimmt die gewählten Zeilen (IDs aus der Vorschau: Blatt × 100 000 + Zeile) in einer Transaktion; vorhandene werden übersprungen.
 pub fn apply(conn: &mut rusqlite::Connection, bytes: &[u8], selected: &[usize]) -> AppResult<Value> {
-    let (rows, _) = rows(&read_xlsx(bytes)?)?;
+    let (rows, _) = all_rows(bytes)?;
     let mut existing = existing_keys(conn)?;
     let tx = conn.transaction()?;
     let (mut created, mut skipped) = (0, 0);
-    for r in rows.iter().filter(|r| selected.contains(&r.row)) {
+    for (_, _, r) in rows.iter().filter(|(si, _, r)| selected.contains(&(si * SHEET_STRIDE + r.row))) {
         let k = key(&r.company, &r.position, r.applied_on.as_deref());
         if !existing.insert(k) {
             skipped += 1;
@@ -682,7 +766,7 @@ mod tests {
     #[test]
     fn fixture_rows_and_statuses() {
         let sheet = read_xlsx(&fixture()).unwrap();
-        let (rows, notes) = rows(&sheet).unwrap();
+        let (rows, notes) = rows_of(&sheet).unwrap();
         assert!(notes.is_empty(), "{notes:?}");
         let by = |c: &str| rows.iter().find(|r| r.company == c).unwrap_or_else(|| panic!("{c} fehlt"));
         assert_eq!(rows.len(), 8);
@@ -725,7 +809,7 @@ mod tests {
     fn import_is_idempotent_and_history_dated() {
         let db = crate::db::Db::open_in_memory().unwrap();
         let bytes = fixture();
-        let all: Vec<usize> = rows(&read_xlsx(&bytes).unwrap()).unwrap().0.iter().map(|r| r.row).collect();
+        let all: Vec<usize> = rows_of(&read_xlsx(&bytes).unwrap()).unwrap().0.iter().map(|r| r.row).collect();
         let r = apply(&mut db.conn(), &bytes, &all).unwrap();
         assert_eq!(r["created"], 8);
         let again = apply(&mut db.conn(), &bytes, &all).unwrap();
@@ -759,5 +843,34 @@ mod tests {
         let months = rep["timeline"].as_array().unwrap();
         let nov = months.iter().find(|m| m["month"] == "2026-11").unwrap();
         assert_eq!((nov["sent"].as_i64(), nov["invited"].as_i64()), (Some(2), Some(1)));
+    }
+
+    #[test]
+    fn several_sheets_with_choice() {
+        let bytes = std::fs::read(format!("{}/tests/fixtures/excel/mehrere_blaetter.xlsx", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let sheets = read_sheets(&bytes).unwrap();
+        let names: Vec<(&str, bool)> = sheets.iter().map(|s| (s.name.as_str(), s.hidden)).collect();
+        assert_eq!(names, vec![("Notizen", false), ("2025", false), ("2026", false), ("Archiv alt", true)]);
+        let db = crate::db::Db::open_in_memory().unwrap();
+        let p = preview(&db.conn(), &bytes, "x.xlsx").unwrap();
+        let info = p["sheets"].as_array().unwrap();
+        assert_eq!(info[0]["usable"], false, "Notizblatt ohne Kopfzeile: {}", info[0]);
+        assert!(info[0]["reason"].as_str().unwrap().contains("Kopfzeile"));
+        assert_eq!((info[1]["rows"].as_i64(), info[2]["rows"].as_i64(), info[3]["rows"].as_i64()), (Some(2), Some(2), Some(1)));
+        assert_eq!(info[3]["hidden"], true);
+        let rows = p["rows"].as_array().unwrap();
+        let ids: Vec<usize> = rows.iter().map(|r| r["id"].as_u64().unwrap() as usize).collect();
+        assert_eq!(ids, vec![100_002, 100_003, 200_002, 200_003, 300_002]);
+        assert_eq!(rows[1]["sheet"], "2025");
+        // doppelte Bewerbung auf zwei Blättern wird gemeldet
+        assert!(rows[3]["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("Blatt „2025“, Zeile 3")));
+        // nur Blatt 2026 übernehmen
+        let r = apply(&mut db.conn(), &bytes, &[200_002, 200_003]).unwrap();
+        assert_eq!(r["created"], 2);
+        // danach 2025: die Doppelte wird übersprungen
+        let r = apply(&mut db.conn(), &bytes, &[100_002, 100_003]).unwrap();
+        assert_eq!((r["created"].as_i64(), r["skipped"].as_i64()), (Some(1), Some(1)));
+        let n: i64 = db.conn().query_row("SELECT COUNT(*) FROM applications", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 3, "ausgeblendetes Blatt nicht übernommen");
     }
 }

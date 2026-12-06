@@ -1,4 +1,4 @@
-// Desktop-E2E Phase 10: schlanker Modus, Excel-Übersicht übernehmen (fiktive Testdatei), Wiederholung ohne Dubletten,
+// Desktop-E2E Phase 10: schlanker Modus, Excel-Übersicht übernehmen (fiktive Testdateien, Blattauswahl), Wiederholung ohne Dubletten,
 // Schnellbearbeitung per Taste mit Rückgängig (Statushistorie in SQLite), Analytics-Kacheln und Monatsverlauf.
 // Der Dateidialog ist unter Xvfb nicht bedienbar → der zuletzt gewählte Pfad wird direkt in SQLite gesetzt
 // und über „erneut einlesen“ geladen (gleicher Rust-Pfad wie nach der Dateiauswahl).
@@ -153,6 +153,27 @@ try {
   await nav('Bewerbungsmappen');
   await waitFor("return !!document.querySelector('[data-testid=slim-bundles]')", 'Mappen');
   R.mappen_ohne_studio = !(await js("return document.body.innerText.includes('Neues Dokument')"));
+
+  // Mehrere Blätter: Auswahl der Reiter
+  const xlsx2 = path.join(tmp, 'Mehrere Blätter.xlsx');
+  fs.copyFileSync(new URL('../src-tauri/tests/fixtures/excel/mehrere_blaetter.xlsx', import.meta.url), xlsx2);
+  sql(`UPDATE settings SET value = '${JSON.stringify(xlsx2)}' WHERE key = 'excel.import_path'`);
+  await nav('Applications');
+  await click("//button[@data-testid='excel-import']");
+  await click("//div[@role='dialog']//button[contains(., 'erneut einlesen')]");
+  await waitFor("return !!document.querySelector('[data-testid=excel-sheets]')", 'Blattauswahl');
+  const sheetState = await js(`return Object.fromEntries([...document.querySelectorAll('[data-testid=excel-sheets] input[data-sheet]')].map((i) => [i.dataset.sheet, (i.disabled ? 'aus' : i.checked ? 'an' : 'nein')]))`);
+  console.log('Blätter:', JSON.stringify(sheetState));
+  R.blaetter_angeboten = sheetState['Notizen'] === 'aus' && sheetState['2025'] === 'an' && sheetState['2026'] === 'an' && sheetState['Archiv alt'] === 'nein';
+  R.blaetter_doppelt_gemeldet = (await js("return document.querySelector('[data-testid=excel-preview]').innerText")).includes('nur einmal angelegt');
+  await js("document.querySelector('[data-testid=excel-sheets] input[data-sheet=\"2025\"]').click(); return true");
+  await sleep(300);
+  R.blatt_abwaehlen = (await js("return document.querySelector('[data-testid=excel-apply]').innerText")).includes('2 Bewerbung');
+  await shot('excel-sheets');
+  await click("//button[@data-testid='excel-apply']");
+  await waitFor("return !document.querySelector('[role=dialog]')", 'Dialog geschlossen (Blätter)');
+  R.nur_gewaehltes_blatt = one('SELECT COUNT(*) FROM applications') === 10
+    && one("SELECT COUNT(*) FROM applications a JOIN companies c ON c.id = a.company_id WHERE c.name IN ('Altjahr Handel GmbH', 'Versteckt GmbH')") === 0;
 } catch (e) {
   R.fehler = String(e.message ?? e);
 } finally {

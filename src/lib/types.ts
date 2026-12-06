@@ -722,12 +722,15 @@ export interface CvImportData {
 }
 
 export interface ExcelImportRow {
+  /** Blattindex × 100 000 + Zeile */
+  id: number; sheet: string; sheet_index: number;
   row: number; position: string; company: string; location: string; applied_on: string | null;
   contact: string; source: string; salary_min: number | null; salary_max: number | null;
   status_text: string; color: "red" | "purple" | "green" | "none" | "other"; status: Status;
   steps: { status: Status; date: string | null }[]; warnings: string[]; exists: boolean;
 }
-export interface ExcelImportPreview { file: string; rows: ExcelImportRow[]; notes: string[] }
+export interface ExcelSheetInfo { index: number; name: string; hidden: boolean; rows: number; usable: boolean; reason: string | null; notes: string[] }
+export interface ExcelImportPreview { file: string; sheets: ExcelSheetInfo[]; rows: ExcelImportRow[] }
 
 // ----------------------------------------------------------------------------- Phase 4: Inbox & Kalender
 

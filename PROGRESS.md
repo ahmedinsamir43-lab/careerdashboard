@@ -7,7 +7,7 @@ Nicht live verifiziert: Installation unter Windows, echte Job-Quellen, Portale, 
 Nutzerentscheidung: Anschreiben und Lebenslauf erstellt der Nutzer künftig extern. CAREER OS soll Bewerbungen tracken, Unterlagen zusammenfügen und auswerten, Datenquelle ist die eigene Excel-Übersicht.
 - Schlanker Modus (Standard, Einstellung `ui.modules`): Navigation Dashboard / Bewerbungen / Bewerbungsmappen / Analytics / Einstellungen. Erweiterte Karten in Analytics und Einstellungen sind ausgeblendet, Document Studio zeigt nur Mappen. Nichts wurde entfernt; „Alle Module“ stellt den vorherigen Zustand her.
 - `excel.rs`: xlsx per zip + quick-xml, ohne neue Abhängigkeit.
-  - Gelesen werden erstes Blatt, Shared Strings, Datumsformate und Füllfarben samt Designfarben mit Tönung.
+  - Gelesen werden alle Blätter (Auswahl in der Vorschau; ausgeblendete anfangs aus, Blätter ohne Kopfzeile mit Grund deaktiviert), Shared Strings, Datumsformate und Füllfarben samt Designfarben mit Tönung. Dieselbe Bewerbung auf zwei Blättern wird gemeldet und nur einmal angelegt.
   - Kopfzeile über Spaltennamen; Zeilenfarbe → Ton über HSL.
   - Status aus Statustext, Farbe und den Spalten Telefonat/Gespräch.
   - Die Historie wird mit den Excel-Daten geschrieben (`applications::import_with_history`, Quelle `import`).
@@ -24,8 +24,8 @@ Nutzerentscheidung: Anschreiben und Lebenslauf erstellt der Nutzer künftig exte
 - Analytics: `timeline` je Versandmonat (verschickt, Einladung ≥ Screening, Absage, offen), dazu `invited`, `invite_rate` und `open`. Die Farben wurden mit dem Palettenvalidator geprüft (CVD).
 - Migration 0011: Anlagenarten `cover_letter` und `cv`. Der Mappenvorschlag bevorzugt eigene PDFs (bewerbungsbezogen vor allgemein), die Art wird aus dem Dateinamen vorgeschlagen.
 - Tests:
-  - `cargo test` 172/172 (+4 zuschaltbar) · Clippy sauber · Vitest 62/62 · Typecheck/Build OK.
-  - Neu `e2e/desktop-excel.mjs` 25/25 mit der fiktiven Datei `tests/fixtures/excel/bewerbungsstatus.xlsx`: schlanker Standard, Vorschau, Übernahme, Historie, Wiederholung ohne Dubletten, Datei unverändert, Tasten, Mehrfachauswahl, Rückgängig, eigenes Datum, Datum nachtragen, Kacheln, Verlauf.
+  - `cargo test` 173/173 (+4 zuschaltbar) · Clippy sauber · Vitest 62/62 · Typecheck/Build OK.
+  - Neu `e2e/desktop-excel.mjs` 29/29 mit den fiktiven Dateien `tests/fixtures/excel/bewerbungsstatus.xlsx` und `mehrere_blaetter.xlsx`: Blattauswahl, schlanker Standard, Vorschau, Übernahme, Historie, Wiederholung ohne Dubletten, Datei unverändert, Tasten, Mehrfachauswahl, Rückgängig, eigenes Datum, Datum nachtragen, Kacheln, Verlauf.
   - Neu `e2e/preview-slim.cjs` (Browser).
   - Die bestehenden Desktop-E2E schalten vorab auf „Alle Module“ (`e2e/full-mode.mjs`); Haupttest und Analytics-E2E erneut bestanden.
 - Nicht verifiziert: die echte Excel-Datei des Nutzers (nur nach Screenshots nachgebaut); Windows.

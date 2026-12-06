@@ -21,6 +21,8 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
   const toast = useApp((s) => s.toast);
   const [prev, setPrev] = useState<ExcelImportPreview | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  // gewählte Blätter (Reiter); ausgeblendete und solche ohne Bewerbungen sind anfangs aus
+  const [sheetsOn, setSheetsOn] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [lastFile, setLastFile] = useState<string | null>(null);
 
@@ -40,8 +42,10 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
     try {
       const p = await api.excelImportPreview(reuse);
       if (!p) return;
+      const on = new Set(p.sheets.filter((s) => s.usable && !s.hidden).map((s) => s.index));
       setPrev(p);
-      setPicked(new Set(p.rows.filter((r) => !r.exists).map((r) => r.row)));
+      setSheetsOn(on);
+      setPicked(new Set(p.rows.filter((r) => !r.exists && on.has(r.sheet_index)).map((r) => r.id)));
     } catch (e) {
       toast("error", errorMessage(e));
     } finally {
@@ -51,7 +55,8 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
 
   const apply = async () => {
     setBusy(true);
-    const r = await mutate(() => api.excelImportApply([...picked]));
+    const ids = (prev?.rows ?? []).filter((r) => sheetsOn.has(r.sheet_index) && picked.has(r.id)).map((r) => r.id);
+    const r = await mutate(() => api.excelImportApply(ids));
     setBusy(false);
     if (r) {
       toast("success", t("{n} Bewerbung(en) übernommen", { n: r.created }) + (r.skipped ? t(" · {n} schon vorhanden", { n: r.skipped }) : ""));
@@ -59,19 +64,37 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
     }
   };
 
+  const visible = useMemo(() => (prev?.rows ?? []).filter((r) => sheetsOn.has(r.sheet_index)), [prev, sheetsOn]);
+  const pickedCount = visible.filter((r) => picked.has(r.id)).length;
+  const multi = (prev?.sheets.filter((s) => s.usable).length ?? 0) > 1;
+  const toggleSheet = (idx: number, on: boolean) => {
+    const s = new Set(sheetsOn);
+    const p = new Set(picked);
+    const rows = (prev?.rows ?? []).filter((r) => r.sheet_index === idx);
+    if (on) {
+      s.add(idx);
+      rows.filter((r) => !r.exists).forEach((r) => p.add(r.id));
+    } else {
+      s.delete(idx);
+      rows.forEach((r) => p.delete(r.id));
+    }
+    setSheetsOn(s);
+    setPicked(p);
+  };
+
   const summary = useMemo(() => {
-    const rows = prev?.rows ?? [];
+    const rows = visible;
     const by = (s: string[]) => rows.filter((r) => s.includes(r.status)).length;
     return { total: rows.length, open: by(["applied", "screening"]), interview: rows.filter((r) => r.steps.some((s) => s.status === "interview")).length, rejected: by(["rejected"]), exists: rows.filter((r) => r.exists).length };
-  }, [prev]);
+  }, [visible]);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={t("Excel-Übersicht übernehmen")} className="w-[min(1100px,96vw)]"
-      description={t("Liest deine Bewerbungsübersicht (.xlsx). Spalten werden über die Überschriften erkannt (Stelle, Unternehmen, Ort, Bewerbungsdatum, Status …). Der Status ergibt sich aus der Spalte „Status“ und der Zeilenfarbe: rot = Absage, lila = Gespräch/Einladung. Die Datei wird nur gelesen, nie verändert.")}
+      description={t("Liest deine Bewerbungsübersicht (.xlsx), auf Wunsch mehrere Blätter. Spalten werden über die Überschriften erkannt (Stelle, Unternehmen, Ort, Bewerbungsdatum, Status …). Der Status ergibt sich aus der Spalte „Status“ und der Zeilenfarbe: rot = Absage, lila = Gespräch/Einladung. Die Datei wird nur gelesen, nie verändert.")}
       footer={prev ? (
         <>
           <Button variant="ghost" onClick={() => setPrev(null)}>{t("Zurück")}</Button>
-          <Button variant="primary" loading={busy} disabled={!picked.size} onClick={() => void apply()} data-testid="excel-apply">{t("{n} Bewerbung(en) übernehmen", { n: picked.size })}</Button>
+          <Button variant="primary" loading={busy} disabled={!pickedCount} onClick={() => void apply()} data-testid="excel-apply">{t("{n} Bewerbung(en) übernehmen", { n: pickedCount })}</Button>
         </>
       ) : <Button variant="ghost" onClick={onClose}>{t("Abbrechen")}</Button>}>
       {!prev ? (
@@ -87,9 +110,23 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
             <b className="text-fg">{prev.file}</b> · {t("{n} Zeilen", { n: summary.total })} · {t("{n} offen", { n: summary.open })} · {t("{n} mit Gespräch", { n: summary.interview })} · {t("{n} Absagen", { n: summary.rejected })}
             {summary.exists > 0 && <> · <span className="text-subtle">{t("{n} schon vorhanden", { n: summary.exists })}</span></>}
           </p>
-          {prev.notes.length > 0 && <ul className="space-y-0.5 text-[0.75rem] text-warning">{prev.notes.map((n, i) => <li key={i}>⚠ {n}</li>)}</ul>}
+          <div className="rounded-lg border border-line px-3 py-2" data-testid="excel-sheets">
+            <p className="pb-1 text-[0.75rem] font-medium text-subtle">{t("Blätter (Reiter)")}</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+              {prev.sheets.map((sh) => (
+                <label key={sh.index} className={cn("flex items-center gap-1.5 text-[0.786rem]", !sh.usable && "text-subtle")} title={sh.reason ?? undefined}>
+                  <input type="checkbox" className="accent-[var(--c-primary)]" disabled={!sh.usable} checked={sheetsOn.has(sh.index)} onChange={(e) => toggleSheet(sh.index, e.target.checked)} data-sheet={sh.name} />
+                  <b className="font-medium">{sh.name}</b>
+                  <span className="text-subtle">{sh.usable ? t("{n} Zeilen", { n: sh.rows }) : t("keine Bewerbungen erkannt")}{sh.hidden && ` · ${t("ausgeblendet")}`}</span>
+                </label>
+              ))}
+            </div>
+            {prev.sheets.filter((sh) => sheetsOn.has(sh.index) && sh.notes.length).map((sh) => (
+              <ul key={sh.index} className="space-y-0.5 pt-1 text-[0.75rem] text-warning">{sh.notes.map((n, i) => <li key={i}>⚠ {multi ? `${sh.name}: ` : ""}{n}</li>)}</ul>
+            ))}
+          </div>
           <div className="flex gap-2 text-[0.75rem]">
-            <button type="button" className="text-primary hover:underline" onClick={() => setPicked(new Set(prev.rows.filter((r) => !r.exists).map((r) => r.row)))}>{t("Alle neuen wählen")}</button>
+            <button type="button" className="text-primary hover:underline" onClick={() => setPicked(new Set(visible.filter((r) => !r.exists).map((r) => r.id)))}>{t("Alle neuen wählen")}</button>
             <button type="button" className="text-primary hover:underline" onClick={() => setPicked(new Set())}>{t("Keine")}</button>
           </div>
           <div className="max-h-[55vh] overflow-auto rounded-lg border border-line">
@@ -98,14 +135,15 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
                 <tr>{["", t("Zeile"), t("Stelle / Unternehmen"), t("Beworben"), t("Excel"), t("Übernommener Status"), t("Verlauf")].map((h, i) => <th key={i} className="px-2 py-1.5 font-medium">{h}</th>)}</tr>
               </thead>
               <tbody>
-                {prev.rows.map((r) => {
+                {!visible.length && <tr><td colSpan={7} className="px-2 py-4 text-center text-subtle">{t("Kein Blatt gewählt.")}</td></tr>}
+                {visible.map((r) => {
                   const meta = statusMeta(r.status);
                   const col = COLOR_LABEL[r.color];
                   return (
-                    <tr key={r.row} className={cn("border-t border-line align-top", r.exists && "opacity-50")}>
-                      <td className="px-2 py-1.5"><input type="checkbox" className="accent-[var(--c-primary)]" disabled={r.exists} checked={picked.has(r.row)} aria-label={t("Zeile {n} übernehmen", { n: r.row })}
-                        onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(r.row); else n.delete(r.row); setPicked(n); }} /></td>
-                      <td className="px-2 py-1.5 text-subtle tabular-nums">{r.row}</td>
+                    <tr key={r.id} className={cn("border-t border-line align-top", r.exists && "opacity-50")}>
+                      <td className="px-2 py-1.5"><input type="checkbox" className="accent-[var(--c-primary)]" disabled={r.exists} checked={picked.has(r.id)} aria-label={t("Zeile {n} übernehmen", { n: r.row })}
+                        onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(r.id); else n.delete(r.id); setPicked(n); }} /></td>
+                      <td className="px-2 py-1.5 text-subtle tabular-nums">{multi && <div className="max-w-24 truncate" title={r.sheet}>{r.sheet}</div>}{r.row}</td>
                       <td className="px-2 py-1.5">
                         <div className="font-medium">{r.position}</div>
                         <div className="text-muted">{r.company}{r.location && ` · ${r.location}`}</div>

@@ -423,7 +423,6 @@ export const PIPELINE: Record<string, string> = {
   "Keine": "None",
   "Keine Bewerbungen für diese Auswahl.": "No applications for this selection.",
   "Laufende Bewerbungen": "Active applications",
-  "Liest deine Bewerbungsübersicht (.xlsx). Spalten werden über die Überschriften erkannt (Stelle, Unternehmen, Ort, Bewerbungsdatum, Status …). Der Status ergibt sich aus der Spalte „Status“ und der Zeilenfarbe: rot = Absage, lila = Gespräch/Einladung. Die Datei wird nur gelesen, nie verändert.": "Reads your application overview (.xlsx). Columns are recognised by their headers (position, company, location, application date, status …). The status follows from the “Status” column and the row colour: red = rejection, purple = interview/invitation. The file is only read, never changed.",
   "Mindestalter": "Minimum age",
   "Nach Monat des Versands: wie viele Bewerbungen verschickt wurden und wie viele davon bisher zu einer Einladung oder Absage führten": "By month sent: how many applications were sent and how many of them have led to an invitation or rejection so far",
   "Nichts zu tun": "Nothing to do",
@@ -478,4 +477,9 @@ export const PIPELINE: Record<string, string> = {
   "Eigenes Datum für Statuswechsel": "Custom date for status changes",
   "Nicht mehr rückgängig zu machen (inzwischen geändert)": "Can no longer be undone (changed since)",
   "Tasten: ↑/↓ wechseln · O offen · T Telefonat · G Gespräch · A Absage · Leertaste auswählen · Enter öffnen · Strg+Z rückgängig. Mit Auswahl wirken die Tasten auf alle markierten. Ein anderes Datum (oben) gilt für alle folgenden Wechsel.": "Keys: ↑/↓ move · O open · T call · G interview · A rejection · Space select · Enter open · Ctrl+Z undo. With a selection, keys apply to all marked rows. A different date (above) applies to all following changes.",
+  "Blätter (Reiter)": "Sheets (tabs)",
+  "Kein Blatt gewählt.": "No sheet selected.",
+  "Liest deine Bewerbungsübersicht (.xlsx), auf Wunsch mehrere Blätter. Spalten werden über die Überschriften erkannt (Stelle, Unternehmen, Ort, Bewerbungsdatum, Status …). Der Status ergibt sich aus der Spalte „Status“ und der Zeilenfarbe: rot = Absage, lila = Gespräch/Einladung. Die Datei wird nur gelesen, nie verändert.": "Reads your application overview (.xlsx), several sheets if you like. Columns are recognised by their headers (position, company, location, application date, status …). The status follows from the “Status” column and the row colour: red = rejection, purple = interview/invitation. The file is only read, never changed.",
+  "ausgeblendet": "hidden",
+  "keine Bewerbungen erkannt": "no applications recognised",
 };
