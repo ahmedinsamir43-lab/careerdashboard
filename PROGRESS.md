@@ -156,7 +156,7 @@ Nicht live verifiziert: Installation unter Windows, echte Job-Quellen, Portale, 
 - Keine Designreferenz `design-reference.png` und keine LaTeX-Vorlagen im Repository → Gestaltung nach Farbvorgaben der Spezifikation; Vorlagen werden in Phase 2 benötigt.
 
 ### Nächste Schritte
-1. Installer unter Windows testen (oder Workflow *Windows build* ausführen, sobald er auf dem Standard-Branch liegt).
+1. Installer unter Windows testen (Installer als Artefakt aus Workflow *Windows build*, läuft bei jedem Push auf `claude/`-Zweige).
 2. `design-reference.png` und eigene LaTeX-Vorlagen ins Repository legen.
 3. Job-Quellen in echter Umgebung prüfen (BA-API, ein ATS, ein Feed).
 4. Ollama + `qwen2.5:1.5b` installieren und `cargo test quality_real_model -- --ignored --nocapture` ausführen (Qualität DE/EN messen).

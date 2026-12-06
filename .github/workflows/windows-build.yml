@@ -1,12 +1,18 @@
 # Baut den Windows-Installer (NSIS + MSI) auf einem Windows-Runner.
-# Manuell: nur Artefakt. Versions-Tag `v*` (z. B. v0.9.0): zusätzlich Prüfsummen und Release-Entwurf.
+# Manuell oder Push auf einen claude/-Arbeitszweig: nur Artefakt (Testinstaller zum Herunterladen).
+# Versions-Tag `v*` (z. B. v0.9.0): zusätzlich Release-Entwurf.
 # Der Entwurf wird erst nach manueller Prüfung veröffentlicht.
 name: Windows build
 
 on:
   workflow_dispatch:
   push:
+    branches: ["claude/**"]
     tags: ["v*"]
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

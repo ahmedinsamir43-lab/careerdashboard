@@ -79,7 +79,7 @@ sudo apt install nsis mingw-w64 && rustup target add x86_64-pc-windows-gnu
 npx tauri build --target x86_64-pc-windows-gnu --bundles nsis
 ```
 
-Alternativ baut der GitHub-Workflow **Windows build** (manuell startbar unter *Actions*) Installer als Artefakt.
+Alternativ baut der GitHub-Workflow **Windows build** bei jedem Push auf einen `claude/`-Zweig (oder manuell unter *Actions*) die Installer als Artefakt `career-os-windows`.
 **Release:** Version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` und `CHANGELOG.md` anheben (ein Test prüft den Gleichstand), dann Tag `vX.Y.Z` pushen → Installer + `SHA256SUMS.txt` als Release-Entwurf.
 
 `npm run dev` startet nur die Browser-Vorschau mit localStorage-Daten (Entwicklung/UI-Tests, gelb markiert).
