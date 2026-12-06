@@ -180,6 +180,7 @@ export const DOCUMENTS: Record<string, string> = {
   "LaTeX-Datei / Projekt (.tex, ZIP)": "LaTeX file / project (.tex, ZIP)",
   "Als Master importiert ({kind}) – Art oben prüfen und vor dem Kompilieren freigeben": "Imported as master ({kind}) – check the type above and approve before compiling",
   "Dokumentart": "Document type",
+  "Als „{name}“ gespeichert – im Quelltext so einbinden": "Saved as “{name}” – reference it by this name in the source",
   "Master: wird bei „Aus Muster erstellen & anpassen“ für jede Bewerbung kopiert": "Master: copied for each application by “Create from master & tailor”",
   "Als Master verwenden": "Use as master",
   "Als Master gespeichert – wird für neue Bewerbungen kopiert und angepasst": "Saved as master – copied and tailored for new applications",

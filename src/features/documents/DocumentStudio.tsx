@@ -256,7 +256,9 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     if (!file) return;
     if (file.size > MAX_IMAGE) return toast("error", t("Bild ist zu groß (max. 5 MB)"));
     const ext = file.type === "image/png" ? "png" : "jpg";
-    const name = kind === "photo" ? `foto.${ext}` : `bild-${Date.now().toString(36)}.${ext}`;
+    // LaTeX-Projekt: Dateiname bleibt (z. B. foto.png aus \includegraphics{foto.png}); nur unkritische Zeichen
+    const own = file.name.replace(/\.(png|jpe?g)$/i, "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60);
+    const name = kind === "photo" ? `foto.${ext}` : isLatexProject && own ? `${own}.${ext}` : `bild-${Date.now().toString(36)}.${ext}`;
     try {
       const info = await api.documentAssetPut(id, name, new Uint8Array(await file.arrayBuffer()));
       setAssets((a) => [...a.filter((x) => x.name !== info.name), info].sort((x, y) => x.name.localeCompare(y.name)));
@@ -265,7 +267,8 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
         setSettings({ photo: name });
         const stale = assets.find((a) => a.name === old && old !== name);
         if (stale) void api.documentAssetDelete(stale.id);
-      } else editorRef.current?.chain().focus().insertContent({ type: "docImage", attrs: { src: name, width: 40 } }).run();
+      } else if (isLatexProject) toast("success", t("Als „{name}“ gespeichert – im Quelltext so einbinden", { name }));
+      else editorRef.current?.chain().focus().insertContent({ type: "docImage", attrs: { src: name, width: 40 } }).run();
     } catch (e) {
       toast("error", errorMessage(e));
     }
