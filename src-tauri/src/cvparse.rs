@@ -283,7 +283,7 @@ fn level_of(paren: &str) -> Option<&'static str> {
     (l.contains("muttersprach") || l.contains("native") || l.contains("mother tongue")).then_some("native")
 }
 
-/// „Deutsch (Muttersprache), Englisch (C1) & Tigrinya“ → Sprachen mit ausdrücklich genanntem Niveau.
+/// „Deutsch (Muttersprache), Englisch (C1) & Türkisch“ → Sprachen mit ausdrücklich genanntem Niveau.
 fn languages(list: &str) -> Vec<Value> {
     let flat = clean(list).replace(" & ", ", ").replace(" und ", ", ").replace(" and ", ", ").replace(" · ", ", ");
     split_top(&flat, ",")
@@ -453,10 +453,10 @@ mod tests {
 
     #[test]
     fn languages_take_only_stated_levels() {
-        let l = languages("Deutsch (Muttersprachniveau, C2) \\& Tigrinya (Muttersprache), Englisch (verhandlungssicher, C1), Spanisch");
+        let l = languages("Deutsch (Muttersprachniveau, C2) \\& Türkisch (Muttersprache), Englisch (verhandlungssicher, C1), Spanisch");
         assert_eq!(l, vec![
             json!({"language": "Deutsch", "level": "C2"}),
-            json!({"language": "Tigrinya", "level": "native"}),
+            json!({"language": "Türkisch", "level": "native"}),
             json!({"language": "Englisch", "level": "C1"}),
             json!({"language": "Spanisch"}),
         ]);
