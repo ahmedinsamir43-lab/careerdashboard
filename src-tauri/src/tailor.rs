@@ -296,7 +296,7 @@ fn split_list(s: &str) -> Option<(String, &'static str, Vec<String>, String)> {
 }
 
 /// Teilt nur außerhalb von Klammern: „SAP (SD, MM), Excel“ → [„SAP (SD, MM)“, „Excel“].
-fn split_top<'s>(s: &'s str, sep: &str) -> Vec<&'s str> {
+pub(crate) fn split_top<'s>(s: &'s str, sep: &str) -> Vec<&'s str> {
     let mut out = Vec::new();
     let (mut depth, mut start, mut i) = (0i32, 0, 0);
     let b = s.as_bytes();
@@ -904,7 +904,7 @@ pub fn latex_letter_body(src: &str) -> Option<String> {
 }
 
 /// Kategorie einer Kenntniszeile im LaTeX-Lebenslauf anhand ihres Labels („Systeme“ → technisch).
-fn label_category(label: &str) -> Option<&'static str> {
+pub(crate) fn label_category(label: &str) -> Option<&'static str> {
     const KEYS: &[(&str, &[&str])] = &[
         ("technical", &["technisch", "technical", "it", "edv", "software", "tools", "system", "programm", "daten", "data"]),
         ("method", &["methode", "method", "prozess", "process"]),

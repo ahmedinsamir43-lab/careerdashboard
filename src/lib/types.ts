@@ -712,10 +712,12 @@ export interface CvImportData {
   headline?: string;
   summary?: string;
   experience: { company: string; title: string; location?: string; start_date?: string | null; end_date?: string | null; current?: boolean; description?: string }[];
-  education: { institution: string; degree?: string; field?: string; start_date?: string | null; end_date?: string | null; grade?: string }[];
+  education: { institution: string; degree?: string; field?: string; location?: string; start_date?: string | null; end_date?: string | null; grade?: string; description?: string }[];
   skills: { name: string; category?: string }[];
   languages: { language: string; level?: string }[];
   certificates?: { name: string; issuer?: string }[];
+  /** nur regelbasierter LaTeX-Import */
+  projects?: { name: string; role?: string; context?: string; start_date?: string | null; end_date?: string | null }[];
   _warnings?: string[];
 }
 

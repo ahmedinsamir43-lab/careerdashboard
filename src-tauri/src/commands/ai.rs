@@ -340,7 +340,7 @@ pub fn apply_cv(conn: &mut rusqlite::Connection, data: &Value) -> AppResult<Valu
         count("experience");
     }
     for e in data["education"].as_array().into_iter().flatten() {
-        let mut m = obj(e, &["institution", "degree", "field", "grade"]);
+        let mut m = obj(e, &["institution", "degree", "field", "grade", "location", "description"]);
         m.insert("start_date".into(), date(&e["start_date"]));
         m.insert("end_date".into(), date(&e["end_date"]));
         entities::insert(&tx, entities::def("education")?, &m)?;
@@ -370,8 +370,30 @@ pub fn apply_cv(conn: &mut rusqlite::Connection, data: &Value) -> AppResult<Valu
         entities::insert(&tx, entities::def("certificate")?, &obj(c, &["name", "issuer"]))?;
         count("certificates");
     }
+    let mut projects = lower_set("SELECT name FROM profile_projects")?;
+    for p in data["projects"].as_array().into_iter().flatten() {
+        let name = p["name"].as_str().unwrap_or("").trim().to_string();
+        if name.is_empty() || projects.contains(&name.to_lowercase()) {
+            continue;
+        }
+        let mut m = obj(p, &["name", "role", "context"]);
+        m.insert("start_date".into(), date(&p["start_date"]));
+        m.insert("end_date".into(), date(&p["end_date"]));
+        entities::insert(&tx, entities::def("project")?, &m)?;
+        projects.push(name.to_lowercase());
+        count("projects");
+    }
     tx.commit()?;
     Ok(Value::Object(counts))
+}
+
+/// Lebenslauf aus LaTeX-Quelltext regelbasiert lesen (ohne KI); nur Vorschau, schreibt nichts.
+#[tauri::command]
+pub fn cv_parse_latex(source: String) -> AppResult<Value> {
+    if source.len() > 2_000_000 {
+        return validation("LaTeX-Datei ist zu groß (max. 2 MB)");
+    }
+    Ok(crate::cvparse::parse_latex_cv(&source))
 }
 
 #[tauri::command]
@@ -410,9 +432,11 @@ mod tests {
             "education": [{"institution": "FH Bielefeld", "degree": "B.Sc.", "start_date": "2020"}],
             "skills": [{"name": "sql", "category": "technical"}, {"name": "Power BI", "category": "technical"}],
             "languages": [{"language": "Englisch", "level": "C1"}],
-            "certificates": []
+            "certificates": [],
+            "projects": [{"name": "Tourenplaner", "context": "Prototyp mit Python"}, {"name": "tourenplaner"}]
         });
         let c = apply_cv(&mut db.conn(), &data).unwrap();
+        assert_eq!(c["projects"], 1);
         assert_eq!(c["skills"], 1);
         assert_eq!(c["experience"], 1);
         let start: String = db.conn().query_row("SELECT start_date FROM profile_education", [], |r| r.get(0)).unwrap();

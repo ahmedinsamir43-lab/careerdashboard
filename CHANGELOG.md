@@ -11,6 +11,7 @@ Format: eine Version je Abschnitt, neueste oben. Versionen folgen `MAJOR.MINOR.P
 - KI-Anschreiben je Stelle auch für eigene LaTeX-Briefe: Der Entwurf übernimmt Anredeform (Du/Sie) und Stil des eigenen Musters (nicht dessen Inhalte) und ersetzt per Klick nur den Brieftext zwischen Anrede und Grußformel; vorher wird eine Version gespeichert.
 - Job Discovery (Bundesagentur, ATS, Feeds, optional Portale), Postfach (GMX/IMAP, Gmail), Kalender, Workflows, Interview-Vorbereitung, Analytics, Demo-Modus, englische Oberfläche.
 - Lokale KI über Ollama (optional): Anschreiben-Entwurf, Lektorat und Bericht. Jede Ausgabe wird gegen Belege geprüft.
+- Lebenslauf-Import aus einer `.tex`-Datei ohne KI: Profil, Stationen mit Stichpunkten, Ausbildung mit Note, Projekte, Kenntnisse und Sprachen werden in Sekunden regelbasiert gelesen; Vorschau vor der Übernahme.
 
 **Betrieb (Phase 9)**
 - Nur eine laufende Instanz; ein zweiter Start holt das vorhandene Fenster nach vorn.
@@ -22,3 +23,4 @@ Format: eine Version je Abschnitt, neueste oben. Versionen folgen `MAJOR.MINOR.P
 **Bekannt**
 - Die Installer sind nicht signiert: Windows SmartScreen zeigt beim ersten Start einen Hinweis („Weitere Informationen → Trotzdem ausführen“).
 - Ollama und MiKTeX werden nicht mitinstalliert (siehe README).
+- KI-Aufträge brechen ab, wenn Ollama 4 Minuten nichts liefert oder ein Auftrag länger als 20 Minuten dauert; Zeitüberschreitungen werden nicht mehr automatisch wiederholt.

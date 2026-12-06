@@ -1,4 +1,5 @@
 import type {
+  CvImportData,
   AppInfo, AttachmentKind,
   AttachmentRow,
   BundleBuild,
@@ -168,6 +169,7 @@ export interface Backend {
   matchAi(subjectType: "application" | "job", id: number): Promise<MatchResult>;
   cvDocxText(data: Uint8Array): Promise<string>;
   cvImportApply(data: unknown): Promise<Record<string, number>>;
+  cvParseLatex(source: string): Promise<CvImportData>;
 
   // Google (optional), Posteingang, Entwürfe, Kalender
   googleStatus(): Promise<GoogleStatus>;
@@ -382,6 +384,7 @@ function createTauriBackend(): Backend {
     matchAi: (subjectType, id) => call("match_ai", { subjectType, id }),
     cvDocxText: (data) => call("cv_docx_text", { data: toBase64(data) }),
     cvImportApply: (data) => call("cv_import_apply", { data }),
+    cvParseLatex: (source) => call("cv_parse_latex", { source }),
     googleStatus: () => call("google_status"),
     googleSetClient: (clientId, clientSecret) => call("google_set_client", { clientId, clientSecret }),
     googleClearClient: () => call("google_clear_client"),

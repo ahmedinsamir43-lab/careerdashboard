@@ -442,6 +442,9 @@ export function createPreviewBackend(): Backend {
     async cvImportApply() {
       throw desktopOnly(t("Lebenslauf-Importe"));
     },
+    async cvParseLatex() {
+      throw desktopOnly(t("Lebenslauf-Importe"));
+    },
     // Posteingang & Google: nur Desktop (Rust); Kalender zeigt lokale Termine der Vorschau
     async googleStatus() {
       return { client_configured: false, client_id_hint: null, keyring_available: false, connecting: false, mock: false, scopes: [], accounts: [] };

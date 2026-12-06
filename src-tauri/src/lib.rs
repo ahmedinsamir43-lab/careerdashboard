@@ -11,6 +11,7 @@ pub mod tailor;
 pub mod calendar;
 pub mod commands;
 pub mod crashlog;
+pub mod cvparse;
 pub mod db;
 pub mod demo;
 pub mod discovery;
@@ -168,6 +169,7 @@ pub fn run() {
             commands::ai::match_ai,
             commands::ai::cv_docx_text,
             commands::ai::cv_import_apply,
+            commands::ai::cv_parse_latex,
             commands::inbox::google_status,
             commands::inbox::google_set_client,
             commands::inbox::google_clear_client,

@@ -23,7 +23,10 @@ pub struct ChatOptions {
     pub temperature: f32,
     pub num_predict: i32,
     pub keep_alive: &'static str,
+    /// Höchste Wartezeit ohne jede Ausgabe (Modell laden, Prompt lesen, Stillstand)
     pub timeout: Duration,
+    /// Obergrenze für die gesamte Generierung (langsame CPUs brauchen für lange Antworten Minuten)
+    pub max_duration: Duration,
 }
 
 fn base() -> String {
@@ -52,6 +55,10 @@ impl From<ChatError> for AppError {
     }
 }
 
+fn stalled(opt: &ChatOptions) -> ChatError {
+    ChatError::Fatal(format!("Ollama hat {} s lang nichts geliefert (Modell lädt nicht oder Rechner ist ausgelastet). Bitte Ollama neu starten und erneut versuchen.", opt.timeout.as_secs()))
+}
+
 /// Streaming-Chat. `on_delta` erhält Textstücke; `cancel` bricht ab (Verbindung wird geschlossen).
 pub fn chat(model: &str, messages: &[Value], schema: Option<&Value>, opt: &ChatOptions, cancel: &AtomicBool, on_delta: &mut dyn FnMut(&str)) -> Result<ChatResult, ChatError> {
     let mut options = json!({ "num_ctx": opt.num_ctx, "temperature": opt.temperature, "num_predict": opt.num_predict });
@@ -75,6 +82,7 @@ pub fn chat(model: &str, messages: &[Value], schema: Option<&Value>, opt: &ChatO
                 ChatError::Fatal(format!("Ollama HTTP {code}: {msg}"))
             });
         }
+        Err(e) if e.to_string().contains("timed out") => return Err(stalled(opt)),
         Err(e) => return Err(ChatError::Transient(format!("Ollama nicht erreichbar: {e}"))),
     };
     let reader = BufReader::new(resp.into_reader().take(16 * 1024 * 1024));
@@ -83,10 +91,14 @@ pub fn chat(model: &str, messages: &[Value], schema: Option<&Value>, opt: &ChatO
         if cancel.load(Ordering::SeqCst) {
             return Err(ChatError::Cancelled);
         }
-        if t0.elapsed() > opt.timeout {
-            return Err(ChatError::Transient("Zeitüberschreitung bei der Generierung".into()));
+        if t0.elapsed() > opt.max_duration {
+            // Ein erneuter Versuch wäre genauso langsam – daher kein Transient
+            return Err(ChatError::Fatal(format!(
+                "Abgebrochen nach {} Minuten – das Modell rechnet auf diesem Rechner zu langsam. Tipp: kürzeren Text verwenden oder unter Einstellungen → Lokale KI den Modus „Performance“ wählen.",
+                opt.max_duration.as_secs() / 60
+            )));
         }
-        let line = line.map_err(|e| ChatError::Transient(format!("Stream unterbrochen: {e}")))?;
+        let line = line.map_err(|e| if matches!(e.kind(), std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock) { stalled(opt) } else { ChatError::Transient(format!("Stream unterbrochen: {e}")) })?;
         if line.trim().is_empty() {
             continue;
         }

@@ -13,7 +13,9 @@ use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// Zeitlimit je Inferenzversuch
-pub const TIMEOUT: Duration = Duration::from_secs(300);
+/// Wartezeit ohne Ausgabe (Laden + Prompt) und Obergrenze je Auftrag; Zeitüberschreitungen werden nicht wiederholt.
+pub const TIMEOUT: Duration = Duration::from_secs(240);
+pub const MAX_DURATION: Duration = Duration::from_secs(20 * 60);
 const MAX_INPUT: usize = 200_000;
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -341,6 +343,7 @@ impl Queue {
             num_predict: prep.num_predict,
             keep_alive: m.keep_alive,
             timeout: TIMEOUT,
+            max_duration: MAX_DURATION,
         };
         let mut messages = prep.messages.clone();
         let (mut transient_left, mut repair_left) = (2, 1);
