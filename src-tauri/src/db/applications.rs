@@ -264,13 +264,106 @@ pub fn move_many(conn: &mut Connection, ids: &[i64], status: &str, note: &str, o
     Ok(hist)
 }
 
+/// Vermerk für ein nachgetragenes Gespräch vor einer Absage.
+pub const INTERVIEW_ADDED: &str = "Gespräch nachgetragen";
+
+/// „Absage nach Gespräch“ bzw. „… nach 2. Gespräch“ (`stage` = interview | second_interview):
+/// Bei Absagen werden die fehlenden Gesprächsstufen vor der Absage nachgetragen (Status bleibt Absage),
+/// sonst nacheinander gesetzt und dann abgesagt. `on` = Tag der genannten Stufe; ohne Datum (und für
+/// davor fehlende Stufen) Vermerk „Datum unbekannt“ – zählt für Stufen, nicht für Prozesszeiten.
+/// Bewerbungen, die die Stufe schon erreicht haben, bleiben unverändert.
+pub fn reject_after_interview(conn: &mut Connection, ids: &[i64], stage: &str, on: Option<&str>) -> AppResult<Vec<i64>> {
+    let target = match stage {
+        "interview" => 3,
+        "second_interview" => 4,
+        _ => return validation("Unbekannte Gesprächsstufe"),
+    };
+    if ids.len() > 5000 {
+        return validation("Zu viele Bewerbungen auf einmal");
+    }
+    let on = on.filter(|d| !d.trim().is_empty()).map(check_day).transpose()?;
+    let tx = conn.transaction()?;
+    let mut hist = vec![];
+    for id in ids {
+        let row: Option<(String, i64)> = tx
+            .query_row(
+                "SELECT a.status, COALESCE((SELECT MAX(CASE h.to_status WHEN 'interview' THEN 3 WHEN 'second_interview' THEN 4
+                   WHEN 'offer' THEN 5 WHEN 'accepted' THEN 6 ELSE 0 END) FROM application_status_history h WHERE h.application_id = a.id), 0)
+                 FROM applications a WHERE a.id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((status, reached)) = row else { return Err(AppError::NotFound(format!("Bewerbung #{id}"))) };
+        if reached >= target {
+            continue;
+        }
+        let missing: Vec<(&str, bool)> = [("interview", 3), ("second_interview", 4)]
+            .into_iter()
+            .filter(|(_, n)| *n > reached && *n <= target)
+            .map(|(s, n)| (s, n == target))
+            .collect();
+        if status != "rejected" {
+            for (s, is_target) in &missing {
+                let d = if *is_target { on.as_deref() } else { None };
+                if let Some(h) = change_status(&tx, *id, s, INTERVIEW_ADDED, "manual", d)? {
+                    hist.push(h);
+                }
+            }
+            if let Some(h) = change_status(&tx, *id, "rejected", INTERVIEW_ADDED, "manual", on.as_deref())? {
+                hist.push(h);
+            }
+            continue;
+        }
+        let rej: Option<(String, Option<String>)> = tx
+            .query_row(
+                "SELECT changed_at, from_status FROM application_status_history
+                 WHERE application_id = ?1 AND to_status = 'rejected' ORDER BY id DESC LIMIT 1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let (rej_at, mut from) = rej.unwrap_or_else(|| (chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(), None));
+        for (s, is_target) in &missing {
+            let (at, note) = match (&on, is_target) {
+                (Some(d), true) => (day_stamp(d), INTERVIEW_ADDED.to_string()),
+                (Some(d), false) => (day_stamp(d), format!("{INTERVIEW_ADDED} – {}", crate::excel::UNKNOWN_DATE)),
+                (None, _) => (rej_at.clone(), format!("{INTERVIEW_ADDED} – {}", crate::excel::UNKNOWN_DATE)),
+            };
+            tx.execute(
+                "INSERT INTO application_status_history (application_id, from_status, to_status, changed_at, source, note)
+                 VALUES (?1, ?2, ?3, ?4, 'manual', ?5)",
+                (id, &from, s, at, note),
+            )?;
+            hist.push(tx.last_insert_rowid());
+            from = Some(s.to_string());
+        }
+    }
+    tx.commit()?;
+    Ok(hist)
+}
+
 /// Macht Statuswechsel aus der Schnellbearbeitung rückgängig: nur manuelle, jeweils neueste Einträge
 /// (die Liste führt das Frontend nur, solange die Ansicht offen ist). Der Historieneintrag wird entfernt, damit Auswertungen keinen
 /// versehentlich gesetzten Status zählen.
 pub fn undo_moves(conn: &mut Connection, history_ids: &[i64]) -> AppResult<usize> {
+    // neueste zuerst, damit mehrere Schritte derselben Bewerbung nacheinander zurückgehen
+    let mut ids = history_ids.to_vec();
+    ids.sort_unstable_by(|a, b| b.cmp(a));
     let tx = conn.transaction()?;
     let mut n = 0;
-    for h in history_ids {
+    for h in &ids {
+        // nachgetragenes Gespräch: nur den Eintrag entfernen, Status bleibt
+        let added = tx.execute(
+            "DELETE FROM application_status_history WHERE id = ?1 AND source = 'manual' AND to_status IN ('interview','second_interview')
+               AND note LIKE ?2 || '%'
+               AND (SELECT status FROM applications a WHERE a.id = application_id) = 'rejected'",
+            (h, INTERVIEW_ADDED),
+        )?;
+        if added > 0 {
+            n += 1;
+            continue;
+        }
         let row: Option<(i64, Option<String>)> = tx
             .query_row(
                 "SELECT h.application_id, h.from_status FROM application_status_history h
@@ -358,10 +451,14 @@ SELECT a.id, a.company_id, c.name AS company_name, a.position, a.location, a.rem
        (SELECT COUNT(*) FROM documents d WHERE d.application_id = a.id) AS documents_count,
        (SELECT MIN(p.starts_at) FROM appointments p
          WHERE p.application_id = a.id AND p.starts_at >= strftime('%Y-%m-%dT%H:%M', 'now', 'localtime')) AS next_appointment,
-       (SELECT MAX(h.changed_at) FROM application_status_history h WHERE h.application_id = a.id) AS status_changed_at
+       (SELECT MAX(h.changed_at) FROM application_status_history h WHERE h.application_id = a.id) AS status_changed_at,
+       EXISTS (SELECT 1 FROM application_status_history h WHERE h.application_id = a.id
+               AND h.to_status IN ('interview','second_interview','offer','accepted')) AS reached_interview,
+       EXISTS (SELECT 1 FROM application_status_history h WHERE h.application_id = a.id
+               AND h.to_status IN ('second_interview','offer','accepted')) AS reached_second_interview
 FROM applications a JOIN companies c ON c.id = a.company_id";
 
-const OVERVIEW_BOOLS: &[&str] = &["archived", "has_job_description"];
+const OVERVIEW_BOOLS: &[&str] = &["archived", "has_job_description", "reached_interview", "reached_second_interview"];
 
 pub fn overview(conn: &Connection, include_archived: bool) -> AppResult<Vec<Value>> {
     let sql = if include_archived {
@@ -461,6 +558,56 @@ mod tests {
         let (at, note): (String, String) = conn.query_row("SELECT changed_at, note FROM application_status_history WHERE id = ?1", [hid], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!((at.as_str(), note.as_str()), ("2026-10-05T12:00:00.000Z", "Aus Excel übernommen"));
         assert!(set_history_day(&conn, 999_999, "2026-10-05").is_err());
+    }
+
+    #[test]
+    fn rejection_after_interview_is_added_before_rejection() {
+        let db = Db::open_in_memory().unwrap();
+        let mut conn = db.conn();
+        let mk = |conn: &mut Connection, n: &str, st: &str| create(conn, obj(json!({"company_name": n, "position": "Analyst", "status": st}))).unwrap()["id"].as_i64().unwrap();
+        let rej = mk(&mut conn, "Absage GmbH", "applied");
+        move_many(&mut conn, &[rej], "rejected", "", Some("2026-11-10")).unwrap();
+        let open = mk(&mut conn, "Offen GmbH", "applied");
+        let h = reject_after_interview(&mut conn, &[rej, open], "interview", Some("2026-11-03")).unwrap();
+        assert_eq!(h.len(), 3, "1 nachgetragen + 2 Wechsel");
+        let st = |conn: &Connection, id: i64| conn.query_row("SELECT status FROM applications WHERE id = ?1", [id], |r| r.get::<_, String>(0)).unwrap();
+        assert_eq!((st(&conn, rej).as_str(), st(&conn, open).as_str()), ("rejected", "rejected"));
+        let iv: (String, String) = conn.query_row("SELECT changed_at, note FROM application_status_history WHERE application_id = ?1 AND to_status = 'interview'", [rej], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(iv, ("2026-11-03T12:00:00.000Z".into(), INTERVIEW_ADDED.into()));
+        // zweimal: nichts doppelt
+        assert!(reject_after_interview(&mut conn, &[rej], "interview", None).unwrap().is_empty());
+        // Übersicht kennzeichnet das Gespräch
+        let ov = overview(&conn, true).unwrap();
+        assert!(ov.iter().all(|a| a["reached_interview"] == true));
+        // Analytics: Absage nach Gespräch
+        let rep = crate::analytics::report(&conn, &crate::analytics::Period::new(None, None).unwrap()).unwrap();
+        assert_eq!(rep["applications"]["rejected_after_invite"], 2);
+        // Rückgängig: nachgetragenes Gespräch weg, Status bleibt Absage; die andere zurück auf Beworben
+        assert_eq!(undo_moves(&mut conn, &h).unwrap(), 3);
+        assert_eq!((st(&conn, rej).as_str(), st(&conn, open).as_str()), ("rejected", "applied"));
+        // ohne Datum: Vermerk „Datum unbekannt“, Zeitpunkt der Absage
+        reject_after_interview(&mut conn, &[rej], "interview", None).unwrap();
+        let note: String = conn.query_row("SELECT note FROM application_status_history WHERE application_id = ?1 AND to_status = 'interview'", [rej], |r| r.get(0)).unwrap();
+        assert!(note.ends_with(crate::excel::UNKNOWN_DATE));
+        // Zweitgespräch: Gespräch vorhanden → nur 2. Gespräch nachgetragen (mit Datum), Status bleibt
+        let h2 = reject_after_interview(&mut conn, &[rej], "second_interview", Some("2026-11-08")).unwrap();
+        assert_eq!(h2.len(), 1);
+        let steps: Vec<(String, String)> = conn
+            .prepare("SELECT to_status, substr(changed_at,1,10) FROM application_status_history WHERE application_id = ?1 ORDER BY changed_at, id")
+            .unwrap()
+            .query_map([rej], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert!(steps.contains(&("second_interview".into(), "2026-11-08".into())), "{steps:?}");
+        assert_eq!(st(&conn, rej), "rejected");
+        // offene Bewerbung direkt „nach 2. Gespräch“: Gespräch, 2. Gespräch, Absage
+        assert_eq!(reject_after_interview(&mut conn, &[open], "second_interview", None).unwrap().len(), 3);
+        assert!(reject_after_interview(&mut conn, &[open], "fourth", None).is_err());
+        let ov = overview(&conn, true).unwrap();
+        assert!(ov.iter().all(|a| a["reached_second_interview"] == true));
+        let rep = crate::analytics::report(&conn, &crate::analytics::Period::new(None, None).unwrap()).unwrap();
+        assert_eq!(rep["applications"]["second_interviews"], 2);
     }
 
     fn history(conn: &Connection, id: i64) -> Vec<(Option<String>, String)> {

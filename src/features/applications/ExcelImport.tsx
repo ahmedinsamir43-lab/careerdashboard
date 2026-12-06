@@ -157,7 +157,7 @@ export function ExcelImportDialog({ open, onClose }: { open: boolean; onClose: (
                       </td>
                       <td className="px-2 py-1.5">
                         <Badge color={meta.color}>{meta.label}</Badge>
-                        {r.status === "rejected" && r.steps.some((x) => x.status === "interview" || x.status === "second_interview") && <div className="pt-0.5 text-[0.714rem] text-subtle">{t("nach Gespräch")}</div>}
+                        {r.status === "rejected" && r.steps.some((x) => x.status === "interview" || x.status === "second_interview") && <div className="pt-0.5 text-[0.714rem] text-subtle">{r.steps.some((x) => x.status === "second_interview") ? t("nach 2. Gespräch") : t("nach Gespräch")}</div>}
                       </td>
                       <td className="px-2 py-1.5 text-muted">{r.steps.map((s) => `${statusMeta(s.status).short}${s.date ? ` ${fmtDate(s.date)}` : ""}`).join(" → ")}</td>
                     </tr>

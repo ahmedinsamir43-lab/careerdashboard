@@ -43,6 +43,9 @@ export interface ApplicationOverview {
   documents_count: number;
   next_appointment: string | null;
   status_changed_at: string | null;
+  /** Gespräch (oder weiter) laut Statushistorie erreicht */
+  reached_interview: boolean;
+  reached_second_interview: boolean;
 }
 
 export interface ApplicationDetail extends ApplicationOverview {
@@ -1277,7 +1280,7 @@ export interface AnAutomation {
 }
 export interface AnReport {
   period: AnPeriod; demo: boolean;
-  applications: { total: number; submitted: number; rejected: number; invited: number; invite_rate: number | null; open: number; interviews: number; rejected_direct: number; rejected_after_invite: number };
+  applications: { total: number; submitted: number; rejected: number; invited: number; invite_rate: number | null; open: number; interviews: number; second_interviews: number; rejected_direct: number; rejected_after_invite: number };
   timeline: { month: string; sent: number; invited: number; rejected: number; open: number }[];
   funnel: { status: Status; label: string; count: number; rate: number | null }[];
   industries: AnGroup[]; positions: AnGroup[]; sources: AnGroup[];

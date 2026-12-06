@@ -140,13 +140,41 @@ try {
     && one(`SELECT changed_at || '|' || note FROM application_status_history WHERE id = ${hid}`) === '2026-11-28T12:00:00.000Z|Aus Excel übernommen';
   await setDate(new Date().toISOString().slice(0, 10));
 
+  // Absage nach Gespräch nachtragen: direkte Absage (Nordlicht) → Gespräch vor der Absage, Status bleibt, dann Rückgängig
+  await js(`const s = [...document.querySelectorAll('select')].find((x) => x.getAttribute('aria-label') === 'Umfang');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'rejected');
+    s.dispatchEvent(new Event('change', { bubbles: true })); return true;`);
+  await sleep(500);
+  R.filter_nur_absagen = (await js("return document.querySelectorAll('[data-testid=quick-view] tbody tr').length")) === 4;
+  const nId = one("SELECT a.id FROM applications a JOIN companies c ON c.id = a.company_id WHERE c.name = 'Nordlicht Logistik GmbH'");
+  await js(`document.querySelector('[data-testid=quick-view] tr[data-row="${nId}"] [data-testid=quick-after-iv]').click(); return true`);
+  await sleep(800);
+  R.gespraech_nachgetragen = one(`SELECT status FROM applications WHERE id = ${nId}`) === 'rejected'
+    && one(`SELECT COUNT(*) FROM application_status_history WHERE application_id = ${nId} AND to_status = 'interview' AND note LIKE 'Gespräch nachgetragen%'`) === 1
+    && await js(`return !!document.querySelector('[data-testid=quick-view] tr[data-row="${nId}"] [data-testid=quick-after-iv][style]')`);
+  await key('z', { ctrlKey: true });
+  await sleep(800);
+  R.gespraech_rueckgaengig = one(`SELECT COUNT(*) FROM application_status_history WHERE application_id = ${nId} AND to_status = 'interview'`) === 0
+    && one(`SELECT status FROM applications WHERE id = ${nId}`) === 'rejected';
+  // Absage nach 2. Gespräch: Werkhof (lila, Gespräch vorhanden) → nur 2. Gespräch nachgetragen, Taste M
+  const wId = one("SELECT a.id FROM applications a JOIN companies c ON c.id = a.company_id WHERE c.name = 'Werkhof Logistik GmbH'");
+  await js(`document.querySelector('[data-testid=quick-view] tr[data-row="${wId}"] td:nth-child(3)').click(); return true`);
+  await sleep(200);
+  await key('m');
+  await sleep(800);
+  R.zweitgespraech_nachgetragen = one(`SELECT COUNT(*) FROM application_status_history WHERE application_id = ${wId} AND to_status = 'second_interview'`) === 1
+    && one(`SELECT COUNT(*) FROM application_status_history WHERE application_id = ${wId} AND to_status = 'interview'`) === 1
+    && one(`SELECT status FROM applications WHERE id = ${wId}`) === 'rejected'
+    && await js(`return !!document.querySelector('[data-testid=quick-view] tr[data-row="${wId}"] [data-testid=quick-after-iv2][style]')`);
+  await shot('quick-after-iv2');
+
   // Analytics
   await nav('Analytics');
   await waitFor("return !!document.querySelector('[data-testid=an-sent]')", 'Analytics');
   const tile = (id) => js(`return document.querySelector('[data-testid=${id}]').innerText`);
   R.kachel_verschickt = /\b8\b/.test(await tile('an-sent'));
   R.kachel_absagen = /\b4\b/.test(await tile('an-rejected'));
-  R.kachel_einladungen = /\b4\b/.test(await tile('an-invited'));
+  R.kachel_einladungen = /\b4\b/.test(await tile('an-invited')) && (await tile('an-invited')).includes('1 mit 2. Gespräch');
   R.verlauf_balken = (await js("return document.querySelectorAll('[data-testid=an-timeline] svg rect').length")) > 0;
   // Zeitraum-Regler: linken Griff per Tastatur zwei Monate nach rechts → Seite gefiltert, Verlauf bleibt vollständig
   const brushInfo = () => js("return document.querySelector('[data-testid=an-brush]')?.innerText ?? ''");

@@ -114,6 +114,12 @@ pub async fn applications_move_many(state: State<'_, AppState>, ids: Vec<i64>, s
     applications::move_many(&mut state.db.conn(), &ids, &status, &note, on.as_deref())
 }
 
+/// „Absage nach Gespräch“: Gespräch vor der Absage nachtragen (Rückgabe: Historien-IDs für „Rückgängig“).
+#[tauri::command]
+pub async fn applications_reject_after_interview(state: State<'_, AppState>, ids: Vec<i64>, stage: String, on: Option<String>) -> AppResult<Vec<i64>> {
+    applications::reject_after_interview(&mut state.db.conn(), &ids, &stage, on.as_deref())
+}
+
 /// Datum eines Verlaufseintrags ändern (YYYY-MM-DD).
 #[tauri::command]
 pub async fn status_history_set_date(state: State<'_, AppState>, id: i64, date: String) -> AppResult<()> {

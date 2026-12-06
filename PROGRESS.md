@@ -19,13 +19,14 @@ Nutzerentscheidung: Anschreiben und Lebenslauf erstellt der Nutzer künftig exte
   - Tasten O/T/G/A, ↑/↓, Leertaste, Enter, Strg+Z.
   - `applications::move_many` schreibt in einer Transaktion je Wechsel eine Historie.
   - Wechsel können ein eigenes Datum bekommen (Feld „Datum“; Tag der Einladung oder Absage; nicht in der Zukunft).
+  - „Absage nach Gespräch / nach 2. Gespräch“ (Tasten N/M, `reject_after_interview`): fehlende Gesprächsstufen werden vor der Absage nachgetragen, Status bleibt; Datum aus dem Feld, sonst „Datum unbekannt“. Status „2. Gespräch“ per Taste 2, Filter „Nur Absagen“, Übersicht mit `reached_interview` / `reached_second_interview`.
   - `undo_moves` nimmt nur die eigenen, jeweils neuesten manuellen Wechsel zurück; die Liste existiert nur, solange die Ansicht offen ist.
 - Verlauf je Bewerbung: Das Datum jedes Schritts ist änderbar (`status_history_set_date`); dabei entfällt der Vermerk „Datum unbekannt“. Analytics nimmt das Bewerbungsdatum vor dem Zeitpunkt des Statuswechsels.
-- Analytics: `timeline` je Versandmonat (verschickt, Einladung ≥ Screening, Absage, offen), dazu `invited`, `invite_rate`, `open`, `interviews` und Absagen `rejected_direct` / `rejected_after_invite` (lila + Absage = nach Gespräch). Zeitraum-Regler unter dem Monatsverlauf (Griffe, verschiebbares Fenster, Tastatur ←/→): setzt den Zeitraum der ganzen Seite; der Verlauf selbst kommt immer über alle Monate. Die Farben wurden mit dem Palettenvalidator geprüft (CVD).
+- Analytics: `timeline` je Versandmonat (verschickt, Einladung ≥ Screening, Absage, offen), dazu `invited`, `invite_rate`, `open`, `interviews`, `second_interviews` und Absagen `rejected_direct` / `rejected_after_invite` (lila + Absage = nach Gespräch). Zeitraum-Regler unter dem Monatsverlauf (Griffe, verschiebbares Fenster, Tastatur ←/→): setzt den Zeitraum der ganzen Seite; der Verlauf selbst kommt immer über alle Monate. Die Farben wurden mit dem Palettenvalidator geprüft (CVD).
 - Migration 0011: Anlagenarten `cover_letter` und `cv`. Der Mappenvorschlag bevorzugt eigene PDFs (bewerbungsbezogen vor allgemein), die Art wird aus dem Dateinamen vorgeschlagen.
 - Tests:
-  - `cargo test` 174/174 (+4 zuschaltbar) · Clippy sauber · Vitest 63/63 · Typecheck/Build OK.
-  - Neu `e2e/desktop-excel.mjs` 33/33 mit den fiktiven Dateien `tests/fixtures/excel/bewerbungsstatus.xlsx` und `mehrere_blaetter.xlsx`: Blattauswahl, Zeitraum-Regler, schlanker Standard, Vorschau, Übernahme, Historie, Wiederholung ohne Dubletten, Datei unverändert, Tasten, Mehrfachauswahl, Rückgängig, eigenes Datum, Datum nachtragen, Kacheln, Verlauf.
+  - `cargo test` 175/175 (+4 zuschaltbar) · Clippy sauber · Vitest 63/63 · Typecheck/Build OK.
+  - Neu `e2e/desktop-excel.mjs` 37/37 mit den fiktiven Dateien `tests/fixtures/excel/bewerbungsstatus.xlsx` und `mehrere_blaetter.xlsx`: Blattauswahl, Zeitraum-Regler, schlanker Standard, Vorschau, Übernahme, Historie, Wiederholung ohne Dubletten, Datei unverändert, Tasten, Mehrfachauswahl, Rückgängig, eigenes Datum, Datum nachtragen, Kacheln, Verlauf.
   - Neu `e2e/preview-slim.cjs` (Browser).
   - Die bestehenden Desktop-E2E schalten vorab auf „Alle Module“ (`e2e/full-mode.mjs`); Haupttest und Analytics-E2E erneut bestanden.
 - Nicht verifiziert: die echte Excel-Datei des Nutzers (nur nach Screenshots nachgebaut); Windows.

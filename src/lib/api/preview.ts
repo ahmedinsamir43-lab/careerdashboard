@@ -151,6 +151,8 @@ export function createPreviewBackend(): Backend {
       documents_count: tbl("document").filter((d) => d.application_id === a.id).length,
       next_appointment: appts[0] ?? null,
       status_changed_at: hist.length ? String(hist[hist.length - 1].changed_at) : null,
+      reached_interview: hist.some((h) => ["interview", "second_interview", "offer", "accepted"].includes(String(h.to_status))),
+      reached_second_interview: hist.some((h) => ["second_interview", "offer", "accepted"].includes(String(h.to_status))),
     }) as unknown as ApplicationDetail;
   };
 
@@ -248,6 +250,9 @@ export function createPreviewBackend(): Backend {
       if (on) throw desktopOnly(t("Eigenes Datum für Statuswechsel"));
       for (const id of ids) await this.applicationMove(id, status, [], note);
       return [];
+    },
+    async applicationsRejectAfterInterview() {
+      throw desktopOnly(t("Absage nach Gespräch"));
     },
     async statusHistorySetDate() {
       throw desktopOnly(t("Eigenes Datum für Statuswechsel"));

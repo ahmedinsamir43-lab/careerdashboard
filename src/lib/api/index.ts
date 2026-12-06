@@ -104,6 +104,8 @@ export interface Backend {
   /** on = Datum des Ereignisses (YYYY-MM-DD), sonst jetzt */
   applicationsMoveMany(ids: number[], status: Status, note?: string, on?: string): Promise<number[]>;
   statusHistorySetDate(id: number, date: string): Promise<void>;
+  /** Gespräch vor der Absage nachtragen (bzw. Gespräch → Absage); Rückgabe: Historien-IDs */
+  applicationsRejectAfterInterview(ids: number[], stage: "interview" | "second_interview", on?: string): Promise<number[]>;
   applicationsUndoMoves(historyIds: number[]): Promise<number>;
   /** Excel-Übersicht wählen (reuse = zuletzt gewählte Datei); null = abgebrochen */
   excelImportPreview(reuse: boolean): Promise<ExcelImportPreview | null>;
@@ -328,6 +330,7 @@ function createTauriBackend(): Backend {
       call("application_move", { id, status, orderedIds, note: note ?? null }),
     applicationsMoveMany: (ids, status, note, on) => call("applications_move_many", { ids, status, note: note ?? null, on: on ?? null }),
     statusHistorySetDate: (id, date) => call("status_history_set_date", { id, date }),
+    applicationsRejectAfterInterview: (ids, stage, on) => call("applications_reject_after_interview", { ids, stage, on: on ?? null }),
     applicationsUndoMoves: (historyIds) => call("applications_undo_moves", { historyIds }),
     excelImportPreview: (reuse) => call("excel_import_preview", { reuse }),
     excelImportApply: (rows) => call("excel_import_apply", { rows }),

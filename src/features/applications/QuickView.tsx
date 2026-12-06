@@ -15,12 +15,13 @@ export const QUICK: { status: Status; key: string; label: () => string }[] = [
   { status: "applied", key: "o", label: () => t("Offen") },
   { status: "screening", key: "t", label: () => t("Telefonat") },
   { status: "interview", key: "g", label: () => t("Gespräch") },
+  { status: "second_interview", key: "2", label: () => t("2. Gespräch") },
   { status: "rejected", key: "a", label: () => t("Absage") },
 ];
 
 const OPEN: Status[] = ["draft", "applied", "screening", "interview", "second_interview", "offer"];
 
-type Scope = "open" | "waiting" | "all";
+type Scope = "open" | "waiting" | "rejected" | "all";
 
 export function weeksSince(d: string | null, now = Date.now()): number | null {
   if (!d) return null;
@@ -31,7 +32,7 @@ export function weeksSince(d: string | null, now = Date.now()): number | null {
 /** Sichtbare Zeilen: Umfang + Mindestalter, älteste Bewerbung zuerst. */
 export function quickRows(apps: ApplicationOverview[], scope: Scope, minWeeks: number, now = Date.now()): ApplicationOverview[] {
   return apps
-    .filter((a) => (scope === "all" ? true : scope === "waiting" ? a.status === "applied" : OPEN.includes(a.status)))
+    .filter((a) => (scope === "all" ? true : scope === "waiting" ? a.status === "applied" : scope === "rejected" ? a.status === "rejected" : OPEN.includes(a.status)))
     .filter((a) => !minWeeks || (weeksSince(a.applied_on, now) ?? 0) >= minWeeks)
     .sort((a, b) => (a.applied_on ?? "9999").localeCompare(b.applied_on ?? "9999") || a.id - b.id);
 }
@@ -76,6 +77,24 @@ export function QuickView({ apps }: { apps: ApplicationOverview[] }) {
     }
   };
 
+  /** Absage nach Gespräch: Gespräch vor der Absage nachtragen (Datum aus dem Feld, sonst „Datum unbekannt“) */
+  const rejectAfterInterview = async (ids: number[], stage: "interview" | "second_interview" = "interview") => {
+    if (!ids.length) return;
+    const r = await mutate(() => api.applicationsRejectAfterInterview(ids, stage, backdated ? day : undefined));
+    if (!r) return;
+    const label = (stage === "interview" ? t("{n} → Absage nach Gespräch", { n: ids.length }) : t("{n} → Absage nach 2. Gespräch", { n: ids.length }))
+      + (backdated ? ` (${t("Gespräch am {d}", { d: fmtDate(day) })})` : "");
+    if (r.length) setUndo((u) => [...u.slice(-19), { ids: r, label }]);
+    else toast("success", t("Bereits mit Gespräch erfasst"));
+    if (ids.length > 1) {
+      toast("success", label);
+      setSel(new Set());
+    } else if (cur && ids[0] === cur.id) {
+      const stays = quickRows([{ ...cur, status: "rejected" }], scope, minWeeks).length > 0;
+      if (stays) setCursor((c) => Math.min(c + 1, rows.length - 1));
+    }
+  };
+
   const undoLast = async () => {
     const last = undo[undo.length - 1];
     if (!last) return;
@@ -104,6 +123,8 @@ export function QuickView({ apps }: { apps: ApplicationOverview[] }) {
       setCursor((c) => Math.min(c + 1, rows.length - 1));
     } else if (k === "enter" && cur) openDetail(cur.id);
     else if (k === "escape") setSel(new Set());
+    else if (k === "n") void rejectAfterInterview(targets());
+    else if (k === "m") void rejectAfterInterview(targets(), "second_interview");
     else {
       const q = QUICK.find((x) => x.key === k);
       if (!q) return;
@@ -118,6 +139,7 @@ export function QuickView({ apps }: { apps: ApplicationOverview[] }) {
         <Select value={scope} onChange={(e) => { setScope(e.target.value as Scope); setCursor(0); }} className="h-8 w-56 text-[0.857rem]" aria-label={t("Umfang")}>
           <option value="open">{t("Laufende Bewerbungen")}</option>
           <option value="waiting">{t("Nur „Beworben“ (ohne Rückmeldung)")}</option>
+          <option value="rejected">{t("Nur Absagen")}</option>
           <option value="all">{t("Alle")}</option>
         </Select>
         <Select value={minWeeks} onChange={(e) => { setMinWeeks(Number(e.target.value)); setCursor(0); }} className="h-8 w-48 text-[0.857rem]" aria-label={t("Mindestalter")}>
@@ -139,6 +161,8 @@ export function QuickView({ apps }: { apps: ApplicationOverview[] }) {
         <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-[0.857rem]" data-testid="quick-bulk">
           <b>{t("{n} ausgewählt", { n: sel.size })}</b>
           {QUICK.map((q) => <Button key={q.status} size="sm" onClick={() => void setStatus([...sel], q.status)}>{t("→ {s}", { s: q.label() })}</Button>)}
+          <Button size="sm" onClick={() => void rejectAfterInterview([...sel])}>{t("→ Absage nach Gespräch")}</Button>
+          <Button size="sm" onClick={() => void rejectAfterInterview([...sel], "second_interview")}>{t("→ Absage nach 2. Gespräch")}</Button>
           <Button size="sm" variant="ghost" onClick={() => setSel(new Set())}>{t("Auswahl aufheben")}</Button>
         </div>
       )}
@@ -180,6 +204,22 @@ export function QuickView({ apps }: { apps: ApplicationOverview[] }) {
                             </button>
                           );
                         })}
+                        {(["interview", "second_interview"] as const).map((stage) => {
+                          const first = stage === "interview";
+                          const on = a.status === "rejected" && (first ? a.reached_interview && !a.reached_second_interview : a.reached_second_interview);
+                          const m = statusMeta(stage);
+                          return (
+                            <button key={stage} type="button" onClick={(e) => { e.stopPropagation(); setCursor(i); if (!on) void rejectAfterInterview([a.id], stage); }}
+                              className={cn("rounded-md border px-2 py-0.5 text-[0.75rem]", on ? "border-transparent font-medium" : "border-line text-muted hover:border-line-strong")}
+                              style={on ? { background: `color-mix(in srgb, ${m.color} 22%, transparent)`, color: m.color } : undefined}
+                              title={first
+                                ? (on ? t("Absage nach Gespräch erfasst") : t("Absage nach Gespräch – Gespräch wird vor der Absage nachgetragen (Taste N)"))
+                                : (on ? t("Absage nach 2. Gespräch erfasst") : t("Absage nach 2. Gespräch – fehlende Gespräche werden vor der Absage nachgetragen (Taste M)"))}
+                              data-testid={first ? "quick-after-iv" : "quick-after-iv2"}>
+                              {first ? t("nach Gespräch") : t("nach 2. Gespräch")}
+                            </button>
+                          );
+                        })}
                         {!QUICK.some((q) => q.status === a.status) && <span className="px-1 text-[0.75rem]" style={{ color: statusMeta(a.status).color }}>{statusMeta(a.status).label}</span>}
                       </div>
                     </td>
@@ -190,7 +230,7 @@ export function QuickView({ apps }: { apps: ApplicationOverview[] }) {
           </table>
         )}
       </div>
-      <p className="flex items-center gap-1.5 pt-2 text-[0.714rem] text-subtle"><Keyboard className="size-3.5" />{t("Tasten: ↑/↓ wechseln · O offen · T Telefonat · G Gespräch · A Absage · Leertaste auswählen · Enter öffnen · Strg+Z rückgängig. Mit Auswahl wirken die Tasten auf alle markierten. Ein anderes Datum (oben) gilt für alle folgenden Wechsel.")}</p>
+      <p className="flex items-center gap-1.5 pt-2 text-[0.714rem] text-subtle"><Keyboard className="size-3.5" />{t("Tasten: ↑/↓ wechseln · O offen · T Telefonat · G Gespräch · 2 2. Gespräch · A Absage · N Absage nach Gespräch · M Absage nach 2. Gespräch · Leertaste auswählen · Enter öffnen · Strg+Z rückgängig. Mit Auswahl wirken die Tasten auf alle markierten. Ein anderes Datum (oben) gilt für alle folgenden Wechsel.")}</p>
     </div>
   );
 }

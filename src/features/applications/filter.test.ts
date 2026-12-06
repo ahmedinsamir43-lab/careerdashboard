@@ -8,7 +8,7 @@ function app(id: number, extra: Partial<ApplicationOverview> & { status?: Status
     employment_type: "", career_level: "", source: "", job_url: "", salary_min: null, salary_max: null, salary_currency: "EUR",
     status: "draft", sort_order: id, priority: 2, match_score: null, applied_on: null, deadline: null, contact_name: "",
     contact_email: "", archived: false, created_at: `2026-01-0${id}T00:00:00Z`, updated_at: `2026-01-0${id}T00:00:00Z`,
-    has_job_description: false, open_tasks: 0, total_tasks: 0, notes_count: 0, documents_count: 0, next_appointment: null, status_changed_at: null,
+    has_job_description: false, open_tasks: 0, total_tasks: 0, notes_count: 0, documents_count: 0, next_appointment: null, status_changed_at: null, reached_interview: false, reached_second_interview: false,
     ...extra,
   };
 }

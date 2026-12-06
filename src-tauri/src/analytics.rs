@@ -380,6 +380,7 @@ pub fn report(conn: &Connection, p: &Period) -> AppResult<Value> {
     let open = apps.iter().filter(|a| a.submitted() && matches!(a.status.as_str(), "applied" | "screening" | "interview" | "second_interview")).count();
     // Gespräch erreicht (lila in der Excel-Übersicht), Absagen direkt vs. nach Telefonat/Gespräch
     let interviews = apps.iter().filter(|a| a.submitted() && a.reached() >= 3).count();
+    let second_interviews = apps.iter().filter(|a| a.submitted() && a.reached() >= 4).count();
     let rejected_after_invite = apps.iter().filter(|a| a.submitted() && a.status == "rejected" && a.reached() >= 2).count();
     let rejected_direct = apps.iter().filter(|a| a.submitted() && a.status == "rejected" && a.reached() < 2).count();
 
@@ -388,7 +389,7 @@ pub fn report(conn: &Connection, p: &Period) -> AppResult<Value> {
         "timeline": timeline,
         "demo": is_demo(conn),
         "applications": {"total": apps.len(), "submitted": submitted, "rejected": rejected, "invited": invited, "invite_rate": rate(invited, submitted), "open": open,
-            "interviews": interviews, "rejected_direct": rejected_direct, "rejected_after_invite": rejected_after_invite},
+            "interviews": interviews, "second_interviews": second_interviews, "rejected_direct": rejected_direct, "rejected_after_invite": rejected_after_invite},
         "funnel": funnel,
         "industries": industries,
         "positions": positions,

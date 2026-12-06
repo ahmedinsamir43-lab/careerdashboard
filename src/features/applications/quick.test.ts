@@ -10,7 +10,7 @@ function app(id: number, status: Status, applied_on: string | null): Application
     employment_type: "", career_level: "", source: "", job_url: "", salary_min: null, salary_max: null, salary_currency: "EUR",
     status, sort_order: id, priority: 2, match_score: null, applied_on, deadline: null, contact_name: "",
     contact_email: "", archived: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
-    has_job_description: false, open_tasks: 0, total_tasks: 0, notes_count: 0, documents_count: 0, next_appointment: null, status_changed_at: null,
+    has_job_description: false, open_tasks: 0, total_tasks: 0, notes_count: 0, documents_count: 0, next_appointment: null, status_changed_at: null, reached_interview: false, reached_second_interview: false,
   };
 }
 
@@ -19,7 +19,7 @@ const NOW = new Date("2026-12-01T12:00:00").getTime();
 describe("Schnellbearbeitung", () => {
   it("Tasten sind eindeutig", () => {
     expect(new Set(QUICK.map((q) => q.key)).size).toBe(QUICK.length);
-    expect(QUICK.map((q) => q.status)).toEqual(["applied", "screening", "interview", "rejected"]);
+    expect(QUICK.map((q) => q.status)).toEqual(["applied", "screening", "interview", "second_interview", "rejected"]);
   });
 
   it("rechnet volle Wochen seit Bewerbung", () => {

@@ -101,6 +101,7 @@ pub fn run() {
             commands::application_move,
             commands::applications_move_many,
             commands::status_history_set_date,
+            commands::applications_reject_after_interview,
             commands::applications_undo_moves,
             commands::excel_import_preview,
             commands::excel_import_apply,
