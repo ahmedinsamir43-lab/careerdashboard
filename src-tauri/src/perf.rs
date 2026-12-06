@@ -87,8 +87,10 @@ fn perf_large_dataset_read_paths() {
     seed(&db);
     let seeded = t.elapsed();
     let debug = cfg!(debug_assertions);
-    // Budgets: Debug großzügig (CI-Rechner schwanken), Release deutlich enger
-    let budget = |ms: u64| Duration::from_millis(if debug { ms } else { ms / 4 });
+    // Budgets: Debug großzügig (CI-Rechner schwanken), Release deutlich enger.
+    // Windows-CI-Runner messen im Debug-Build rund 3× langsamer als Linux (Dateisystem, Virenscanner).
+    let slow = if cfg!(windows) { 3 } else { 1 };
+    let budget = |ms: u64| Duration::from_millis(if debug { ms * slow } else { ms / 4 });
     let mut rows: Vec<(&str, Duration, Duration, usize)> = vec![];
 
     let (d, v) = measure(|| crate::db::applications::overview(&db.conn(), false).unwrap());

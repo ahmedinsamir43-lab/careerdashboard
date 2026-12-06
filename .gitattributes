@@ -1,0 +1,2 @@
+# LaTeX-Testmuster immer mit LF auschecken (auch unter Windows)
+src-tauri/tests/fixtures/**/*.tex text eol=lf

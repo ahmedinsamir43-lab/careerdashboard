@@ -892,6 +892,7 @@ fn latex_letter(run: &mut Run, src: &str) -> String {
 
 /// Brieftext eines LaTeX-Briefs (zwischen `\opening{…}` und `\closing`) als lesbarer Text, Absätze durch Leerzeilen.
 pub fn latex_letter_body(src: &str) -> Option<String> {
+    let src = &src.replace("\r\n", "\n");
     let (_, b) = macro_arg(src, "\\opening")?;
     let rest = &src[b + 1..];
     let end = rest.find("\\closing")?;
@@ -994,7 +995,8 @@ fn latex_skills(run: &mut Run, n: usize, body: &str, doc_plain_lower: &str) -> O
 pub fn run(inp: &Input, accept: &dyn Fn(&str) -> bool) -> (Value, String, Vec<Change>, Coverage, Vec<String>) {
     let mut r = Run { inp, rel: Relevance::new(inp), accept, changes: BTreeMap::new(), order: Vec::new(), targets: Vec::new(), origin: Vec::new() };
     let mut model = inp.model.clone();
-    let mut latex = inp.latex.clone();
+    // Windows-Zeilenenden (CRLF) intern als LF behandeln, im Ergebnis wiederherstellen
+    let mut latex = inp.latex.replace("\r\n", "\n");
     let mut notes = Vec::new();
     if inp.is_latex() {
         if let Some(n) = r.placeholders(&latex, true) {
@@ -1090,6 +1092,7 @@ pub fn run(inp: &Input, accept: &dyn Fn(&str) -> bool) -> (Value, String, Vec<Ch
         c.after.dedup();
         c
     });
+    let latex = if inp.latex.contains("\r\n") { latex.replace('\n', "\r\n") } else { latex };
     (model, latex, changes.collect(), cov, notes)
 }
 
@@ -1378,11 +1381,28 @@ mod tests {
         let mut inp = base();
         inp.kind = kind.into();
         inp.mode = "latex".into();
-        inp.latex = std::fs::read_to_string(format!("{}/tests/fixtures/latex/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        // unabhängig von der Git-Zeilenende-Einstellung des Checkouts (Windows: CRLF)
+        inp.latex = std::fs::read_to_string(format!("{}/tests/fixtures/latex/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap().replace("\r\n", "\n");
         inp.position = "Disponent Logistik (m/w/d)".into();
         inp.job = "Disponent Logistik\nIhr Profil:\n- Erfahrung mit SQL und Power BI\n- Kenntnisse in Tableau\n- Reporting von KPIs\n- Englisch verhandlungssicher".into();
         inp.skills = vec![("SQL".into(), "technical".into(), vec![]), ("Power BI".into(), "technical".into(), vec![]), ("Tableau".into(), "technical".into(), vec![])];
         inp
+    }
+
+    #[test]
+    fn windows_line_endings_are_tailored_the_same_and_kept() {
+        for (kind, file) in [("cv", "muster_lebenslauf.tex"), ("cover_letter", "muster_anschreiben.tex")] {
+            let lf = latex_fixture_input(kind, file);
+            let mut crlf = latex_fixture_input(kind, file);
+            crlf.latex = lf.latex.replace('\n', "\r\n");
+            let (_, l1, c1, _, _) = run(&lf, &|_| true);
+            let (_, l2, c2, _, _) = run(&crlf, &|_| true);
+            assert!(!c1.is_empty(), "{file}");
+            assert_eq!(c1.iter().map(|c| &c.id).collect::<Vec<_>>(), c2.iter().map(|c| &c.id).collect::<Vec<_>>(), "{file}");
+            assert_eq!(l2, l1.replace('\n', "\r\n"), "{file}");
+        }
+        let letter = latex_fixture_input("cover_letter", "muster_anschreiben.tex").latex;
+        assert_eq!(latex_letter_body(&letter.replace('\n', "\r\n")), latex_letter_body(&letter));
     }
 
     #[test]
