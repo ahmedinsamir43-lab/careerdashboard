@@ -642,7 +642,10 @@ fn key(company: &str, position: &str, applied: Option<&str>) -> String {
 const SHEET_STRIDE: usize = 100_000;
 
 /// Bewerbungszeilen aller Blätter mit Kopfzeile und je Blatt eine Beschreibung für die Auswahl.
-fn all_rows(bytes: &[u8]) -> AppResult<(Vec<(usize, String, Row)>, Vec<Value>)> {
+/// (Blattindex, Blattname, Zeile)
+type SheetRow = (usize, String, Row);
+
+fn all_rows(bytes: &[u8]) -> AppResult<(Vec<SheetRow>, Vec<Value>)> {
     let sheets = read_sheets(bytes)?;
     let (mut rows, mut info) = (vec![], vec![]);
     for (i, sh) in sheets.iter().enumerate() {
