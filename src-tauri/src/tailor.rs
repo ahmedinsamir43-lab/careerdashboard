@@ -890,6 +890,18 @@ fn latex_letter(run: &mut Run, src: &str) -> String {
     s
 }
 
+/// Brieftext eines LaTeX-Briefs (zwischen `\opening{…}` und `\closing`) als lesbarer Text, Absätze durch Leerzeilen.
+pub fn latex_letter_body(src: &str) -> Option<String> {
+    let (_, b) = macro_arg(src, "\\opening")?;
+    let rest = &src[b + 1..];
+    let end = rest.find("\\closing")?;
+    static CMD: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"\\[a-zA-Z]+\*?(\[[^\]]*\])?").unwrap());
+    let text: String = rest[..end].lines().map(|l| l.split('%').next().unwrap_or("")).collect::<Vec<_>>().join("\n").replace("\\\\", " ");
+    let text = CMD.replace_all(&latex_display(&text), "").replace(['{', '}'], "");
+    let paras: Vec<String> = text.split("\n\n").map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).collect();
+    (!paras.is_empty()).then(|| paras.join("\n\n"))
+}
+
 /// Kategorie einer Kenntniszeile im LaTeX-Lebenslauf anhand ihres Labels („Systeme“ → technisch).
 fn label_category(label: &str) -> Option<&'static str> {
     const KEYS: &[(&str, &[&str])] = &[

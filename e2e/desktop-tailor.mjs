@@ -261,6 +261,31 @@ try {
   await waitFor("return !!document.querySelector('[data-testid=an-ai-insights]')", 'KI-Bericht sichtbar', 15000);
   R.ui_analytics_bericht = true;
   R.qa_baustein = JSON.stringify(cat).includes('agent.quality_assurance');
+
+  // --- Phase 9: eigenes LaTeX-Anschreiben (KOMA, Du-Form) → Kopf angepasst, KI-Entwurf ersetzt nur den Brieftext ---
+  const tex5 = fs.readFileSync(new URL('../src-tauri/tests/fixtures/latex/muster_anschreiben.tex', import.meta.url), 'utf8');
+  const app5 = await ok('application_create', { data: { company_name: 'Hafenblick GmbH', position: 'Disponent (m/w/d)', status: 'draft', location: 'Kiel', job_description: JOB } });
+  const l5 = await ok('entity_create', { entity: 'document', data: { title: 'Brief Hafenblick', kind: 'cover_letter', application_id: app5.id, mode: 'latex', latex_source: tex5, trusted: true } });
+  const plan5 = await ok('tailor_preview', { documentId: l5.id });
+  await ok('tailor_apply', { documentId: l5.id, changeIds: plan5.changes.filter((c) => c.default).map((c) => c.id) });
+  const head5 = (await ok('entity_get', { entity: 'document', id: l5.id })).latex_source;
+  R.latex_brief_kopf = head5.includes('\\opening{Liebes Hafenblick-Team,}') && head5.includes('Bewerbung als Disponent (m/w/d)}') && !head5.includes('Lagerwerk');
+  await nav('Document Studio');
+  await sleep(800);
+  await js("document.querySelector('button svg.lucide-arrow-left')?.closest('button')?.click(); return true;");
+  await click("(//*[normalize-space()='Brief Hafenblick'])[1]", 15000);
+  await waitFor("return [...document.querySelectorAll('aside button')].some((b) => b.innerText.trim() === 'KI')", 'KI-Reiter im LaTeX-Brief');
+  await click("//aside//button[normalize-space()='KI']");
+  await click("//button[@data-testid='cl-start']", 15000);
+  await waitFor("return !!document.querySelector('[data-testid=cl-replace]')", 'Entwurf fertig', 60000);
+  R.latex_kein_cursor_einfuegen = await js("return !document.querySelector('[data-testid=cl-insert]')");
+  await click("//button[@data-testid='cl-replace']");
+  let body5 = '';
+  for (let i = 0; i < 40; i++) { body5 = (await ok('entity_get', { entity: 'document', id: l5.id })).latex_source; if (body5.includes('Power BI')) break; await sleep(300); }
+  const mid = body5.slice(body5.indexOf('\\opening'), body5.indexOf('\\closing'));
+  R.latex_brieftext_ersetzt = mid.includes('Dashboards in Power BI') && !mid.includes('Disposition ist nur so gut') && !mid.includes('47');
+  R.latex_rahmen_bleibt = body5.includes('\\opening{Liebes Hafenblick-Team,}') && body5.includes('\\closing{Viele Grüße}') && body5.includes('\\setkomavar{fromname}{Jonas Beispiel}');
+  R.latex_version_vorher = (await ok('entity_list', { entity: 'document_version', filter: { document_id: l5.id } })).some((v) => v.label === 'Vor KI-Brieftext' && v.latex.includes('Disposition ist nur so gut'));
 } catch (e) {
   R.fehler = String(e.message ?? e);
   try { R.seite = (await text()).slice(0, 1500); } catch { /* ignorieren */ }

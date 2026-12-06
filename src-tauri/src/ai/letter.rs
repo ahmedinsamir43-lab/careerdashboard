@@ -89,7 +89,11 @@ pub fn build_input(conn: &Connection, application_id: i64, lang: &str) -> AppRes
     }
     let met: Vec<String> = report.requirements.iter().filter(|r| r.status == "met").map(|r| cut(&r.text, 160)).take(8).collect();
 
+    let (address, sample) = style_of_letter(conn, application_id)?;
+
     Ok(json!({
+        "address": address,
+        "style_sample": sample,
         "language": lang,
         "company": ctx.company,
         "position": ctx.position,
@@ -100,6 +104,48 @@ pub fn build_input(conn: &Connection, application_id: i64, lang: &str) -> AppRes
         "met": met,
         "missing_terms": missing.into_iter().take(40).collect::<Vec<_>>(),
     }))
+}
+
+/// Stil des eigenen Anschreibens (Kopie der Bewerbung, sonst Master): Anredeform und Brieftext als Stilmuster.
+/// Das Muster liefert nur Ton, Länge und Aufbau – Inhalte daraus sind keine Belege (Nachprüfung nutzt nur Fakten/Zitate).
+pub fn style_of_letter(conn: &Connection, application_id: i64) -> AppResult<(Option<&'static str>, Option<String>)> {
+    use rusqlite::OptionalExtension;
+    let doc: Option<(String, String, String)> = conn
+        .query_row(
+            "SELECT mode, model, latex_source FROM documents WHERE kind = 'cover_letter' AND (application_id = ?1 OR (is_master = 1 AND application_id IS NULL))
+             ORDER BY application_id IS NULL, updated_at DESC LIMIT 1",
+            [application_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let Some((mode, model, latex)) = doc else { return Ok((None, None)) };
+    let text = if mode == "latex" {
+        crate::tailor::latex_letter_body(&latex)
+    } else {
+        let v: Value = serde_json::from_str(&model).unwrap_or(Value::Null);
+        let paras: Vec<String> = v.pointer("/content/content").and_then(Value::as_array).into_iter().flatten()
+            .map(|p| p.get("content").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.get("text").and_then(Value::as_str)).collect::<String>())
+            .filter(|p| !p.trim().is_empty())
+            .collect();
+        (!paras.is_empty()).then(|| paras.join("\n\n"))
+    };
+    let Some(text) = text else { return Ok((None, None)) };
+    let opening = if mode == "latex" { latex.split("\\opening{").nth(1).and_then(|r| r.split('}').next()).unwrap_or("").to_string() } else { String::new() };
+    Ok((address_form(&format!("{opening} {text}")), Some(cut(&text, 1800))))
+}
+
+/// Anredeform eines Brieftextes: „du“ (ihr/euch/euer, „Liebes …-Team“) oder „sie“ (Sie/Ihnen/Ihr…).
+fn address_form(text: &str) -> Option<&'static str> {
+    static DU: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"\b(euch|euer|eure[mnrs]?|dich|dir|dein[emnrs]?|Liebes?|Hallo)\b").unwrap());
+    static SIE: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"[a-zäöüß,] (Sie|Ihnen|Ihre[mnrs]?)\b|Sehr geehrte").unwrap());
+    let (du, sie) = (DU.find_iter(text).count(), SIE.find_iter(text).count());
+    match (du, sie) {
+        (0, 0) => None,
+        (d, s) if d > s => Some("du"),
+        _ => Some("sie"),
+    }
 }
 
 pub fn schema() -> Value {
@@ -140,8 +186,19 @@ pub fn messages(input: &Value, ctx_chars: usize, wrap: impl Fn(&str, &str, usize
     if !met.is_empty() {
         user = format!("{user}\n\nLaut Abgleich durch das Profil belegt: {met}");
     }
+    if let Some(sample) = input["style_sample"].as_str().filter(|x| !x.trim().is_empty()) {
+        user = format!(
+            "{user}\n\n{}",
+            wrap("Stilmuster: frühere eigene Bewerbung – nur Ton, Satzlänge, Absatzzahl und Aufbau übernehmen, KEINE Inhalte, Namen, Projekte oder Zahlen daraus", sample, ctx_chars / 4)
+        );
+    }
+    let address = match (input["address"].as_str(), lang) {
+        (Some("du"), "Deutsch") => "Sprich das Unternehmen wie im Stilmuster in der Du-Form an (ihr, euch, euer); Anrede z. B. „Liebes …-Team,“. ",
+        (Some("sie"), "Deutsch") => "Verwende die Sie-Form. ",
+        _ => "",
+    };
     let system = format!(
-        "Du schreibst den Hauptteil eines Bewerbungsanschreibens auf {lang}: 3–4 Absätze (Einstieg mit Bezug zur Stelle, passende Erfahrung, Motivation für das Unternehmen, Schluss). \
+        "{address}Du schreibst den Hauptteil eines Bewerbungsanschreibens auf {lang}: 3–4 Absätze (Einstieg mit Bezug zur Stelle, passende Erfahrung, Motivation für das Unternehmen, Schluss). \
          Verwende ausschließlich die nummerierten Fakten [F…] und Zitate [R…]; jeder Absatz nennt in \"refs\" die Kennungen, auf denen er beruht (Einstieg/Schluss dürfen leer sein). \
          Erfinde keine Erfahrungen, Werkzeuge, Abschlüsse, Zahlen, Zeiträume oder Erfolge. Behaupte keine Kenntnisse, die nicht in den Fakten stehen. \
          Unbekanntes (z. B. Eintrittstermin, Gehaltsvorstellung) als Platzhalter in eckigen Klammern. Keine Adresse, kein Datum, keine Signatur in den Absätzen; Anrede in \"salutation\", Grußformel in \"closing\". {data_rule}"
@@ -263,5 +320,33 @@ mod tests {
         assert!(out["_removed"][0]["reason"].as_str().unwrap().contains('8'));
         assert!(out["_removed"][1]["reason"].as_str().unwrap().contains("kubernetes"));
         assert_eq!(out["_warnings"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn own_latex_letter_sets_address_form_and_style_sample() {
+        let db = crate::db::Db::open_in_memory().unwrap();
+        crate::matching::tests::seed_application(&db);
+        let mut c = db.conn();
+        let src = std::fs::read_to_string(format!("{}/tests/fixtures/latex/muster_anschreiben.tex", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let body = crate::tailor::latex_letter_body(&src).unwrap();
+        assert!(body.starts_with("eine Disposition ist nur so gut") && body.contains("\n\n") && !body.contains('\\') && !body.contains("Viele Grüße"), "{body}");
+        // Ohne Anschreiben-Dokument: kein Stil
+        assert_eq!(style_of_letter(&c, 1).unwrap(), (None, None));
+        let project = crate::db::documents::ZipProject { main_name: "main.tex".into(), main_source: src, files: vec![] };
+        crate::db::documents::import_project(&mut c, "Muster", "cover_letter", &project).unwrap();
+        let (addr, sample) = style_of_letter(&c, 1).unwrap();
+        assert_eq!(addr, Some("du"));
+        assert!(sample.unwrap().contains("Englisch beherrsche ich"));
+        assert_eq!(address_form("Sehr geehrte Damen und Herren, gern stelle ich Ihnen meine Erfahrung vor."), Some("sie"));
+        // Prompt: Du-Form und Stilmuster als markierte Daten, Muster ist keine Belegquelle
+        c.execute_batch("INSERT INTO profile_experience (company, title, start_date, current, description) VALUES ('Werkhof Logistik GmbH', 'Praktikant', '2025-09-01', 0, 'Transporte mit Speditionen abgestimmt.');").unwrap();
+        let input = build_input(&c, 1, "de").unwrap();
+        assert_eq!(input["address"], "du");
+        let (sys, user) = messages(&input, 8000, |t, b, _| format!("<<{t}>>\n{b}"), "").unwrap();
+        assert!(sys.starts_with("Sprich das Unternehmen wie im Stilmuster in der Du-Form an"));
+        assert!(user.contains("<<Stilmuster: frühere eigene Bewerbung"));
+        let out = postprocess(&input, json!({"subject": "", "salutation": "", "closing": "",
+            "paragraphs": [{"text": "Ich kann im Februar 2027 starten.", "refs": []}]}));
+        assert_eq!(out["paragraphs"].as_array().unwrap().len(), 0, "Zahlen aus dem Stilmuster gelten nicht als Beleg");
     }
 }

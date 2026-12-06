@@ -8,6 +8,7 @@ Format: eine Version je Abschnitt, neueste oben. Versionen folgen `MAJOR.MINOR.P
 - Bewerbungen im Kanban mit Statushistorie, Aufgaben, Terminen und Matching (regelbasiert, ohne KI).
 - Master-Profil und Document Studio: Lebenslauf und Anschreiben visuell oder als LaTeX-Projekt, lokale Kompilierung (MiKTeX/TeX Live), Versionen, Bewerbungsmappe als PDF.
 - „Aus Muster erstellen & anpassen“: Kopien der Master-Dokumente je Bewerbung, regelbasiert an die Anzeige angepasst. Eigene LaTeX-Muster (auch KOMA-Brief `scrlttr2`) lassen sich als `.tex` oder ZIP importieren. Datum, Betreff, Empfänger, Anrede und der Firmenname der Musterbewerbung werden umgestellt, Stichpunkte und Kenntnisse nach Bezug zur Anzeige sortiert.
+- KI-Anschreiben je Stelle auch für eigene LaTeX-Briefe: Der Entwurf übernimmt Anredeform (Du/Sie) und Stil des eigenen Musters (nicht dessen Inhalte) und ersetzt per Klick nur den Brieftext zwischen Anrede und Grußformel; vorher wird eine Version gespeichert.
 - Job Discovery (Bundesagentur, ATS, Feeds, optional Portale), Postfach (GMX/IMAP, Gmail), Kalender, Workflows, Interview-Vorbereitung, Analytics, Demo-Modus, englische Oberfläche.
 - Lokale KI über Ollama (optional): Anschreiben-Entwurf, Lektorat und Bericht. Jede Ausgabe wird gegen Belege geprüft.
 

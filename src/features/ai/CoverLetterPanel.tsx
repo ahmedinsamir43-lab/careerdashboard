@@ -1,6 +1,6 @@
 /** Anschreiben-Agent im Document Studio: Entwurf aus Profil-Fakten und Stellenanforderungen; Einfügen nur per Klick. */
 import type { Editor } from "@tiptap/react";
-import { FileSignature, RefreshCw, TextCursorInput } from "lucide-react";
+import { FileSignature, RefreshCw, Replace, TextCursorInput } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useApp } from "@/store";
@@ -9,9 +9,15 @@ import { t } from "@/lib/i18n";
 import type { CoverLetterOutput } from "@/lib/types";
 import { JobMeta, JobStatusBadge, StreamTail } from "./components";
 import { toInsertContent } from "./patch";
+import { replaceLetterBody } from "@/features/documents/latex";
 import { isActive, useAi, useAiJob } from "./store";
 
-export function CoverLetterPanel({ getEditor, applicationId }: { getEditor: () => Editor | null; applicationId: number }) {
+/** `latex`: LaTeX-Brief (eigenes Muster) – statt Einfügen am Cursor wird der Brieftext zwischen Anrede und Grußformel ersetzt. */
+export function CoverLetterPanel({ getEditor, applicationId, latex }: {
+  getEditor: () => Editor | null;
+  applicationId: number;
+  latex?: { source: string; onReplace: (next: string) => Promise<void> };
+}) {
   const ai = useAi((s) => s.status);
   const toast = useApp((s) => s.toast);
   const [lang, setLang] = useState<"de" | "en">("de");
@@ -44,6 +50,16 @@ export function CoverLetterPanel({ getEditor, applicationId }: { getEditor: () =
     const text = [out.salutation, ...out.paragraphs.map((p) => p.text), out.closing].filter((s) => s?.trim()).join("\n");
     ed.chain().focus().insertContent(toInsertContent(text, false)).run();
     toast("success", t("Entwurf an der Cursorposition eingefügt (Strg+Z macht es rückgängig)"));
+  };
+  const replaceBody = async () => {
+    if (!latex || !out) return;
+    const next = replaceLetterBody(latex.source, out.paragraphs.map((p) => p.text));
+    if (!next) {
+      toast("error", t("Brieftext nicht gefunden: Der Brief braucht \\opening{…} und \\closing{…}."));
+      return;
+    }
+    await latex.onReplace(next);
+    toast("success", t("Brieftext ersetzt – vorheriger Stand als Version gespeichert"));
   };
 
   return (
@@ -84,7 +100,14 @@ export function CoverLetterPanel({ getEditor, applicationId }: { getEditor: () =
               {!!out._warnings?.length && <ul className="mt-1 space-y-0.5 text-[0.75rem] text-warning">{out._warnings.map((w, i) => <li key={i}>⚠ {w}</li>)}</ul>}
               <div className="mt-1"><JobMeta job={job} /></div>
               <div className="mt-2 flex gap-1.5">
-                <Button size="sm" variant="primary" data-testid="cl-insert" onClick={insert}><TextCursorInput className="size-3.5" />{t("An Cursor einfügen")}</Button>
+                {latex ? (
+                  <Button size="sm" variant="primary" data-testid="cl-replace" disabled={!out.paragraphs.length} onClick={() => void replaceBody()}
+                    title={t("Ersetzt nur den Text zwischen Anrede und Grußformel; Anrede, Betreff und Kopfdaten bleiben.")}>
+                    <Replace className="size-3.5" />{t("Brieftext ersetzen")}
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="primary" data-testid="cl-insert" onClick={insert}><TextCursorInput className="size-3.5" />{t("An Cursor einfügen")}</Button>
+                )}
                 <Button size="sm" variant="ghost" className="ml-auto" onClick={() => void start(true)}><RefreshCw className="size-3.5" />{t("Neu")}</Button>
               </div>
             </>

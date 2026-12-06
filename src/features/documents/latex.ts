@@ -766,3 +766,18 @@ export function sourceToModel(src: string, model: DocModel, tpl: TemplateDef): D
     content: { type: "doc", content: blocks.length ? blocks : [para([])] },
   };
 }
+
+/**
+ * Ersetzt in einem LaTeX-Brief den Text zwischen `\opening{…}` und `\closing` (Anrede, Grußformel,
+ * Kopfdaten und Präambel bleiben). Absätze werden maskiert. null, wenn der Brief diese Struktur nicht hat.
+ */
+export function replaceLetterBody(src: string, paragraphs: string[]): string | null {
+  const m = /^[^%\n]*?\\opening\s*(?=\{)/m.exec(src);
+  if (!m) return null;
+  const g = readGroup(src, m.index + m[0].length);
+  if (!g) return null;
+  const close = src.indexOf("\\closing", g[1]);
+  const paras = paragraphs.map((p) => escapeLatex(p.trim())).filter(Boolean);
+  if (close < 0 || !paras.length) return null;
+  return `${src.slice(0, g[1])}\n\n${paras.join("\n\n")}\n\n${src.slice(close)}`;
+}

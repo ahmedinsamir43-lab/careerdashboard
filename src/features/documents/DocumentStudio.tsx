@@ -450,7 +450,8 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
     { id: "files", label: t("Dateien") },
     { id: "versions", label: t("Versionen") },
     { id: "log", label: t("Protokoll") },
-    { id: "ai", label: t("KI"), hidden: isLatexProject },
+    // LaTeX-Projekt: nur der Anschreiben-Entwurf (ersetzt den Brieftext), kein Editor-Assistent
+    { id: "ai", label: t("KI"), hidden: isLatexProject && !(row && (row.kind === "cover_letter" || row.kind === "motivation") && row.application_id != null) },
     { id: "tailor", label: t("Anzeige"), hidden: row?.application_id == null },
     { id: "review", label: t("Prüfen") },
   ];
@@ -615,9 +616,12 @@ export function DocumentStudio({ id, onBack }: { id: number; onBack: () => void 
                 onOpen={isLatexProject ? (a) => void openProjectFile(a) : undefined} mainActive={isLatexProject && !activeFile} />
             )}
             {side === "versions" && <VersionsPanel versions={versions} currentLatex={latex} onSave={(l) => void saveVersion(l)} onRestore={(v) => void restoreVersion(v)} />}
-            {side === "ai" && <AiTextPanel getEditor={() => editorRef.current} documentId={row.id} jobText={jobText} />}
-            {side === "ai" && !isLatexProject && (row.kind === "cover_letter" || row.kind === "motivation") && row.application_id != null && (
-              <div className="mt-3"><CoverLetterPanel getEditor={() => editorRef.current} applicationId={row.application_id} /></div>
+            {side === "ai" && !isLatexProject && <AiTextPanel getEditor={() => editorRef.current} documentId={row.id} jobText={jobText} />}
+            {side === "ai" && (row.kind === "cover_letter" || row.kind === "motivation") && row.application_id != null && (
+              <div className="mt-3">
+                <CoverLetterPanel getEditor={() => editorRef.current} applicationId={row.application_id}
+                  latex={isLatexProject ? { source: latexSource, onReplace: async (next) => { await saveVersion("Vor KI-Brieftext"); setLatexSource(next); } } : undefined} />
+              </div>
             )}
             {side === "review" && <ReviewPanel documentId={row.id} beforeLoad={flush} onQuote={showEditor ? selectQuote : undefined} />}
             {side === "tailor" && <TailorPanel documentId={row.id} beforeLoad={flush} onApplied={applyTailored} />}

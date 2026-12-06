@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { escapeLatex, generateDocument, parseBlocks, parseInline, sourceToModel, splitSource, fillEntry } from "./latex";
+import { escapeLatex, generateDocument, parseBlocks, parseInline, sourceToModel, splitSource, fillEntry, replaceLetterBody } from "./latex";
 import { CV_CLASSIC, LETTER_CLASSIC, suggestMapping, detectMacros, templateFromRow } from "./templates";
 import { DEFAULT_SETTINGS, exportFileName, type DocModel, type PmNode } from "./model";
 import { newModel, period, type ProfileData } from "./fromProfile";
@@ -205,4 +205,18 @@ describe.skipIf(!hasPdflatex)("Kompilierung mit pdflatex", () => {
     m.meta = { ...m.meta, name: "Erika Mustermann", address: "Musterweg 1\n33330 Gütersloh", place: "Gütersloh", date: "01.12.2026" };
     expect(compile(generateDocument(m, LETTER_CLASSIC))).toBe(true);
   }, 90_000);
+});
+
+describe("LaTeX-Brief: Brieftext ersetzen", () => {
+  const src = "\\documentclass{scrlttr2}\n% \\opening{auskommentiert}\n\\begin{document}\n\\begin{letter}{Firma}\n\\opening{Liebes Nordlicht-Team,}\n\nalter Text mit 7,1\\,\\%.\n\nZweiter Absatz.\n\n\\closing{Viele Grüße}\n\\end{letter}\n\\end{document}\n";
+  it("ersetzt nur den Text zwischen Anrede und Grußformel und maskiert", () => {
+    const out = replaceLetterBody(src, ["Ich freue mich auf euer Team & die Aufgaben.", "  ", "Bis bald – 100 % motiviert."])!;
+    expect(out).toContain("\\opening{Liebes Nordlicht-Team,}\n\nIch freue mich auf euer Team \\& die Aufgaben.\n\nBis bald – 100 \\% motiviert.\n\n\\closing{Viele Grüße}");
+    expect(out).not.toContain("alter Text");
+    expect(out.startsWith("\\documentclass{scrlttr2}\n% \\opening{auskommentiert}")).toBe(true);
+  });
+  it("ohne Briefstruktur oder Absätze: null", () => {
+    expect(replaceLetterBody("\\documentclass{article}\\begin{document}Text\\end{document}", ["x"])).toBeNull();
+    expect(replaceLetterBody(src, [" "])).toBeNull();
+  });
 });
